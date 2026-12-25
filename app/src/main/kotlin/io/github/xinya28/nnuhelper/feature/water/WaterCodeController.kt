@@ -70,6 +70,13 @@ object WaterCodeController {
     @Volatile
     private var lastErrorAtMs: Long = 0L
 
+    /** 配置缓存：由 [syncConfigured] 在配置变化时更新，避免 1s 循环里反复 resolve 构建对象。 */
+    @Volatile
+    private var cfgConfigured: Boolean = false
+
+    @Volatile
+    private var cfgRefreshIntervalMs: Long = MIN_AUTO_INTERVAL_MS
+
     /** 页面/服务启动：加载缓存、监听配置、开始定期检查循环（幂等）。 */
     @Synchronized
     fun start(context: Context) {
@@ -107,7 +114,8 @@ object WaterCodeController {
                     if (shouldAutoRefresh()) {
                         doRefresh(force = false)
                     }
-                    delay(1_000L)
+                    // 自动刷新的最小粒度是分钟级，5 秒检查一次即可，无需每秒唤醒协程。
+                    delay(5_000L)
                 }
             }
         }
@@ -141,6 +149,8 @@ object WaterCodeController {
         val app = appContext ?: return
         val cfg = ApiConfigStore.resolve(app, ApiFeature.WATER).water
         val configured = cfg.isConfigured()
+        cfgConfigured = configured
+        cfgRefreshIntervalMs = cfg.refreshIntervalMinutesSafe() * 60_000L
         val cur = _state.value
         if (cur.configured != configured) {
             _state.value = cur.copy(configured = configured, error = if (configured) cur.error else null)
@@ -148,16 +158,12 @@ object WaterCodeController {
     }
 
     private fun effectiveIntervalMs(intervalSeconds: Int?): Long {
-        val app = appContext ?: return MIN_AUTO_INTERVAL_MS
-        val cfgMs = ApiConfigStore.resolve(app, ApiFeature.WATER).water.refreshIntervalMinutesSafe() * 60_000L
         val serverMs = (intervalSeconds ?: 0).coerceAtLeast(0) * 1000L
-        return maxOf(cfgMs, MIN_AUTO_INTERVAL_MS, serverMs)
+        return maxOf(cfgRefreshIntervalMs, MIN_AUTO_INTERVAL_MS, serverMs)
     }
 
     private fun shouldAutoRefresh(now: Long = System.currentTimeMillis()): Boolean {
-        val app = appContext ?: return false
-        val cfg = ApiConfigStore.resolve(app, ApiFeature.WATER).water
-        if (!cfg.isConfigured()) return false
+        if (appContext == null || !cfgConfigured) return false
         val s = _state.value
         if (s.loading) return false
         if (lastErrorAtMs > 0L && now - lastErrorAtMs < AUTO_ERROR_THROTTLE_MS) return false

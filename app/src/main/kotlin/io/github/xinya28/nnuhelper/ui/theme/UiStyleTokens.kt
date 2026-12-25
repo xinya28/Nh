@@ -99,7 +99,9 @@ fun styleLightColors(style: UiStyle): Colors {
             onPrimaryVariant = Color.White,
             primaryContainer = Color(0xFFE8F1FF),
             onPrimaryContainer = Color(0xFF0A3D91),
-            secondary = Color(0xFF3482FF),
+            // secondary 是 Miuix Switch 未开启时的轨道底色（开启用 primary）：
+            // 保持 Miuix 原生的浅灰，关闭时不再和开启一样是蓝色。
+            secondary = Color(0xFFE6E6E6),
             onSecondary = Color.White,
             secondaryContainer = Color(0xFFE8F1FF),
             onSecondaryContainer = Color(0xFF0A3D91),
@@ -179,7 +181,7 @@ fun styleDarkColors(style: UiStyle): Colors {
             onPrimaryVariant = Color.White,
             primaryContainer = Color(0xFF143A75),
             onPrimaryContainer = Color(0xFFD6E3FF),
-            secondary = Color(0xFF4788FF),
+            secondary = Color(0xFF505050),
             onSecondary = Color.White,
             secondaryContainer = Color(0xFF143A75),
             onSecondaryContainer = Color(0xFFD6E3FF),

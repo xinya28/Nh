@@ -117,6 +117,15 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
     val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
     val code = state.code
+    // 生活用水码为 8 位数字：按官方页面拆成前 4 位 + 空格 + 后 4 位展示，占位也保持 8 位宽度。
+    val displayCode = remember(code) {
+        when {
+            code == null -> "———— ————"
+            code.length == 8 -> "${code.take(4)} ${code.drop(4)}"
+            code.length > 4 -> "${code.dropLast(4)} ${code.takeLast(4)}"
+            else -> code
+        }
+    }
     val expireAt = state.expireAtMillis
     // derivedStateOf：每秒 tick 时重新计算，但只有「过期」翻转才触发整页重组
     val expired by remember(code, expireAt) {
@@ -219,7 +228,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                         color = colorScheme.onSurfaceVariantSummary,
                                     )
                                     Text(
-                                        text = code ?: "— — —",
+                                        text = displayCode,
                                         fontSize = when {
                                             code == null -> 40.sp
                                             code.length > 8 -> 30.sp

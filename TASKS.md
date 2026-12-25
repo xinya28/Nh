@@ -19,7 +19,7 @@
 ### 中
 
 - [ ] **Baseline Profile**：生成 `assets/dexopt/baseline.prof`，缩短冷启动与首屏。
-- [ ] **`WaterCodeController` 轮询节拍**：现在是每 1 秒 `delay(1000)` 并在循环里调 `ApiConfigStore.resolve()`。放宽到 3–5 秒或用缓存标志减少分配；另外 `WaterCodeScreen` 关闭时会 `stop()` 循环，主页卡片展示时自动刷新循环被停——需确认是否在主页也保持刷新。
+- [ ] **`WaterCodeController` 轮询节拍**：已放宽到 5 秒并缓存配置（不再每秒 resolve）；`WaterCodeScreen` 关闭时会 `stop()` 循环、主页卡片展示时自动刷新循环被停——需确认是否在主页也保持刷新。
 - [ ] **二级页 `LayerBackdrop` 共用采样源**：设置 / 关于 / 用水码等二级页各自录制一份整屏 backdrop，如低端机滚动掉帧，可共用全应用一份（需处理 NavDisplay 转场重录时机）。
 - [ ] **Miuix 样式切 Tab 首帧**：仍有 miuix glass 库内部 ~20 ms 重组（Material 样式已降到 max 17.5 ms、Janky <1%）。
 - [ ] **浅色 / Material 样式复核**：新改的关于页、启动动画、设置二级页与选宿舍下拉，需在浅色与 Material 样式下各走一遍。
@@ -42,9 +42,12 @@
 - [x] 电费小组件、电费选宿舍层级页面、用水码查询修复
 - [x] 改名 NNU Helper、周期表 Nh 图标、GPL-3.0 开源许可、README（ClassIsland 风格，含 DeepSeek 徽章）、交接文档
 - [x] 设置页二级化：仅保留 账号信息 / 个性化 / 通知 / 隐私与权限 / 其他 / 关于 六个入口；新增独立账号信息页（不复用 OOBE）
-- [x] 关于页仿 XMillet 重做：渐变背景、系统与环境、开源代码许可、开源地址、隐私说明子页
+- [x] 关于页直接照搬 XMillet AboutScreenMiuix：BGEffect 动态背景 + Logo Blend + 折叠头部 + GlassCard + 系统与环境 / 开源代码许可 / 开源地址 / 隐私说明子页
 - [x] 电费选宿舍改为 Miuix 下拉逐级选择（校区 → 园区 → 片区 → 楼栋 → 楼层 → 房间，拼音排序）
 - [x] 启动动画：Nh 元素方块展开为 NNU Helper 字标
 - [x] 仓库脱敏：签名盐值与 UWC 协议固定口令移出源码，改由本地 `secrets.properties` 构建期注入 `BuildConfig`
-- [x] OOBE 重构：首次启动不播 Splash、隐私/统一认证 5 秒阅读倒计时、上一步/下一步、平滑步骤转场、设置完成「开始体验」、统一认证页内登录/跳过；OOBE 不提供界面样式选择
-- [x] 个性化/外观页仿 KernelSU 重做：浅/深色预览卡 + 跟随系统/Monet 开关 + 界面样式；右上角 ? 说明弹层与行内小问号展开
+- [x] OOBE 重构：首次启动不播 Splash、隐私/统一认证 5 秒阅读倒计时、平滑步骤转场、统一认证页内登录/跳过；去掉左上角返回箭头，底部改「上一步｜下一步」同一行、跳过独占上一行；OOBE 不提供界面样式选择
+- [x] 个性化/外观页仿 KernelSU 重做：浅/深色预览卡 + 跟随系统/Monet 开关 + 界面风格下拉栏（Miuix/Material）；右上角 ? 说明弹层与行内小问号展开
+- [x] Miuix Switch 修复：未开启轨道用 Miuix 原生 secondary（浅灰 #E6E6E6 / 深灰 #505050），开启才用 primary 蓝色
+- [x] 用水码修复：`secrets.properties` 改 UTF-8 读取（原 ISO-8859-1 把中文 merchantKey 读成乱码导致「签名不匹配」）；用水码按 8 位分两组显示（前 4 + 后 4）
+- [x] 全局动画巡检与性能：OOBE 转场进度延迟到 graphicsLayer 绘制阶段（不再逐帧整页重组）、动画缩放监听实时生效、课表刷新旋转响应减弱动效、刷新文案改纯淡入淡出、电费列表高度动画走统一 token、BGEffect 流光降至 30fps；`WaterCodeController` 轮询 5s + 配置缓存

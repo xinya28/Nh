@@ -1,22 +1,15 @@
 package io.github.xinya28.nnuhelper.ui.screens
 
-import android.os.Build
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,85 +18,89 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card as M3Card
-import androidx.compose.material3.CardDefaults as M3CardDefaults
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.MaterialTheme as M3MaterialTheme
-import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlendMode as ComposeBlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.nnuhelper.BuildConfig
 import io.github.xinya28.nnuhelper.R
 import io.github.xinya28.nnuhelper.ui.components.BlurredBar
 import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
 import io.github.xinya28.nnuhelper.ui.components.MilletSmallTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.components.StatusTagMiuix
+import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectBackground
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import io.github.xinya28.nnuhelper.ui.util.AboutPhoneUtils
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurBlendMode
+import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
-import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.MyDevice
 import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
-import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.SuperXiaoai
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private enum class AboutPage { Main, Licenses, Repo, Privacy }
 
 private const val REPO_URL = "https://github.com/xinya28/Nh"
 private const val API_REPO_URL = "https://github.com/xinya28/njnu-app-api"
-
-private val IconDevice: ImageVector by lazy { MiuixIcons.Symbol.MyDevice.toImageVector() }
-private val IconDocument: ImageVector by lazy { MiuixIcons.Symbol.Document.toImageVector() }
-private val IconHtml: ImageVector by lazy { MiuixIcons.Symbol.HtmlViewer.toImageVector() }
-private val IconSecurity: ImageVector by lazy { MiuixIcons.Symbol.SecurityStatus.toImageVector() }
-private val IconLink: ImageVector by lazy { MiuixIcons.Symbol.Link.toImageVector() }
 
 private data class LicenseProject(
     val name: String,
@@ -114,12 +111,14 @@ private data class LicenseProject(
 )
 
 private data class LicenseSection(
+    val id: String,
     val title: String,
     val projects: List<LicenseProject>,
 )
 
 private val LICENSE_SECTIONS = listOf(
     LicenseSection(
+        id = "ui",
         title = "界面与基础开发库",
         projects = listOf(
             LicenseProject(
@@ -153,7 +152,8 @@ private val LICENSE_SECTIONS = listOf(
         ),
     ),
     LicenseSection(
-        title = "界面移植与参考实现",
+        id = "reference",
+        title = "参考项目",
         projects = listOf(
             LicenseProject(
                 name = "XMillet",
@@ -185,457 +185,785 @@ private val PRIVACY_ITEMS = listOf(
 fun AboutScreen(onBack: () -> Unit) {
     var page by remember { mutableStateOf(AboutPage.Main) }
     BackHandler(enabled = page != AboutPage.Main) { page = AboutPage.Main }
-    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val uriHandler = LocalUriHandler.current
-    val openUrl: (String) -> Unit = { url -> runCatching { uriHandler.openUri(url) } }
-
     when (page) {
         AboutPage.Main -> AboutMainPage(
-            isDark = isDark,
             onBack = onBack,
-            onOpenPage = { page = it },
+            onOpenLicenses = { page = AboutPage.Licenses },
+            onOpenRepo = { page = AboutPage.Repo },
+            onOpenPrivacy = { page = AboutPage.Privacy },
         )
         AboutPage.Licenses -> AboutLicensesPage(
-            isDark = isDark,
             onBack = { page = AboutPage.Main },
-            onOpenUrl = openUrl,
         )
         AboutPage.Repo -> AboutRepoPage(
-            isDark = isDark,
             onBack = { page = AboutPage.Main },
-            onOpenUrl = openUrl,
         )
         AboutPage.Privacy -> AboutPrivacyPage(
-            isDark = isDark,
             onBack = { page = AboutPage.Main },
         )
     }
 }
 
-// region 主页面
-
+/**
+ * 关于主界面（照搬 XMillet AboutScreenMiuix）：
+ * - 只有主界面具备沉浸式状态栏与动态背景光效，下滑滚动时动效淡出；
+ * - 图标区域无背景卡片、无外层光圈，居中呈现动态色彩 Logo、标题与版本号；
+ * - 所有卡片为标准 Miuix 透光卡片，卡片内不同行自然排列，无横线分割；
+ * - 卡片每行左侧图标无多余高亮配色，与普通行保持一致。
+ */
 @Composable
 private fun AboutMainPage(
-    isDark: Boolean,
     onBack: () -> Unit,
-    onOpenPage: (AboutPage) -> Unit,
+    onOpenLicenses: () -> Unit,
+    onOpenRepo: () -> Unit,
+    onOpenPrivacy: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val versionLabel = remember {
-        runCatching {
-            val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            val vn = info.versionName ?: "1.0"
-            val vc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                info.longVersionCode
+    val colorScheme = MiuixTheme.colorScheme
+    val layoutDirection = LocalLayoutDirection.current
+    val density = LocalDensity.current
+    val isDark = colorScheme.surface.luminance() < 0.5f
+    // 统一模糊开关只影响卡片等毛玻璃；Logo 与标题承载 Logo Blend，属于品牌区，
+    // 恒保留采样，否则关闭模糊后这两处会退化成纯白/纯色，和设计的流光断层。
+    val logoBackdrop = rememberBlurBackdrop(enableBlur = true)
+    val backdrop = if (LocalEnableBlur.current) logoBackdrop else null
+    // 顶栏另用一层采样源：它必须录到整页内容（动态背景 + Logo + 列表），
+    // 否则渐进模糊只有一层平滑渐变可采，看起来就像「高透明度高斯模糊」而不是顶部实、向下渐隐。
+    // Logo 采样 [logoBackdrop]，卡片采样受开关控制的 [backdrop]（同一实例，只录一次）。
+    val barBackdrop = rememberBlurBackdrop(LocalEnableBlur.current)
+
+    val versionLabel = remember { "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})" }
+    val deviceModel = remember { AboutPhoneUtils.getDeviceModel() }
+    val androidVersion = remember { AboutPhoneUtils.getAndroidVersion() }
+    val osVersion = remember { AboutPhoneUtils.getOsVersion() }
+
+    val lazyListState = rememberLazyListState()
+    val topAppBarScrollBehavior = MiuixScrollBehavior()
+    var logoHeightPx by remember { mutableIntStateOf(0) }
+    var logoHeightDp by remember { mutableStateOf(260.dp) }
+    // 弹性回弹位移（px，内容被向上拽时为负）。大最小宽度下列表几乎滚不动，拖动产生的位移
+    // 不计入 firstVisibleItemScrollOffset，只读滚动偏移会导致头部被内容压住时不渐隐。
+    var overscrollPx by remember { mutableFloatStateOf(0f) }
+
+    // 滚动进度：0f = 停留在顶部，1f = 头部区域完全收起。
+    // 分母取占位项（见下方 logoSpacer）的实际高度，与 InstallerX 的 MiuixAboutPage 同一口径。
+    val scrollProgressState = remember {
+        derivedStateOf {
+            if (logoHeightPx <= 0) {
+                0f
             } else {
-                @Suppress("DEPRECATION")
-                info.versionCode.toLong()
-            }
-            "$vn($vc)"
-        }.getOrDefault("1.0(1)")
-    }
-    val deviceModel = remember {
-        val maker = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
-        if (Build.MODEL.startsWith(maker, ignoreCase = true)) Build.MODEL else "$maker ${Build.MODEL}"
-    }
-    val androidVersion = remember { "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})" }
-    val osVersion = remember { readOsVersion() }
-
-    AboutPageShell(title = "关于", isDark = isDark, onBack = onBack) {
-        // 品牌区
-        item(key = "brand") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 28.dp, bottom = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(116.dp)
-                        .background(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    if (isDark) Color(0x553A6BFF) else Color(0x336B8DFF),
-                                    Color.Transparent,
-                                ),
-                            ),
-                            shape = CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_oobe_logo),
-                        contentDescription = "NNU Helper",
-                        modifier = Modifier.size(84.dp),
-                        colorFilter = ColorFilter.tint(
-                            if (isDark) Color(0xFFF2F5FF) else Color(0xFF2846B8),
-                        ),
-                    )
+                val index = lazyListState.firstVisibleItemIndex
+                val offset = if (index > 0) {
+                    logoHeightPx
+                } else {
+                    lazyListState.firstVisibleItemScrollOffset - overscrollPx
                 }
-                Spacer(Modifier.height(10.dp))
-                AboutText(
-                    text = "NNU Helper",
-                    color = aboutPrimaryText(isDark),
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(4.dp))
-                AboutText(
-                    text = versionLabel,
-                    color = aboutSecondaryText(isDark),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(2.dp))
-                AboutText(
-                    text = "南师大校园助手",
-                    color = aboutSecondaryText(isDark).copy(alpha = 0.78f),
-                    fontSize = 12.5.sp,
-                    textAlign = TextAlign.Center,
-                )
+                (offset.toFloat() / logoHeightPx).coerceIn(0f, 1f)
             }
         }
+    }
+    val scrollProgress by scrollProgressState
+    // 顶栏整页采样源的开关：只有头部开始收起（顶栏真正会显形）时才录整页，
+    // 避免静态首屏白白多付一层离屏渲染。
+    val recordBarBackdrop by remember {
+        derivedStateOf {
+            scrollProgressState.value > 0f || lazyListState.canScrollBackward
+        }
+    }
+    // 三段错峰窗口：版本号 5%→20%、标题 20%→35%、图标 35%→50%，到占位项的一半时收满。
+    // 只在 graphicsLayer 的绘制阶段读取（不要提前求值），否则每滚动一像素都会触发重组。
+    fun collapseProgress(start: Float): Float =
+        ((scrollProgressState.value - start) / 0.15f).coerceIn(0f, 1f)
 
-        // 系统与环境
-        item(key = "system_title") {
-            AboutSectionTitle("系统与环境", isDark)
-        }
-        item(key = "system_card") {
-            AboutGlassCard(isDark = isDark, modifier = Modifier.padding(horizontal = 12.dp)) {
-                AboutInfoRow(
-                    icon = IconDevice,
-                    title = "设备型号",
-                    summary = deviceModel,
-                    isDark = isDark,
-                )
-                AboutInfoRow(
-                    icon = AppSymbol.Info,
-                    title = "Android 版本",
-                    summary = androidVersion,
-                    isDark = isDark,
-                )
-                AboutInfoRow(
-                    icon = AppSymbol.Refresh,
-                    title = "OS 版本",
-                    summary = osVersion,
-                    isDark = isDark,
-                )
-            }
-        }
+    val displayCutoutInsets = WindowInsets.displayCutout.asPaddingValues()
+    val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
 
-        // 内容与许可
-        item(key = "content_title") {
-            AboutSectionTitle("内容与许可", isDark)
-        }
-        item(key = "content_card") {
-            AboutGlassCard(isDark = isDark, modifier = Modifier.padding(horizontal = 12.dp)) {
-                AboutInfoRow(
-                    icon = IconDocument,
-                    title = "开源代码许可",
-                    summary = "致敬开源社区 · 第三方组件许可",
-                    isDark = isDark,
-                    showArrow = true,
-                    onClick = { onOpenPage(AboutPage.Licenses) },
-                )
-                AboutInfoRow(
-                    icon = IconHtml,
-                    title = "开源地址",
-                    summary = REPO_URL,
-                    isDark = isDark,
-                    showArrow = true,
-                    onClick = { onOpenPage(AboutPage.Repo) },
-                )
-                AboutInfoRow(
-                    icon = IconSecurity,
-                    title = "隐私说明",
-                    summary = "数据仅保存在本机 · 不保存统一认证密码",
-                    isDark = isDark,
-                    showArrow = true,
-                    onClick = { onOpenPage(AboutPage.Privacy) },
-                )
-            }
-        }
-
-        // 页脚
-        item(key = "footer") {
-            AboutText(
-                text = "Copyright © 2026 NNU Helper Project",
-                color = aboutSecondaryText(isDark).copy(alpha = 0.7f),
-                fontSize = 11.5.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 22.dp, bottom = 8.dp),
+    val logoBlend = remember(isDark) {
+        if (isDark) {
+            listOf(
+                BlendColorEntry(Color(0xE6A1A1A1), BlurBlendMode.ColorDodge),
+                BlendColorEntry(Color(0x4DE6E6E6), BlurBlendMode.LinearLight),
+                BlendColorEntry(Color(0xFF1AF500), BlurBlendMode.Lab),
+            )
+        } else {
+            listOf(
+                BlendColorEntry(Color(0xCC4A4A4A), BlurBlendMode.ColorBurn),
+                BlendColorEntry(Color(0xFF4F4F4F), BlurBlendMode.LinearLight),
+                BlendColorEntry(Color(0xFF1AF200), BlurBlendMode.Lab),
             )
         }
     }
-}
 
-// endregion
+    Scaffold(
+        topBar = {
+            // 与设置/应用策略等子页共用同一套 BlurredBar + 玻璃按钮实现：
+            // 开启渐进式模糊时顶栏自顶部向下渐隐模糊，返回键在页面滚过顶部后才浮起圆形液态玻璃；
+            // 高斯模糊档位由 BlurredBar 叠整块毛玻璃；关闭模糊时回退为纯色（未滚动仍保持透明）。
+            // 背景带完全交给库自己的滚动遮罩（maskProgress）控制显隐，
+            // 不再额外乘一层「滚动进度」，否则头部收起期间会把实底带乘没，只剩一层很淡的高斯雾。
+            BlurredBar(barBackdrop, blurActive = barBackdrop != null && scrollProgress >= 1f) {
+                MilletSmallTopAppBar(
+                    title = "关于",
+                    scrollBehavior = topAppBarScrollBehavior,
+                    contentScrolledSignal = { lazyListState.canScrollBackward },
+                    color = when {
+                        scrollProgress < 1f -> colorScheme.surface.copy(alpha = 0f)
+                        LocalEnableBlur.current -> Color.Transparent
+                        else -> colorScheme.surface
+                    },
+                    defaultWindowInsetsPadding = false,
+                    navigationIcon = {
+                        MilletBarIconButton(
+                            icon = AppSymbol.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
+        val listContentPadding = PaddingValues(
+            start = horizontalSafeInsets.calculateStartPadding(layoutDirection) + displayCutoutInsets.calculateLeftPadding(layoutDirection),
+            top = innerPadding.calculateTopPadding(),
+            end = horizontalSafeInsets.calculateEndPadding(layoutDirection) + displayCutoutInsets.calculateRightPadding(layoutDirection),
+            bottom = innerPadding.calculateBottomPadding() + 32.dp,
+        )
 
-// region 开源代码许可
+        val logoPadding = PaddingValues(
+            top = innerPadding.calculateTopPadding() + 24.dp,
+            start = horizontalSafeInsets.calculateStartPadding(layoutDirection) + displayCutoutInsets.calculateLeftPadding(layoutDirection),
+            end = horizontalSafeInsets.calculateEndPadding(layoutDirection) + displayCutoutInsets.calculateRightPadding(layoutDirection),
+        )
 
-@Composable
-private fun AboutLicensesPage(
-    isDark: Boolean,
-    onBack: () -> Unit,
-    onOpenUrl: (String) -> Unit,
-) {
-    AboutPageShell(title = "开源代码许可", isDark = isDark, onBack = onBack) {
-        item(key = "tribute") {
-            AboutGlassCard(
-                isDark = isDark,
+        BgEffectBackground(
+            dynamicBackground = true,
+            isOs3Effect = true,
+            // 两层采样源：背景 Spacer 录制 [backdrop]（供 Logo 的 textureBlur 自采样）；
+            // 整页这一层录制 [barBackdrop]，只给顶栏的渐进模糊用，能采到 Logo 与列表内容的渐隐。
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (recordBarBackdrop && barBackdrop != null) {
+                        Modifier.layerBackdrop(barBackdrop)
+                    } else {
+                        Modifier
+                    },
+                ),
+            // Logo 恒需采样源，所以这一层始终录制；卡片是否显示毛玻璃由 [backdrop] 决定。
+            bgModifier = logoBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
+            effectBackground = true,
+            isFullSize = true,
+            isDarkTheme = isDark,
+            alpha = { (1f - scrollProgress).coerceIn(0f, 1f) },
+        ) {
+            // 居中 Logo 与标题区域（无背景卡片、无外层光圈、动态流光上色）
+            Column(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 8.dp),
+                    .fillMaxWidth()
+                    .padding(
+                        top = logoPadding.calculateTopPadding() + 52.dp,
+                        start = logoPadding.calculateStartPadding(layoutDirection),
+                        end = logoPadding.calculateEndPadding(layoutDirection),
+                    )
+                    .onSizeChanged { size ->
+                        with(density) { logoHeightDp = size.height.toDp() }
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(width = 80.dp, height = 90.dp),
+                ) {
+                    if (logoBackdrop != null) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_oobe_logo),
+                            modifier = Modifier
+                                .size(width = 80.dp, height = 90.dp)
+                                .graphicsLayer {
+                                    val progress = collapseProgress(0.35f)
+                                    alpha = 1f - progress
+                                    scaleX = 1f - progress * 0.05f
+                                    scaleY = 1f - progress * 0.05f
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                }
+                                .textureBlur(
+                                    backdrop = logoBackdrop,
+                                    // 用图形自身的 alpha 当遮罩，不再叠一层圆角矩形窗口
+                                    shape = RectangleShape,
+                                    blurRadius = BlurDefaults.BlurRadius,
+                                    noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                    colors = BlurDefaults.blurColors(blendColors = logoBlend),
+                                    contentBlendMode = BlendMode.DstIn,
+                                    enabled = true,
+                                ),
+                            contentDescription = null,
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_oobe_logo),
+                            modifier = Modifier
+                                .size(width = 80.dp, height = 90.dp)
+                                .graphicsLayer {
+                                    val progress = collapseProgress(0.35f)
+                                    alpha = 1f - progress
+                                    scaleX = 1f - progress * 0.05f
+                                    scaleY = 1f - progress * 0.05f
+                                },
+                            // 无模糊采样时用 Logo Blend 的固有色，不跟动态取色走
+                            colorFilter = ColorFilter.tint(if (isDark) Color(0xFFE6E6E6) else Color(0xFF4A4A4A)),
+                            contentDescription = "NNU Helper",
+                        )
+                    }
+                }
+
+                Text(
+                    modifier = Modifier
+                        .padding(top = 16.dp, bottom = 4.dp)
+                        .graphicsLayer {
+                            val progress = collapseProgress(0.20f)
+                            alpha = 1f - progress
+                            scaleX = 1f - progress * 0.05f
+                            scaleY = 1f - progress * 0.05f
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                        .then(
+                            if (logoBackdrop != null) {
+                                Modifier.textureBlur(
+                                    backdrop = logoBackdrop,
+                                    shape = RoundedCornerShape(16.dp),
+                                    blurRadius = BlurDefaults.BlurRadius,
+                                    noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                    colors = BlurDefaults.blurColors(blendColors = logoBlend),
+                                    contentBlendMode = ComposeBlendMode.DstIn,
+                                    enabled = true,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    text = "NNU Helper",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 35.sp,
+                    letterSpacing = 0.sp,
+                    // 与 miuix example 的 Logo Blend 口径一致：有模糊时压在流光上，无模糊时用固有色，
+                    // 都不跟随动态取色，避免标题被染成主题色。
+                    color = if (isDark) Color(0xFFE6E6E6) else Color(0xFF4A4A4A),
+                )
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.Top,
+                        .graphicsLayer {
+                            val progress = collapseProgress(0.05f)
+                            alpha = 1f - progress
+                            scaleX = 1f - progress * 0.05f
+                            scaleY = 1f - progress * 0.05f
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AboutIcon(IconSecurity, aboutAccent(isDark), size = 24.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        AboutText(
-                            text = "致敬开源社区",
-                            color = aboutPrimaryText(isDark),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                    Text(
+                        color = colorScheme.onSurfaceVariantSummary,
+                        text = versionLabel,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+
+            val onOverscrollChanged: (Float) -> Unit = remember(topAppBarScrollBehavior) {
+                { offset ->
+                    overscrollPx = offset
+                    topAppBarScrollBehavior.state.overscrollOffset = offset
+                }
+            }
+            // 内容列表区域（卡片透光、纯净无边框、无行间横线）
+            LazyColumn(
+                state = lazyListState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .scrollEndHaptic()
+                    .overScrollVertical(onOffsetChanged = onOverscrollChanged)
+                    .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                contentPadding = listContentPadding,
+                overscrollEffect = null,
+            ) {
+                item(key = "logoSpacer") {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(
+                                logoHeightDp + 52.dp + logoPadding.calculateTopPadding() - listContentPadding.calculateTopPadding() + 126.dp,
+                            )
+                            .onSizeChanged { size ->
+                                logoHeightPx = size.height
+                            },
+                    )
+                }
+
+                // 系统与环境卡片
+                item {
+                    SmallTitle(text = "系统与环境")
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        BasicComponent(
+                            startAction = {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.MyDevice),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(24.dp),
+                                    tint = colorScheme.onSurface,
+                                )
+                            },
+                            title = "设备型号",
+                            summary = deviceModel,
                         )
-                        Spacer(Modifier.height(5.dp))
-                        AboutText(
-                            text = "NNU Helper 的构建与界面交互离不开以下开源项目与上游库，点击卡片可跳转对应项目主页。",
-                            color = aboutSecondaryText(isDark),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
+                        BasicComponent(
+                            startAction = {
+                                Icon(
+                                    imageVector = AppSymbol.Info,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(24.dp),
+                                    tint = colorScheme.onSurface,
+                                )
+                            },
+                            title = "Android 版本",
+                            summary = androidVersion,
                         )
+                        BasicComponent(
+                            startAction = {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.SuperXiaoai),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(24.dp),
+                                    tint = colorScheme.onSurface,
+                                )
+                            },
+                            title = "OS 版本",
+                            summary = osVersion,
+                        )
+                    }
+                }
+
+                // 核心功能子页入口
+                item {
+                    SmallTitle(text = "内容与许可")
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        ArrowPreference(
+                            startAction = {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Document),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(24.dp),
+                                    tint = colorScheme.onSurface,
+                                )
+                            },
+                            title = "开源代码许可",
+                            summary = "致敬开源社区 · 第三方组件许可",
+                            onClick = onOpenLicenses,
+                        )
+                        ArrowPreference(
+                            startAction = {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.HtmlViewer),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(24.dp),
+                                    tint = colorScheme.onSurface,
+                                )
+                            },
+                            title = "开源地址",
+                            summary = REPO_URL,
+                            onClick = onOpenRepo,
+                        )
+                        ArrowPreference(
+                            startAction = {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.SecurityStatus),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(24.dp),
+                                    tint = colorScheme.onSurface,
+                                )
+                            },
+                            title = "隐私说明",
+                            summary = "数据仅保存在本机 · 不保存统一认证密码",
+                            onClick = onOpenPrivacy,
+                        )
+                    }
+                }
+
+                // 页脚版权
+                item {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Copyright © 2026 NNU Helper Project. All rights reserved.",
+                        fontSize = 12.sp,
+                        color = colorScheme.onSurfaceVariantSummary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 子页一：开源代码许可（照搬 XMillet AboutLicensesScreenMiuix）：
+ * - 无背景光效；
+ * - 按「界面与基础开发库 / 参考项目」两组划分，与本应用实际依赖和源码来源一致；
+ * - 整张卡片作为点击跳转项，直接打开浏览器访问项目主页，无额外按钮；
+ * - 标准 Miuix 卡片，无行间分割线与外边框。
+ */
+@Composable
+private fun AboutLicensesPage(
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val topAppBarScrollBehavior = MiuixScrollBehavior()
+    val licensesListState = rememberLazyListState()
+    val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
+
+    val licenseSections = LICENSE_SECTIONS
+
+    Scaffold(
+        topBar = {
+            BlurredBar(backdrop, blurActive = backdrop != null) {
+                MilletSmallTopAppBar(
+                    title = "开源代码许可",
+                    scrollBehavior = topAppBarScrollBehavior,
+                    contentScrolledSignal = { licensesListState.canScrollBackward },
+                    navigationIcon = {
+                        MilletBarIconButton(
+                            icon = AppSymbol.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
+        val onLicensesOverscroll: (Float) -> Unit = remember(topAppBarScrollBehavior) {
+            { topAppBarScrollBehavior.state.overscrollOffset = it }
+        }
+        LazyColumn(
+            state = licensesListState,
+            modifier = Modifier
+                .fillMaxSize()
+                // 同上：采样源必须挂在列表上，顶栏才采得到滚动内容。
+                .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
+                .scrollEndHaptic()
+                .overScrollVertical(onOffsetChanged = onLicensesOverscroll)
+                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 32.dp,
+            ),
+            overscrollEffect = null,
+        ) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp)
+                ) {
+                    BasicComponent(
+                        startAction = {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.SecurityStatus),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp),
+                                tint = colorScheme.onSurface,
+                            )
+                        },
+                        title = "致敬开源社区",
+                        summary = "NNU Helper 的构建与界面交互离不开以下开源项目与上游库，点击卡片可跳转对应项目主页。"
+                    )
+                }
+            }
+
+            licenseSections.forEach { section ->
+                item(key = "section_${section.id}") {
+                    SmallTitle(text = section.title)
+                }
+                items(
+                    count = section.projects.size,
+                    key = { index -> "${section.id}_${section.projects[index].name}" }
+                ) { index ->
+                    val project = section.projects[index]
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 10.dp),
+                        onClick = {
+                            openUrlInBrowser(context, project.url)
+                        },
+                        pressFeedbackType = PressFeedbackType.Sink,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = project.name,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.5.sp,
+                                    color = colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                StatusTagMiuix(
+                                    label = project.license,
+                                    backgroundColor = colorScheme.surfaceVariant,
+                                    contentColor = colorScheme.onSurfaceVariantSummary
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "维护者：${project.author}",
+                                fontSize = 12.5.sp,
+                                color = colorScheme.onSurfaceVariantSummary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = project.description,
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.sp,
+                                color = colorScheme.onSurfaceVariantSummary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = project.url,
+                                fontSize = 12.sp,
+                                color = colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
 
-        LICENSE_SECTIONS.forEach { section ->
-            item(key = "section_${section.title}") {
-                AboutSectionTitle(section.title, isDark)
+/**
+ * 子页二：开源地址（照搬 XMillet AboutRepoScreenMiuix，删除捐赠区）：
+ * - 无背景光效；
+ * - 整张卡片触发跳转浏览器与网址，无额外按钮；
+ * - 标准 Miuix 卡片，无行间分割线与外边框。
+ */
+@Composable
+private fun AboutRepoPage(
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val topAppBarScrollBehavior = MiuixScrollBehavior()
+    val repoListState = rememberLazyListState()
+    val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
+    val repoUrl = REPO_URL
+
+    Scaffold(
+        topBar = {
+            BlurredBar(backdrop, blurActive = backdrop != null) {
+                MilletSmallTopAppBar(
+                    title = "开源地址",
+                    scrollBehavior = topAppBarScrollBehavior,
+                    contentScrolledSignal = { repoListState.canScrollBackward },
+                    navigationIcon = {
+                        MilletBarIconButton(
+                            icon = AppSymbol.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
+                )
             }
-            items(section.projects.size, key = { i -> "${section.title}_${section.projects[i].name}" }) { index ->
-                val project = section.projects[index]
-                AboutGlassCard(
-                    isDark = isDark,
+        },
+    ) { innerPadding ->
+        val onRepoOverscroll: (Float) -> Unit = remember(topAppBarScrollBehavior) {
+            { topAppBarScrollBehavior.state.overscrollOffset = it }
+        }
+        LazyColumn(
+            state = repoListState,
+            modifier = Modifier
+                .fillMaxSize()
+                // 同上：采样源必须挂在列表上，顶栏才采得到滚动内容。
+                .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
+                .scrollEndHaptic()
+                .overScrollVertical(onOffsetChanged = onRepoOverscroll)
+                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 32.dp,
+            ),
+            overscrollEffect = null,
+        ) {
+            item {
+                Card(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .padding(horizontal = 12.dp)
-                        .padding(bottom = 10.dp),
-                    onClick = { onOpenUrl(project.url) },
+                        .padding(bottom = 12.dp),
+                    onClick = {
+                        openUrlInBrowser(context, repoUrl)
+                    },
+                    pressFeedbackType = PressFeedbackType.Sink,
+                ) {
+                    ArrowPreference(
+                        title = "NNU Helper 源代码仓库",
+                        summary = repoUrl,
+                        startAction = {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.HtmlViewer),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp),
+                                tint = colorScheme.onSurface
+                            )
+                        },
+                        onClick = {
+                            openUrlInBrowser(context, repoUrl)
+                        }
+                    )
+                }
+            }
+
+            item {
+                SmallTitle(text = "项目概览")
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp)
+                ) {
+                    BasicComponent(
+                        title = "开源协议",
+                        summary = "GNU General Public License v3.0 (GPL-3.0)"
+                    )
+                    BasicComponent(
+                        title = "核心技术栈",
+                        summary = "Kotlin · Jetpack Compose · Miuix · Material 3"
+                    )
+                    BasicComponent(
+                        title = "开发理念",
+                        summary = "面向南京师范大学的校园助手：一个 App 聚合课表、校园卡、电费与用水码，界面支持 Miuix 与 Material 3 双样式，数据仅保存在本机。"
+                    )
+                    BasicComponent(
+                        title = "相关仓库",
+                        summary = "njnu-app-api · $API_REPO_URL"
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 子页三：隐私说明（沿用本应用隐私说明文字，套用 XMillet 风格子页壳）。
+ */
+@Composable
+private fun AboutPrivacyPage(
+    onBack: () -> Unit,
+) {
+    val colorScheme = MiuixTheme.colorScheme
+    val topAppBarScrollBehavior = MiuixScrollBehavior()
+    val privacyListState = rememberLazyListState()
+    val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
+
+    Scaffold(
+        topBar = {
+            BlurredBar(backdrop, blurActive = backdrop != null) {
+                MilletSmallTopAppBar(
+                    title = "隐私说明",
+                    scrollBehavior = topAppBarScrollBehavior,
+                    contentScrolledSignal = { privacyListState.canScrollBackward },
+                    navigationIcon = {
+                        MilletBarIconButton(
+                            icon = AppSymbol.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
+        val onPrivacyOverscroll: (Float) -> Unit = remember(topAppBarScrollBehavior) {
+            { topAppBarScrollBehavior.state.overscrollOffset = it }
+        }
+        LazyColumn(
+            state = privacyListState,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)
+                .scrollEndHaptic()
+                .overScrollVertical(onOffsetChanged = onPrivacyOverscroll)
+                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 32.dp,
+            ),
+            overscrollEffect = null,
+        ) {
+            item {
+                SmallTitle(text = "数据与权限")
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AboutText(
-                                text = project.name,
-                                color = aboutPrimaryText(isDark),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            LicenseTag(project.license, isDark)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        AboutText(
-                            text = "维护者：${project.author}",
-                            color = aboutSecondaryText(isDark),
-                            fontSize = 12.5.sp,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        AboutText(
-                            text = project.description,
-                            color = aboutSecondaryText(isDark),
-                            fontSize = 13.5.sp,
-                            lineHeight = 20.sp,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        AboutText(
-                            text = project.url,
-                            color = aboutAccent(isDark),
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-            }
-        }
-
-        item(key = "gpl_note") {
-            AboutGlassCard(
-                isDark = isDark,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 12.dp, bottom = 8.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                ) {
-                    AboutText(
-                        text = "本应用基于 GPL-3.0 发布",
-                        color = aboutPrimaryText(isDark),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    AboutText(
-                        text = "完整许可证文本见仓库 LICENSE 文件：$REPO_URL/blob/main/LICENSE",
-                        color = aboutSecondaryText(isDark),
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                    )
-                }
-            }
-        }
-    }
-}
-
-// endregion
-
-// region 开源地址
-
-@Composable
-private fun AboutRepoPage(
-    isDark: Boolean,
-    onBack: () -> Unit,
-    onOpenUrl: (String) -> Unit,
-) {
-    AboutPageShell(title = "开源地址", isDark = isDark, onBack = onBack) {
-        item(key = "repo_card") {
-            AboutGlassCard(
-                isDark = isDark,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 12.dp, bottom = 4.dp),
-                onClick = { onOpenUrl(REPO_URL) },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AboutIcon(IconHtml, aboutAccent(isDark), size = 28.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        AboutText(
-                            text = "NNU Helper 源代码仓库",
-                            color = aboutPrimaryText(isDark),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        AboutText(
-                            text = REPO_URL,
-                            color = aboutAccent(isDark),
-                            fontSize = 13.sp,
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    AboutIcon(AppSymbol.Arrow, aboutSecondaryText(isDark), size = 20.dp)
-                }
-            }
-        }
-
-        item(key = "overview_title") {
-            AboutSectionTitle("项目概览", isDark)
-        }
-        item(key = "overview_card") {
-            AboutGlassCard(
-                isDark = isDark,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 8.dp),
-            ) {
-                AboutInfoRow(
-                    icon = IconDocument,
-                    title = "开源协议",
-                    summary = "GNU General Public License v3.0 (GPL-3.0)",
-                    isDark = isDark,
-                )
-                AboutInfoRow(
-                    icon = AppSymbol.Theme,
-                    title = "核心技术栈",
-                    summary = "Kotlin · Jetpack Compose · Miuix · Material 3",
-                    isDark = isDark,
-                )
-                AboutInfoRow(
-                    icon = AppSymbol.Schedule,
-                    title = "开发理念",
-                    summary = "面向南京师范大学的校园助手：一个 App 聚合课表、校园卡、电费与用水码，界面支持 Miuix 与 Material 3 双样式，数据仅保存在本机。",
-                    isDark = isDark,
-                )
-                AboutInfoRow(
-                    icon = IconLink,
-                    title = "相关仓库",
-                    summary = "njnu-app-api · $API_REPO_URL",
-                    isDark = isDark,
-                    showArrow = true,
-                    onClick = { onOpenUrl(API_REPO_URL) },
-                )
-            }
-        }
-    }
-}
-
-// endregion
-
-// region 隐私说明
-
-@Composable
-private fun AboutPrivacyPage(
-    isDark: Boolean,
-    onBack: () -> Unit,
-) {
-    AboutPageShell(title = "隐私说明", isDark = isDark, onBack = onBack) {
-        item(key = "privacy_title") {
-            AboutSectionTitle("数据与权限", isDark)
-        }
-        item(key = "privacy_card") {
-            AboutGlassCard(
-                isDark = isDark,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 8.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PRIVACY_ITEMS.forEach { itemText ->
-                        Row(verticalAlignment = Alignment.Top) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 7.dp)
-                                    .size(5.dp)
-                                    .background(aboutAccent(isDark), CircleShape),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            AboutText(
-                                text = itemText,
-                                color = aboutPrimaryText(isDark).copy(alpha = 0.92f),
-                                fontSize = 14.sp,
-                                lineHeight = 21.sp,
-                                modifier = Modifier.weight(1f),
-                            )
+                        PRIVACY_ITEMS.forEach { itemText ->
+                            Row(verticalAlignment = Alignment.Top) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 7.dp)
+                                        .size(5.dp)
+                                        .background(colorScheme.primary, CircleShape),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = itemText,
+                                    color = colorScheme.onSurface.copy(alpha = 0.92f),
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
@@ -644,430 +972,11 @@ private fun AboutPrivacyPage(
     }
 }
 
-// endregion
-
-// region 页面外壳与背景
-
-@Composable
-private fun AboutPageShell(
-    title: String,
-    isDark: Boolean,
-    onBack: () -> Unit,
-    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
-) {
-    val isMaterial = LocalUiStyle.current.style == UiStyle.Material
-    val scrollBehavior = MiuixScrollBehavior()
-    val listState: LazyListState = rememberLazyListState()
-    val backdrop = rememberBlurBackdrop(LocalEnableBlur.current && !isMaterial)
-    val blurActive = backdrop != null
-    val barColor = when {
-        blurActive -> Color.Transparent
-        else -> if (isDark) Color(0xFF0B1238).copy(alpha = 0.9f) else Color.White.copy(alpha = 0.86f)
-    }
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val horizontalInsets = WindowInsets.safeDrawing
-        .only(WindowInsetsSides.Horizontal)
-        .asPaddingValues()
-    val layoutDirection = LocalLayoutDirection.current
-    val hStart = horizontalInsets.calculateStartPadding(layoutDirection)
-    val hEnd = horizontalInsets.calculateEndPadding(layoutDirection)
-    val bottomInset = if (isMaterial) navBottom else 0.dp
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-        ) {
-            AboutGradientBackground(isDark = isDark)
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .scrollEndHaptic()
-                    .overScrollTopAppBar(scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(
-                    start = hStart,
-                    top = statusTop + 72.dp,
-                    end = hEnd,
-                    bottom = navBottom + bottomInset + 28.dp,
-                ),
-                overscrollEffect = null,
-                content = content,
-            )
-        }
-        BlurredBar(backdrop, blurActive = blurActive) {
-            MilletSmallTopAppBar(
-                title = title,
-                scrollBehavior = scrollBehavior,
-                contentScrolledSignal = { listState.canScrollBackward },
-                color = barColor,
-                navigationIcon = {
-                    MilletBarIconButton(
-                        icon = AppSymbol.Back,
-                        contentDescription = "返回",
-                        onClick = onBack,
-                    )
-                },
-            )
-        }
+private fun openUrlInBrowser(context: Context, url: String) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        context.startActivity(intent)
+    }.onFailure {
+        Toast.makeText(context, "无法打开浏览器：${it.message.orEmpty()}", Toast.LENGTH_SHORT).show()
     }
 }
-
-@Composable
-private fun AboutGradientBackground(
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val transition = rememberInfiniteTransition(label = "about-bg")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "about-bg-shift",
-    )
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        if (isDark) {
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF070E30),
-                        Color(0xFF111A4D),
-                        Color(0xFF1D1552),
-                        Color(0xFF0A1036),
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h),
-                ),
-            )
-            val blueCenter = Offset(w * (0.16f + 0.10f * t), h * (0.16f - 0.05f * t))
-            val blueRadius = w * 1.0f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xCC16539C), Color(0x6616539C), Color.Transparent),
-                    center = blueCenter,
-                    radius = blueRadius,
-                ),
-                radius = blueRadius,
-                center = blueCenter,
-            )
-            val purpleCenter = Offset(w * (0.88f - 0.10f * t), h * (0.14f + 0.06f * t))
-            val purpleRadius = w * 0.95f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xAA7B4DFF), Color(0x556B3BD6), Color.Transparent),
-                    center = purpleCenter,
-                    radius = purpleRadius,
-                ),
-                radius = purpleRadius,
-                center = purpleCenter,
-            )
-            val indigoCenter = Offset(w * (0.42f + 0.16f * t), h * (0.82f - 0.06f * t))
-            val indigoRadius = w * 1.05f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x99413BD6), Color(0x552F2A9E), Color.Transparent),
-                    center = indigoCenter,
-                    radius = indigoRadius,
-                ),
-                radius = indigoRadius,
-                center = indigoCenter,
-            )
-            val sheenCenter = Offset(w * (0.55f - 0.22f * t), h * (0.42f + 0.08f * t))
-            val sheenRadius = w * 0.55f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x335C9BFF), Color.Transparent),
-                    center = sheenCenter,
-                    radius = sheenRadius,
-                ),
-                radius = sheenRadius,
-                center = sheenCenter,
-            )
-        } else {
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFFF0F4FF),
-                        Color(0xFFE4EAFF),
-                        Color(0xFFF1E8FF),
-                        Color(0xFFE8F0FF),
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h),
-                ),
-            )
-            val blueCenter = Offset(w * (0.14f + 0.10f * t), h * (0.14f - 0.05f * t))
-            val blueRadius = w * 0.95f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x884A7DFF), Color(0x334A7DFF), Color.Transparent),
-                    center = blueCenter,
-                    radius = blueRadius,
-                ),
-                radius = blueRadius,
-                center = blueCenter,
-            )
-            val purpleCenter = Offset(w * (0.9f - 0.10f * t), h * (0.16f + 0.06f * t))
-            val purpleRadius = w * 0.95f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x77906BFF), Color(0x33906BFF), Color.Transparent),
-                    center = purpleCenter,
-                    radius = purpleRadius,
-                ),
-                radius = purpleRadius,
-                center = purpleCenter,
-            )
-            val indigoCenter = Offset(w * (0.46f + 0.16f * t), h * (0.84f - 0.06f * t))
-            val indigoRadius = w * 1.0f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x665B7BFF), Color(0x2E5B7BFF), Color.Transparent),
-                    center = indigoCenter,
-                    radius = indigoRadius,
-                ),
-                radius = indigoRadius,
-                center = indigoCenter,
-            )
-            val sheenCenter = Offset(w * (0.55f - 0.22f * t), h * (0.40f + 0.08f * t))
-            val sheenRadius = w * 0.6f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x99FFFFFF), Color.Transparent),
-                    center = sheenCenter,
-                    radius = sheenRadius,
-                ),
-                radius = sheenRadius,
-                center = sheenCenter,
-            )
-        }
-    }
-}
-
-// endregion
-
-// region 通用组件
-
-@Composable
-private fun AboutGlassCard(
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val isMaterial = LocalUiStyle.current.style == UiStyle.Material
-    val shape = RoundedCornerShape(if (isMaterial) 16.dp else 20.dp)
-    if (isMaterial) {
-        val cs = M3MaterialTheme.colorScheme
-        val container = if (isDark) {
-            cs.surfaceContainer.copy(alpha = 0.84f)
-        } else {
-            cs.surfaceContainer.copy(alpha = 0.86f)
-        }
-        if (onClick != null) {
-            M3Card(
-                onClick = onClick,
-                modifier = modifier.fillMaxWidth(),
-                shape = shape,
-                colors = M3CardDefaults.cardColors(containerColor = container),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth(), content = content)
-            }
-        } else {
-            M3Card(
-                modifier = modifier.fillMaxWidth(),
-                shape = shape,
-                colors = M3CardDefaults.cardColors(containerColor = container),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth(), content = content)
-            }
-        }
-        return
-    }
-    val fill = if (isDark) Color(0xFF101736).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.64f)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.85f)
-    var cardMod = modifier
-        .fillMaxWidth()
-        .clip(shape)
-        .background(fill, shape)
-        .border(1.dp, borderColor, shape)
-    if (onClick != null) {
-        cardMod = cardMod.clickable(onClick = onClick)
-    }
-    Column(modifier = cardMod, content = content)
-}
-
-@Composable
-private fun AboutInfoRow(
-    icon: ImageVector,
-    title: String,
-    summary: String,
-    isDark: Boolean,
-    showArrow: Boolean = false,
-    onClick: (() -> Unit)? = null,
-) {
-    var rowMod = Modifier.fillMaxWidth()
-    if (onClick != null) {
-        rowMod = rowMod.clickable(onClick = onClick)
-    }
-    Row(
-        modifier = rowMod.padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AboutIcon(icon, aboutAccent(isDark), size = 22.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            AboutText(
-                text = title,
-                color = aboutPrimaryText(isDark),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            if (summary.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                AboutText(
-                    text = summary,
-                    color = aboutSecondaryText(isDark),
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp,
-                )
-            }
-        }
-        if (showArrow) {
-            Spacer(Modifier.width(8.dp))
-            AboutIcon(AppSymbol.Arrow, aboutSecondaryText(isDark).copy(alpha = 0.7f), size = 18.dp)
-        }
-    }
-}
-
-@Composable
-private fun LicenseTag(label: String, isDark: Boolean) {
-    val isMaterial = LocalUiStyle.current.style == UiStyle.Material
-    val bg = if (isMaterial) {
-        M3MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        aboutAccent(isDark).copy(alpha = if (isDark) 0.24f else 0.16f)
-    }
-    val fg = if (isMaterial) {
-        M3MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        aboutAccent(isDark)
-    }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(bg)
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-    ) {
-        AboutText(
-            text = label,
-            color = fg,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
-private fun AboutSectionTitle(text: String, isDark: Boolean) {
-    AboutText(
-        text = text,
-        color = if (isDark) Color(0xFFD9E2FF).copy(alpha = 0.82f) else Color(0xFF2B3A67).copy(alpha = 0.78f),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun AboutText(
-    text: String,
-    color: Color,
-    fontSize: TextUnit,
-    modifier: Modifier = Modifier,
-    fontWeight: FontWeight = FontWeight.Normal,
-    lineHeight: TextUnit = TextUnit.Unspecified,
-    textAlign: TextAlign? = null,
-) {
-    if (LocalUiStyle.current.style == UiStyle.Material) {
-        M3Text(
-            text = text,
-            modifier = modifier,
-            color = color,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            lineHeight = if (lineHeight != TextUnit.Unspecified) lineHeight else M3MaterialTheme.typography.bodyMedium.lineHeight,
-            textAlign = textAlign ?: TextAlign.Start,
-        )
-    } else {
-        MiuixText(
-            text = text,
-            modifier = modifier,
-            color = color,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            lineHeight = lineHeight,
-            textAlign = textAlign ?: TextAlign.Start,
-        )
-    }
-}
-
-@Composable
-private fun AboutIcon(
-    imageVector: ImageVector,
-    tint: Color,
-    modifier: Modifier = Modifier,
-    size: Dp = 22.dp,
-) {
-    if (LocalUiStyle.current.style == UiStyle.Material) {
-        M3Icon(
-            imageVector = imageVector,
-            contentDescription = null,
-            tint = tint,
-            modifier = modifier.size(size),
-        )
-    } else {
-        MiuixIcon(
-            imageVector = imageVector,
-            contentDescription = null,
-            tint = tint,
-            modifier = modifier.size(size),
-        )
-    }
-}
-
-private fun aboutPrimaryText(isDark: Boolean): Color =
-    if (isDark) Color(0xFFF3F6FF) else Color(0xFF17203A)
-
-private fun aboutSecondaryText(isDark: Boolean): Color =
-    if (isDark) Color(0xFFC9D4F5).copy(alpha = 0.78f) else Color(0xFF2A3558).copy(alpha = 0.68f)
-
-private fun aboutAccent(isDark: Boolean): Color =
-    if (isDark) Color(0xFF9DB8FF) else Color(0xFF2F5BD3)
-
-private fun readOsVersion(): String {
-    val props = listOf("ro.mi.os.version.name", "ro.miui.ui.version.name")
-    for (key in props) {
-        val value = runCatching {
-            val clazz = Class.forName("android.os.SystemProperties")
-            val method = clazz.getMethod("get", String::class.java)
-            (method.invoke(null, key) as? String)?.trim()
-        }.getOrNull()
-        if (!value.isNullOrBlank()) return value
-    }
-    return Build.DISPLAY.takeIf { it.isNotBlank() }
-        ?: Build.VERSION.INCREMENTAL.takeIf { it.isNotBlank() }
-        ?: "未知"
-}
-
-// endregion

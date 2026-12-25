@@ -53,7 +53,7 @@ import io.github.xinya28.nnuhelper.ui.components.StyleIconButton
 import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
 import io.github.xinya28.nnuhelper.ui.components.StyleSwitchPreference
 import io.github.xinya28.nnuhelper.ui.components.StyleTextButton
-import io.github.xinya28.nnuhelper.ui.components.StyleRadioButtonPreference as RadioButtonPreference
+import io.github.xinya28.nnuhelper.ui.components.StyleDropdownPreference
 import io.github.xinya28.nnuhelper.ui.components.AnimatedExpand
 import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
@@ -75,7 +75,6 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private const val HELP_SYSTEM = "system"
 private const val HELP_MONET = "monet"
-private const val HELP_STYLE = "style"
 
 /**
  * 「主题设置」二级页：仿 KernelSU 主题设置页（Miuix）结构。
@@ -203,33 +202,22 @@ fun AppearanceScreen(
                 }
 
                 item(key = "style") {
-                    SmallTitle(text = "界面样式")
+                    SmallTitle(text = "界面风格")
                     StyledCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
                             .padding(bottom = 12.dp),
                     ) {
-                        HelpableRow(
-                            helpKey = HELP_STYLE,
-                            helpText = "Miuix：HyperOS / 小米风格；Material：Material 3 设计。切换后立即生效并自动保存。",
-                            expandedHelp = expandedHelp,
-                            onToggleHelp = { key -> expandedHelp = if (expandedHelp == key) null else key },
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                UiStyle.entries.forEach { style ->
-                                    RadioButtonPreference(
-                                        title = style.label,
-                                        summary = when (style) {
-                                            UiStyle.Miuix -> "HyperOS / 小米风格"
-                                            UiStyle.Material -> "Material 3 设计"
-                                        },
-                                        selected = state.uiStyle == style,
-                                        onClick = { state.setUiStyle(style) },
-                                    )
-                                }
-                            }
-                        }
+                        StyleDropdownPreference(
+                            title = "界面风格",
+                            summary = "选择应用的界面风格",
+                            items = UiStyle.entries.map { it.label },
+                            selectedIndex = UiStyle.entries.indexOf(state.uiStyle).coerceAtLeast(0),
+                            onSelectedIndexChange = { idx ->
+                                UiStyle.entries.getOrNull(idx)?.let { state.setUiStyle(it) }
+                            },
+                        )
                     }
                 }
             }
@@ -465,7 +453,7 @@ private fun AppearanceHelpOverlay(onDismiss: () -> Unit) {
                     modifier = Modifier.padding(top = 10.dp),
                 )
                 HelpParagraph(
-                    title = "界面样式",
+                    title = "界面风格",
                     text = "Miuix 为 HyperOS / 小米风格；Material 为 Material 3 设计。",
                     modifier = Modifier.padding(top = 10.dp),
                 )

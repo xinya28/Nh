@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -305,6 +308,7 @@ fun VpnScreen(
                                     Spacer(Modifier.size(6.dp))
                                     AnimatedContent(
                                         targetState = checking,
+                                        transitionSpec = { fadeIn() togetherWith fadeOut() },
                                         label = "vpnCheckLabel",
                                     ) { c ->
                                         Text(text = if (c) "检测中…" else "重新检测状态")

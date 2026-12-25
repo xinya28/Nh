@@ -142,7 +142,8 @@ private class BgEffectNode(
         animationJob?.cancel()
         startOffset = animTime
         animationJob = coroutineScope.launch {
-            val minDeltaNanos = 1_000_000_000L / 60L
+            // 柔和流光背景 30fps 足够顺滑，相比 60fps 直接把着色器重绘与 GPU 唤醒减半。
+            val minDeltaNanos = 1_000_000_000L / 30L
             val origin = withFrameNanos { it }
             var lastEmit = origin
             while (isActive) {

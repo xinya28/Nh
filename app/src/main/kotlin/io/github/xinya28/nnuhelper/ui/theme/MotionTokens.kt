@@ -1,12 +1,19 @@
 package io.github.xinya28.nnuhelper.ui.theme
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import top.yukonga.miuix.kmp.anim.folmeSpring
@@ -73,16 +80,33 @@ val LocalReduceMotion = staticCompositionLocalOf { false }
 @Composable
 fun rememberReduceMotion(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        val scale = runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
+    val resolver = context.contentResolver
+    fun readReduceMotion(): Boolean = runCatching {
+        Settings.Global.getFloat(
+            resolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
+    }.getOrDefault(false)
+
+    var reduce by remember(resolver) { mutableStateOf(readReduceMotion()) }
+    // 监听系统动画缩放变化，避免应用运行期间改了开发者选项后状态不刷新。
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduce = readReduceMotion()
+            }
+        }
+        runCatching {
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                false,
+                observer,
             )
-        }.getOrDefault(1f)
-        scale == 0f
+        }
+        onDispose { runCatching { resolver.unregisterContentObserver(observer) } }
     }
+    return reduce
 }
 
 /** 减弱动效时把时长压到 0。 */

@@ -1,6 +1,10 @@
 package io.github.xinya28.nnuhelper.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,6 +16,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button as M3Button
 import androidx.compose.material3.ButtonDefaults as M3ButtonDefaults
 import androidx.compose.material3.Checkbox as M3Checkbox
+import androidx.compose.material3.DropdownMenu as M3DropdownMenu
+import androidx.compose.material3.DropdownMenuItem as M3DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider as M3HorizontalDivider
 import androidx.compose.material3.Icon as M3Icon
 import androidx.compose.material3.IconButton as M3IconButton
@@ -25,7 +31,13 @@ import androidx.compose.material3.Text as M3Text
 import androidx.compose.material3.TextButton as M3TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference as MiuixArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference as MiuixCheckboxPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference as MiuixDropdownPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference as MiuixRadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference as MiuixSwitchPreference
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
@@ -256,6 +269,100 @@ fun StyleSwitchPreference(
             modifier = modifier,
             startAction = startAction,
         )
+    }
+}
+
+/**
+ * 样式感知下拉设置项（KernelSU「界面风格」同款栏）：
+ * - Miuix：OverlayDropdownPreference（右侧显示当前值 + 上下箭头，点开下拉勾选）；
+ * - Material：M3 ListItem 行 + DropdownMenu。
+ */
+@Composable
+fun StyleDropdownPreference(
+    title: String,
+    items: List<String>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    enabled: Boolean = true,
+) {
+    if (!isMaterialStyle) {
+        MiuixDropdownPreference(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectedIndexChange = onSelectedIndexChange,
+            title = title,
+            summary = summary,
+            modifier = modifier,
+            enabled = enabled,
+        )
+        return
+    }
+    val cs = M3MaterialTheme.colorScheme
+    val typo = M3MaterialTheme.typography
+    var expanded by remember { mutableStateOf(false) }
+    val canOpen = enabled && items.isNotEmpty()
+    val selectedLabel = items.getOrNull(selectedIndex)
+    Box(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = canOpen) { expanded = true }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                M3Text(
+                    text = title,
+                    style = typo.bodyLarge,
+                    color = if (canOpen) cs.onSurface else cs.onSurface.copy(alpha = 0.38f),
+                )
+                if (!summary.isNullOrBlank()) {
+                    M3Text(
+                        text = summary,
+                        style = typo.bodyMedium,
+                        color = if (canOpen) cs.onSurfaceVariant else cs.onSurface.copy(alpha = 0.38f),
+                        maxLines = 2,
+                    )
+                }
+            }
+            M3Text(
+                text = selectedLabel.orEmpty(),
+                style = typo.bodyMedium,
+                color = if (canOpen) cs.onSurfaceVariant else cs.onSurface.copy(alpha = 0.38f),
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+            M3Icon(
+                imageVector = AppSymbol.Arrow,
+                contentDescription = null,
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(20.dp)
+                    .rotate(90f),
+            )
+        }
+        M3DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            items.forEachIndexed { index, item ->
+                M3DropdownMenuItem(
+                    text = {
+                        M3Text(
+                            text = item,
+                            color = if (index == selectedIndex) cs.primary else cs.onSurface,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelectedIndexChange(index)
+                    },
+                )
+            }
+        }
     }
 }
 

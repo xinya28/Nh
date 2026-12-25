@@ -441,7 +441,7 @@ private fun WaterCodeCard(onOpenWater: () -> Unit) {
     val needAcquire = state.needAcquire || (code == null && state.fetchedAtMillis != null && !state.loading)
     val valueText = when {
         !state.configured -> "未配置"
-        code != null -> code
+        code != null -> if (code.length == 8) "${code.take(4)} ${code.drop(4)}" else code
         needAcquire -> "需获取"
         else -> "--"
     }

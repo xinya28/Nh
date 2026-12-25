@@ -10,7 +10,9 @@ val miuixVersion = "0.9.5-rc06"
 // 签名盐值与 UWC 协议固定口令不随仓库分发：本地通过仓库根目录 secrets.properties 或同名环境变量注入。
 val localSecrets = Properties().apply {
     val f = rootProject.file("secrets.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
+    // 必须按 UTF-8 读取：Properties.load(InputStream) 使用 ISO-8859-1，
+    // 会把含中文的固定口令（UWC merchantKey）读成乱码，导致接口返回“签名不匹配”。
+    if (f.exists()) f.inputStream().reader(Charsets.UTF_8).use { load(it) }
 }
 
 fun secretField(name: String, envName: String = name): String {

@@ -67,7 +67,7 @@ fun CampusHelperApp(state: AppState) {
                 visible = showSplash,
                 enter = EnterTransition.None,
                 exit = if (reduce) {
-                    fadeOut(tween(300))
+                    fadeOut(tween(0))
                 } else {
                     fadeOut(tween(280, easing = FastOutSlowInEasing))
                 },

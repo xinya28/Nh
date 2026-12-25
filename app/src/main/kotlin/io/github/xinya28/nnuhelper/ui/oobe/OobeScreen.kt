@@ -20,10 +20,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -87,6 +89,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.AppState
+import androidx.compose.material3.ButtonDefaults as M3ButtonDefaults
+import androidx.compose.material3.MaterialTheme as M3MaterialTheme
+import androidx.compose.material3.OutlinedButton as M3OutlinedButton
+import androidx.compose.material3.Text as M3Text
 import io.github.xinya28.nnuhelper.R
 import io.github.xinya28.nnuhelper.feature.auth.AuthWebMode
 import io.github.xinya28.nnuhelper.feature.auth.UnifiedAuthWebViewDialog
@@ -268,14 +274,14 @@ fun OobeScreen(
             OobeStartupContent(
                 backdrop = startupBackdrop,
                 isTransitioning = isTransitioning,
-                transitionProgress = transitionProgress.value,
                 rootCoordinates = rootCoordinates,
                 onNext = { handleNextFromStartup() },
             )
         }
 
         if (currentStep != OobeStep.Startup || isTransitioning) {
-            val revealProgress = if (isTransitioning) transitionProgress.value else 1f
+            // 动画进度只在 graphicsLayer / 着色器绘制阶段读取，避免 600ms 转场期间每帧整页重组
+            val revealProgress: () -> Float = { if (isTransitioning) transitionProgress.value else 1f }
             val guideTarget = if (isTransitioning && currentStep == OobeStep.Startup) {
                 if (startAtAccount) OobeStep.Auth else OobeStep.Appearance
             } else {
@@ -302,6 +308,7 @@ fun OobeScreen(
                         step = step,
                         state = state,
                         revealProgress = revealProgress,
+
                         horizontalSafeInsetsStart = horizontalSafeInsets.calculateStartPadding(layoutDirection),
                         horizontalSafeInsetsEnd = horizontalSafeInsets.calculateEndPadding(layoutDirection),
                         displayCutoutLeft = displayCutoutInsets.calculateLeftPadding(layoutDirection),
@@ -362,7 +369,6 @@ fun OobeScreen(
 private fun OobeStartupContent(
     backdrop: LayerBackdrop?,
     isTransitioning: Boolean,
-    transitionProgress: Float,
     rootCoordinates: LayoutCoordinates?,
     onBtnPositioned: (center: Offset, radius: Float) -> Unit = { _, _ -> },
     onNext: () -> Unit,
@@ -624,7 +630,7 @@ private fun headerOf(step: OobeStep): GuideHeader = when (step) {
 private fun OobeGuidePage(
     step: OobeStep,
     state: AppState,
-    revealProgress: Float,
+    revealProgress: () -> Float,
     horizontalSafeInsetsStart: androidx.compose.ui.unit.Dp,
     horizontalSafeInsetsEnd: androidx.compose.ui.unit.Dp,
     displayCutoutLeft: androidx.compose.ui.unit.Dp,
@@ -723,13 +729,7 @@ private fun OobeGuidePage(
                             },
                             scrollBehavior = permScrollBehavior,
                             contentScrolledSignal = permContentScrolled,
-                            navigationIcon = {
-                                MilletBarIconButton(
-                                    icon = AppSymbol.Back,
-                                    contentDescription = "返回",
-                                    onClick = onBack,
-                                )
-                            },
+                            // 底部已有「上一步」按钮，左上角不再放返回箭头。
                         )
                     }
                 }
@@ -744,7 +744,7 @@ private fun OobeGuidePage(
                     .then(permBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
                 effectBackground = true,
                 isDarkTheme = false,
-                alpha = { revealProgress },
+                alpha = revealProgress,
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -887,14 +887,18 @@ private fun OobeGuidePage(
                                 )
                             }
                             when (step) {
-                                OobeStep.Appearance -> PrimaryButton("下一步") { onNext(OobeStep.Privacy) }
+                                OobeStep.Appearance -> OobeBottomRow(onBack = onBack) {
+                                    PrimaryButton("下一步") { onNext(OobeStep.Privacy) }
+                                }
                                 OobeStep.Privacy -> PrivacyBottom(
                                     countdown = countdown,
                                     onNext = { onNext(OobeStep.Notifications) },
+                                    onBack = onBack,
                                 )
                                 OobeStep.Notifications -> NotificationsBottom(
                                     context = context,
                                     onNext = { onNext(OobeStep.Auth) },
+                                    onBack = onBack,
                                 )
                                 OobeStep.Auth -> AuthBottom(
                                     studentId = state.studentId,
@@ -904,16 +908,13 @@ private fun OobeGuidePage(
                                     onLogin = onLogin,
                                     onNext = { onNext(OobeStep.Done) },
                                     onSkip = onSkip,
+                                    onBack = onBack,
                                 )
-                                OobeStep.Done -> PrimaryButton("开始体验") { onFinish() }
+                                OobeStep.Done -> OobeBottomRow(onBack = onBack) {
+                                    PrimaryButton("开始体验") { onFinish() }
+                                }
                                 OobeStep.Startup -> Unit
                             }
-                            Spacer(Modifier.height(6.dp))
-                            TextButton(
-                                text = "上一步",
-                                onClick = onBack,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                         }
                     }
                 }
@@ -981,6 +982,7 @@ private fun LazyListScope.privacyContent() {
 private fun PrivacyBottom(
     countdown: Int,
     onNext: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val ready = countdown == 0
     var agreed by remember { mutableStateOf(false) }
@@ -993,11 +995,13 @@ private fun PrivacyBottom(
             enabled = ready,
         )
     }
-    PrimaryButton(
-        text = if (ready) "同意并下一步" else "请阅读说明（$countdown 秒）",
-        enabled = ready && agreed,
-        onClick = onNext,
-    )
+    OobeBottomRow(onBack = onBack) {
+        PrimaryButton(
+            text = if (ready) "同意并下一步" else "请阅读说明（$countdown 秒）",
+            enabled = ready && agreed,
+            onClick = onNext,
+        )
+    }
 }
 
 private fun LazyListScope.notificationsContent() {
@@ -1026,6 +1030,7 @@ private fun LazyListScope.notificationsContent() {
 private fun NotificationsBottom(
     context: Context,
     onNext: () -> Unit,
+    onBack: () -> Unit,
 ) {
     var granted by remember { mutableStateOf(isNotificationGranted(context)) }
     val launcher = rememberLauncherForActivityResult(
@@ -1049,24 +1054,29 @@ private fun NotificationsBottom(
             },
         )
     }
-    PrimaryButton(
-        text = if (granted) "下一步" else "允许通知",
-        onClick = {
-            if (granted) {
-                onNext()
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                onNext()
+    OobeBottomRow(
+        onBack = onBack,
+        topAction = if (!granted) {
+            {
+                TextButton(
+                    text = "暂不开启，稍后再说",
+                    onClick = onNext,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-        },
-    )
-    if (!granted) {
-        Spacer(Modifier.height(6.dp))
-        TextButton(
-            text = "暂不开启，稍后再说",
-            onClick = onNext,
-            modifier = Modifier.fillMaxWidth(),
+        } else null,
+    ) {
+        PrimaryButton(
+            text = if (granted) "下一步" else "允许通知",
+            onClick = {
+                if (granted) {
+                    onNext()
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    onNext()
+                }
+            },
         )
     }
 }
@@ -1115,6 +1125,7 @@ private fun AuthBottom(
     onLogin: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val ready = countdown == 0
     val loggedIn = studentId.isNotBlank()
@@ -1129,22 +1140,27 @@ private fun AuthBottom(
                 .padding(bottom = 8.dp),
         )
     }
-    PrimaryButton(
-        text = when {
-            loggedIn -> "下一步"
-            loggingIn -> "登录中…"
-            else -> "登录"
+    OobeBottomRow(
+        onBack = onBack,
+        topAction = {
+            TextButton(
+                text = "跳过，暂不登录",
+                onClick = onSkip,
+                enabled = ready,
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
-        enabled = ready && !loggingIn,
-        onClick = { if (loggedIn) onNext() else onLogin() },
-    )
-    Spacer(Modifier.height(6.dp))
-    TextButton(
-        text = "跳过，暂不登录",
-        onClick = onSkip,
-        enabled = ready,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    ) {
+        PrimaryButton(
+            text = when {
+                loggedIn -> "下一步"
+                loggingIn -> "登录中…"
+                else -> "登录"
+            },
+            enabled = ready && !loggingIn,
+            onClick = { if (loggedIn) onNext() else onLogin() },
+        )
+    }
 }
 
 private fun LazyListScope.doneContent(state: AppState) {
@@ -1157,7 +1173,7 @@ private fun LazyListScope.doneContent(state: AppState) {
         ) {
             BasicComponent(
                 title = "外观",
-                summary = "${state.uiStyle.label} · ${state.appearance.label}",
+                summary = state.appearance.label,
             )
             BasicComponent(
                 title = "账号",
@@ -1172,6 +1188,77 @@ private fun LazyListScope.doneContent(state: AppState) {
 }
 
 /* ------------------------------ 通用组件 ------------------------------ */
+
+/**
+ * OOBE 底部操作区：可选「跳过」独占上一行；下方一行左「上一步」右主按钮。
+ */
+@Composable
+private fun OobeBottomRow(
+    onBack: (() -> Unit)? = null,
+    topAction: (@Composable () -> Unit)? = null,
+    primary: @Composable () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (topAction != null) {
+            Box(modifier = Modifier.fillMaxWidth()) { topAction() }
+            Spacer(Modifier.height(10.dp))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                SecondaryButton(
+                    text = "上一步",
+                    onClick = onBack,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                primary()
+            }
+        }
+    }
+}
+
+/** 次要按钮（上一步）：Miuix 用 secondaryContainer 填充，Material 用 OutlinedButton。 */
+@Composable
+private fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (isMaterialStyle) {
+        M3OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.height(48.dp),
+            shape = M3ButtonDefaults.outlinedShape,
+            colors = M3ButtonDefaults.outlinedButtonColors(
+                contentColor = M3MaterialTheme.colorScheme.primary,
+            ),
+        ) {
+            M3Text(text = text, style = M3MaterialTheme.typography.labelLarge)
+        }
+        return
+    }
+    val colorScheme = MiuixTheme.colorScheme
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(52.dp),
+        cornerRadius = 16.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = colorScheme.secondaryContainer,
+            contentColor = colorScheme.onSecondaryContainer,
+        ),
+    ) {
+        Text(
+            text = text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
 
 @Composable
 private fun PrimaryButton(
@@ -1249,18 +1336,18 @@ private fun GrantedCheckIndicator() {
     }
 }
 
-/** 照搬 millet revealOnTransition：引导页前景元素的「长出来」入场。 */
-private fun Modifier.revealOnTransition(progress: Float, startFraction: Float): Modifier {
-    val local = ((progress - startFraction) / (1f - startFraction)).coerceIn(0f, 1f)
-    val eased = 1f - (1f - local) * (1f - local) * (1f - local)
-    return graphicsLayer {
+/** 照搬 millet revealOnTransition：引导页前景元素的「长出来」入场（进度延迟到绘制阶段读取）。 */
+private fun Modifier.revealOnTransition(progress: () -> Float, startFraction: Float): Modifier =
+    graphicsLayer {
+        val p = progress()
+        val local = ((p - startFraction) / (1f - startFraction)).coerceIn(0f, 1f)
+        val eased = 1f - (1f - local) * (1f - local) * (1f - local)
         alpha = eased
         scaleX = 0.9f + 0.1f * eased
         scaleY = 0.9f + 0.1f * eased
         transformOrigin = TransformOrigin(0.5f, 1f)
         translationY = (1f - eased) * 20f
     }
-}
 
 private fun isNotificationGranted(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

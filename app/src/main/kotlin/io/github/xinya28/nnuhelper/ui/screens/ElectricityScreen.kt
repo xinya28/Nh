@@ -16,7 +16,6 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,6 +58,7 @@ import io.github.xinya28.nnuhelper.net.ElectricNode
 import io.github.xinya28.nnuhelper.net.ElectricProject
 import io.github.xinya28.nnuhelper.ui.components.AnimatedItem
 import io.github.xinya28.nnuhelper.ui.components.AnimatedNotice
+import io.github.xinya28.nnuhelper.ui.components.animatedHeightChange
 import io.github.xinya28.nnuhelper.ui.components.RotatingRefreshIcon
 import io.github.xinya28.nnuhelper.ui.components.rememberAnimatedColor
 import io.github.xinya28.nnuhelper.ui.components.rememberAnimatedFloat
@@ -517,6 +517,7 @@ fun ElectricityScreen(
                         androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                         AnimatedContent(
                             targetState = refreshing,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
                             label = "electricRefreshLabel",
                         ) { loading ->
                             Text(text = if (loading) "刷新中…" else "刷新")
@@ -534,7 +535,7 @@ fun ElectricityScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateContentSize()
+                        .animatedHeightChange()
                         .padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {

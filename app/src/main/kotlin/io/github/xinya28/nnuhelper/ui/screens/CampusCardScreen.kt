@@ -371,6 +371,7 @@ private fun BalanceCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 AnimatedContent(
                     targetState = state.refreshing,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
                     label = "refreshLabel",
                 ) { refreshing ->
                     Text(text = if (refreshing) "刷新中" else "刷新")

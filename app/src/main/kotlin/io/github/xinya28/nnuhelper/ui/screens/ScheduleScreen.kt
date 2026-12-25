@@ -69,6 +69,7 @@ import io.github.xinya28.nnuhelper.ui.components.WarningCard
 import io.github.xinya28.nnuhelper.ui.components.WarningLevel
 import io.github.xinya28.nnuhelper.ui.components.rememberTickerMillis
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
+import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
 import io.github.xinya28.nnuhelper.ui.theme.isMaterialStyle
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
@@ -551,6 +552,7 @@ private fun ScheduleTopBar(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MiuixTheme.colorScheme
+    val reduceMotion = LocalReduceMotion.current
     Box(modifier = modifier) {
         // 居中：第 N 周 + 上下箭头
         Row(
@@ -610,7 +612,7 @@ private fun ScheduleTopBar(
         ) {
             if (loggedIn) {
                 // 仅在刷新中运行动画，且旋转用 graphicsLayer 延迟读取，避免每帧重组顶栏
-                val refreshAngle = if (refreshing) {
+                val refreshAngle = if (refreshing && !reduceMotion) {
                     val infinite = rememberInfiniteTransition(label = "refresh")
                     infinite.animateFloat(
                         initialValue = 0f,
