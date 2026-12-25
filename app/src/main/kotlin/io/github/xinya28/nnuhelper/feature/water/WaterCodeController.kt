@@ -1,6 +1,7 @@
 package io.github.xinya28.nnuhelper.feature.water
 
 import android.content.Context
+import io.github.xinya28.nnuhelper.debug.AppLogger
 import io.github.xinya28.nnuhelper.feature.config.ApiConfigStore
 import io.github.xinya28.nnuhelper.feature.config.ApiFeature
 import kotlinx.coroutines.CoroutineScope
@@ -222,7 +223,9 @@ object WaterCodeController {
                 remainTimes = result.remainTimes,
                 needAcquire = !hasCode,
             )
+            AppLogger.i("WaterCode", "查询成功 code=${if (hasCode) "有码(${result.code?.length}位)" else "无码"} validMinutes=${result.validMinutes} remainTimes=${result.remainTimes}")
         } catch (e: WaterCodeException.SessionExpired) {
+            AppLogger.w("WaterCode", "会话过期: ${e.message}")
             lastErrorAtMs = System.currentTimeMillis()
             _state.value = _state.value.copy(
                 loading = false,
@@ -241,6 +244,7 @@ object WaterCodeController {
                 else -> e.message ?: e.javaClass.simpleName
             }
             _state.value = _state.value.copy(loading = false, error = msg)
+            AppLogger.e("WaterCode", "查询失败: $msg", e)
         }
     }
 
@@ -286,6 +290,7 @@ object WaterCodeController {
                     acquireError = if (result.code.isNullOrBlank()) "获取成功但未返回用水码，请稍后再试" else null,
                     needsCardLogin = false,
                 )
+                AppLogger.i("WaterCode", "获取用水码结果: ${if (result.code.isNullOrBlank()) "无码" else "成功(${result.code.length}位)"}")
             } catch (e: WaterCodeException.SessionExpired) {
                 _state.value = _state.value.copy(
                     acquiring = false,

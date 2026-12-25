@@ -51,3 +51,10 @@
 - [x] Miuix Switch 修复：未开启轨道用 Miuix 原生 secondary（浅灰 #E6E6E6 / 深灰 #505050），开启才用 primary 蓝色
 - [x] 用水码修复：`secrets.properties` 改 UTF-8 读取（原 ISO-8859-1 把中文 merchantKey 读成乱码导致「签名不匹配」）；用水码按 8 位分两组显示（前 4 + 后 4）
 - [x] 全局动画巡检与性能：OOBE 转场进度延迟到 graphicsLayer 绘制阶段（不再逐帧整页重组）、动画缩放监听实时生效、课表刷新旋转响应减弱动效、刷新文案改纯淡入淡出、电费列表高度动画走统一 token、BGEffect 流光降至 30fps；`WaterCodeController` 轮询 5s + 配置缓存
+
+## 2026-12-26 追加
+- [x] 调试页：设置新增「调试」入口（日志等级 关闭/错误/警告/信息/调试/详细、导出日志到 下载/NNUHelper、分享日志、清空日志、最近日志与系统信息）；AppLogger 环形缓冲 + 滚动文件 + 崩溃捕获；关键日志接入（MainActivity / WaterCode / 网络诊断 / WebView 认证）
+- [x] 启动首屏底色跟随设置（按 appearance 选择 Light/Dark/System 窗口主题，不再固定白屏）
+- [x] 从设置重新进入的 OOBE 可随时退出（「退出引导」按钮 / 返回键），退出后保持已引导状态
+- [x] Miuix 浅色可读性：Miuix 样式直接使用 Miuix 默认浅色/深色色板（照 XMillet），不再覆盖自定义色板；次要按钮与标签改用 secondaryVariant/onSecondaryVariant
+- [x] GitHub Release：`.github/workflows/release.yml`（tag v* 或手动触发，JDK 21 + Android SDK + Gradle 官方分发，读取仓库 Secrets 注入固定口令，发布签名为 debug 签名）

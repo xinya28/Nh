@@ -33,8 +33,8 @@ android {
         applicationId = "io.github.xinya28.nnuhelper"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         buildConfigField("String", "NNU_SIGN_SECRET", secretField("NNU_SIGN_SECRET"))
         buildConfigField("String", "NNU_UWC_DES_KEY", secretField("NNU_UWC_DES_KEY"))
@@ -47,6 +47,8 @@ android {
         }
         release {
             isMinifyEnabled = false
+            // GitHub Actions 发布构建使用自动生成的 debug keystore 签名（无需把发布密钥放进仓库）。
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

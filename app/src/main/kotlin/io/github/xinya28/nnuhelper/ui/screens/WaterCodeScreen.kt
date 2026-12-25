@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.nnuhelper.debug.AppLogger
 import io.github.xinya28.nnuhelper.feature.water.UwcClient
 import io.github.xinya28.nnuhelper.feature.water.WaterCodeController
 import io.github.xinya28.nnuhelper.ui.components.BlurredBar
@@ -319,7 +320,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                 if (code == null || expired) {
                                     Button(
                                         onClick = {
-                                            android.util.Log.i("WCDialog", "click acquire btn")
+                                            AppLogger.i("WCDialog", "click acquire btn")
                                             showAcquireConfirm = true
                                         },
                                         enabled = !busy,

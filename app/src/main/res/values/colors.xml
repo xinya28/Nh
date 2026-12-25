@@ -4,4 +4,8 @@
     <color name="widget_text">#FF191919</color>
     <color name="widget_text_dim">#FF8A8F99</color>
     <color name="widget_text_faint">#FFA0A4AB</color>
+    <!-- Miuix 默认浅色 background（#FFFFFF）与深色 background（#000000） -->
+    <color name="window_bg">#FFFFFFFF</color>
+    <color name="window_bg_light">#FFFFFFFF</color>
+    <color name="window_bg_dark">#FF000000</color>
 </resources>

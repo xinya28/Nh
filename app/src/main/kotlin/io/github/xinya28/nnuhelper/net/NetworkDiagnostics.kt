@@ -2,7 +2,7 @@ package io.github.xinya28.nnuhelper.net
 
 import android.content.Context
 import android.net.Network
-import android.util.Log
+import io.github.xinya28.nnuhelper.debug.AppLogger as Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.xinya28.nnuhelper.feature.config.ApiConfigStore

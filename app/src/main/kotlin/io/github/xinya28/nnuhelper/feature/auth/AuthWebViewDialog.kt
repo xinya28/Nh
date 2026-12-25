@@ -7,7 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Message
-import android.util.Log
+import io.github.xinya28.nnuhelper.debug.AppLogger as Log
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager

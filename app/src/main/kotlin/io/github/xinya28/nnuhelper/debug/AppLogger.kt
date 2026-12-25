@@ -1,0 +1,255 @@
+package io.github.xinya28.nnuhelper.debug
+
+import android.content.ContentValues
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import io.github.xinya28.nnuhelper.BuildConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.ArrayDeque
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/**
+ * 应用内统一日志：按设置的日志等级过滤，写入环形缓冲（调试页实时查看）与本地滚动文件，
+ * 支持导出/分享/清空。API 与 android.util.Log 保持同名同签名，便于调用点直接切换。
+ */
+object AppLogger {
+    enum class Level(val key: String, val label: String, val priority: Int) {
+        VERBOSE("verbose", "详细", 2),
+        DEBUG("debug", "调试", 3),
+        INFO("info", "信息", 4),
+        WARN("warn", "警告", 5),
+        ERROR("error", "错误", 6),
+        OFF("off", "关闭", 7);
+
+        companion object {
+            fun fromKey(key: String?): Level =
+                entries.firstOrNull { it.key == key } ?: INFO
+        }
+    }
+
+    data class Entry(
+        val timeMillis: Long,
+        val level: Level,
+        val tag: String,
+        val message: String,
+    )
+
+    private const val PREFS_NAME = "debug_prefs"
+    private const val KEY_LEVEL = "log_level"
+    private const val MAX_BUFFER = 600
+    private const val MAX_FILE_BYTES = 512L * 1024L
+    private const val LOG_DIR = "logs"
+    private const val LOG_FILE = "nnuhelper.log"
+
+    private val lock = Any()
+    private val buffer = ArrayDeque<Entry>(MAX_BUFFER)
+    private val _entries = MutableStateFlow<List<Entry>>(emptyList())
+    val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
+
+    @Volatile
+    private var level: Level = Level.INFO
+
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var configured = false
+
+    private val ioExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "NNUHelper-LogIo").apply { isDaemon = true }
+    }
+    private val timeFormat = ThreadLocal.withInitial { SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.getDefault()) }
+
+    @Synchronized
+    fun configure(context: Context) {
+        val app = context.applicationContext
+        appContext = app
+        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        level = Level.fromKey(prefs.getString(KEY_LEVEL, Level.INFO.key))
+        if (!configured) {
+            configured = true
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                runCatching {
+                    val detail = buildString {
+                        append("FATAL uncaught in ${thread.name}\n")
+                        append(throwable.stackTraceToString())
+                    }
+                    writeFileBlocking(Level.ERROR, "Crash", detail)
+                }
+                previous?.uncaughtException(thread, throwable)
+            }
+        }
+    }
+
+    fun currentLevel(): Level = level
+
+    fun setLevel(context: Context, newLevel: Level) {
+        level = newLevel
+        appContext = context.applicationContext
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LEVEL, newLevel.key).apply()
+        if (newLevel != Level.OFF) {
+            i("Debug", "日志等级已切换为 ${newLevel.label}(${newLevel.key})")
+        }
+    }
+
+    fun v(tag: String, msg: String, tr: Throwable? = null): Int = log(Level.VERBOSE, tag, msg, tr)
+
+    fun d(tag: String, msg: String, tr: Throwable? = null): Int = log(Level.DEBUG, tag, msg, tr)
+
+    fun i(tag: String, msg: String, tr: Throwable? = null): Int = log(Level.INFO, tag, msg, tr)
+
+    fun w(tag: String, msg: String, tr: Throwable? = null): Int = log(Level.WARN, tag, msg, tr)
+
+    fun e(tag: String, msg: String, tr: Throwable? = null): Int = log(Level.ERROR, tag, msg, tr)
+
+    private fun log(level: Level, tag: String, msg: String, tr: Throwable? = null): Int {
+        val androidPriority = when (level) {
+            Level.VERBOSE -> android.util.Log.VERBOSE
+            Level.DEBUG -> android.util.Log.DEBUG
+            Level.INFO -> android.util.Log.INFO
+            Level.WARN -> android.util.Log.WARN
+            Level.ERROR -> android.util.Log.ERROR
+            Level.OFF -> android.util.Log.INFO
+        }
+        if (level != Level.OFF) {
+            runCatching { android.util.Log.println(androidPriority, tag, msg) }
+        }
+        if (level.priority < this.level.priority || this.level == Level.OFF) return 0
+        val text = if (tr != null) "$msg\n${tr.stackTraceToString()}" else msg
+        val entry = Entry(System.currentTimeMillis(), level, tag, text)
+        synchronized(lock) {
+            if (buffer.size >= MAX_BUFFER) buffer.removeFirst()
+            buffer.addLast(entry)
+            _entries.value = buffer.toList()
+        }
+        val ctx = appContext
+        if (ctx != null) {
+            ioExecutor.execute { runCatching { appendToFile(ctx, entry) } }
+        }
+        return text.length
+    }
+
+    private fun logDir(ctx: Context): File = File(ctx.filesDir, LOG_DIR).apply { if (!exists()) mkdirs() }
+
+    fun logFile(ctx: Context): File = File(logDir(ctx), LOG_FILE)
+
+    private fun appendToFile(ctx: Context, entry: Entry) {
+        synchronized(fileLock) {
+            val file = logFile(ctx)
+            if (file.exists() && file.length() > MAX_FILE_BYTES) {
+                val old = File(file.parentFile, "$LOG_FILE.1")
+                if (old.exists()) old.delete()
+                file.renameTo(old)
+            }
+            file.appendText(formatEntry(entry) + "\n")
+        }
+    }
+
+    private fun writeFileBlocking(level: Level, tag: String, msg: String) {
+        synchronized(fileLock) {
+            val ctx = appContext ?: return
+            runCatching {
+                val file = logFile(ctx)
+                file.appendText(formatEntry(Entry(System.currentTimeMillis(), level, tag, msg)) + "\n")
+            }
+        }
+    }
+
+    private val fileLock = Any()
+
+    private fun formatEntry(e: Entry): String =
+        "${timeFormat.get()!!.format(Date(e.timeMillis))} ${e.level.name.first()}/${e.tag}: ${e.message}"
+
+    fun snapshotText(limit: Int = 300): String = synchronized(lock) {
+        buffer.toList().takeLast(limit).joinToString("\n") { formatEntry(it) }
+    }
+
+    fun clear(context: Context) {
+        synchronized(lock) {
+            buffer.clear()
+            _entries.value = emptyList()
+        }
+        runCatching {
+            val dir = logDir(context.applicationContext)
+            dir.listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    /** 生成可分享/导出的完整日志文本（设备信息 + 应用状态 + 内部日志，不含密钥与账号明文）。 */
+    fun buildExportText(context: Context): String {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences("campus_helper_prefs", Context.MODE_PRIVATE)
+        val content = StringBuilder()
+        content.appendLine("NNU Helper 诊断日志")
+        content.appendLine("生成时间: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.getDefault()).format(Date())}")
+        content.appendLine("版本: ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) buildType=${BuildConfig.BUILD_TYPE}")
+        content.appendLine("设备: ${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        content.appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString(",")}")
+        content.appendLine("外观: ${prefs.getString("appearance", "system")} | UI: ${prefs.getString("ui_style", "miuix")} | onboarded=${prefs.getBoolean("onboarded", false)}")
+        content.appendLine("日志等级: ${level.label}(${level.key})")
+        content.appendLine("日志文件: ${logFile(app).absolutePath}")
+        content.appendLine()
+        content.appendLine("---- 内存日志（最近 $MAX_BUFFER 条）----")
+        content.appendLine(snapshotText(MAX_BUFFER))
+        val file = logFile(app)
+        if (file.exists()) {
+            content.appendLine()
+            content.appendLine("---- 文件日志（尾部 400 行）----")
+            runCatching { file.readLines().takeLast(400).forEach { content.appendLine(it) } }
+        }
+        return content.toString()
+    }
+
+    /** 导出到系统「下载/NNUHelper」目录（Android 10+ 走 MediaStore，无需存储权限）。 */
+    fun exportToDownloads(context: Context): String {
+        val app = context.applicationContext
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.getDefault()).format(Date())
+        val fileName = "nnuhelper-log-$stamp.txt"
+        val text = buildExportText(app)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NNUHelper")
+            }
+            val uri = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            if (uri != null) {
+                app.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                return "下载/NNUHelper/$fileName"
+            }
+        }
+        val dir = File(app.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), "NNUHelper").apply { mkdirs() }
+        val out = File(dir, fileName)
+        out.writeText(text)
+        return out.absolutePath
+    }
+
+    /** 写入缓存目录供 FileProvider 分享。 */
+    fun writeShareFile(context: Context): File {
+        val app = context.applicationContext
+        val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.getDefault()).format(Date())
+        val out = File(dir, "nnuhelper-log-$stamp.txt")
+        out.writeText(buildExportText(app))
+        return out
+    }
+
+    fun describeThrowable(t: Throwable): String {
+        val sw = StringWriter()
+        t.printStackTrace(PrintWriter(sw))
+        return sw.toString()
+    }
+}

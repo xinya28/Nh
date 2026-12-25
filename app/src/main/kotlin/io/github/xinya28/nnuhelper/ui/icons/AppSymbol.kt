@@ -8,6 +8,7 @@ import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Ok
@@ -36,4 +37,5 @@ object AppSymbol {
     val Check: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
     val AuthCheck: ImageVector by lazy { MiuixIcons.Symbol.AuthenticityCheck.toImageVector() }
     val Refresh: ImageVector by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
+    val Debug: ImageVector by lazy { MiuixIcons.Symbol.Log1.toImageVector() }
 }

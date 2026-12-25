@@ -60,6 +60,7 @@ import io.github.xinya28.nnuhelper.ui.screens.AccountScreen
 import io.github.xinya28.nnuhelper.ui.screens.ApiSettingsScreen
 import io.github.xinya28.nnuhelper.ui.screens.AppearanceScreen
 import io.github.xinya28.nnuhelper.ui.screens.CampusCardScreen
+import io.github.xinya28.nnuhelper.ui.screens.DebugScreen
 import io.github.xinya28.nnuhelper.ui.screens.DashboardScreen
 import io.github.xinya28.nnuhelper.ui.screens.ElectricityScreen
 import io.github.xinya28.nnuhelper.ui.screens.NotificationSettingsScreen
@@ -103,6 +104,7 @@ private sealed interface HomeRoute : NavKey {
     data object Vpn : HomeRoute
     data object Api : HomeRoute
     data object About : HomeRoute
+    data object Debug : HomeRoute
 }
 
 private fun HomeRoute.key(): String = when (this) {
@@ -117,6 +119,7 @@ private fun HomeRoute.key(): String = when (this) {
     HomeRoute.Vpn -> "vpn"
     HomeRoute.Api -> "api"
     HomeRoute.About -> "about"
+    HomeRoute.Debug -> "debug"
 }
 
 private fun homeRouteOf(key: String): HomeRoute = when (key) {
@@ -130,6 +133,7 @@ private fun homeRouteOf(key: String): HomeRoute = when (key) {
     "vpn" -> HomeRoute.Vpn
     "api" -> HomeRoute.Api
     "about" -> HomeRoute.About
+    "debug" -> HomeRoute.Debug
     else -> HomeRoute.Home
 }
 
@@ -198,6 +202,7 @@ fun HomeScreen(
                 onOpenPrivacy = { push(HomeRoute.Privacy) },
                 onOpenOther = { push(HomeRoute.Other) },
                 onOpenAbout = { push(HomeRoute.About) },
+                onOpenDebug = { push(HomeRoute.Debug) },
                 onReplayOnboarding = {
                     popToHome()
                     onReplayOnboarding()
@@ -238,6 +243,10 @@ fun HomeScreen(
 
         entry<HomeRoute.About>(swipeDismiss = NavSwipeDirection.LeftToRight) {
             AboutScreen(onBack = { pop() })
+        }
+
+        entry<HomeRoute.Debug>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            DebugScreen(onBack = { pop() })
         }
 
         entry<HomeRoute.Appearance>(swipeDismiss = NavSwipeDirection.LeftToRight) {

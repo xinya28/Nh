@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -182,6 +183,7 @@ fun OobeScreen(
     state: AppState,
     startAtAccount: Boolean = false,
     onFinish: () -> Unit,
+    onCancel: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -252,7 +254,7 @@ fun OobeScreen(
             OobeStep.Startup -> Unit
             OobeStep.Appearance -> handleBackToStartup()
             OobeStep.Auth -> if (startAtAccount) {
-                onFinish()
+                if (onCancel != null) onCancel() else onFinish()
             } else {
                 currentStep = OobeStep.Notifications
             }
@@ -263,7 +265,9 @@ fun OobeScreen(
         }
     }
 
-    BackHandler(enabled = currentStep != OobeStep.Startup && !isTransitioning) { goBack() }
+    BackHandler(enabled = !isTransitioning && (currentStep != OobeStep.Startup || onCancel != null)) {
+        if (currentStep == OobeStep.Startup) onCancel?.invoke() else goBack()
+    }
 
     Box(
         modifier = Modifier
@@ -276,6 +280,7 @@ fun OobeScreen(
                 isTransitioning = isTransitioning,
                 rootCoordinates = rootCoordinates,
                 onNext = { handleNextFromStartup() },
+                onCancel = onCancel,
             )
         }
 
@@ -324,6 +329,7 @@ fun OobeScreen(
                             showAuth = true
                         },
                         onSkip = { currentStep = OobeStep.Done },
+                        onCancel = onCancel,
                     )
                 }
             }
@@ -372,6 +378,7 @@ private fun OobeStartupContent(
     rootCoordinates: LayoutCoordinates?,
     onBtnPositioned: (center: Offset, radius: Float) -> Unit = { _, _ -> },
     onNext: () -> Unit,
+    onCancel: (() -> Unit)? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
     var circleYOffset by remember { mutableFloatStateOf(0.18f) }
@@ -420,6 +427,25 @@ private fun OobeStartupContent(
         circleYOffset = circleYOffset,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (onCancel != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 8.dp, end = 12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .clickable(enabled = !isTransitioning) { onCancel() }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "退出引导",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -643,6 +669,7 @@ private fun OobeGuidePage(
     onFinish: () -> Unit,
     onLogin: () -> Unit,
     onSkip: () -> Unit,
+    onCancel: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
@@ -730,6 +757,14 @@ private fun OobeGuidePage(
                             scrollBehavior = permScrollBehavior,
                             contentScrolledSignal = permContentScrolled,
                             // 底部已有「上一步」按钮，左上角不再放返回箭头。
+                            actions = {
+                                if (onCancel != null) {
+                                    TextButton(
+                                        text = "退出引导",
+                                        onClick = onCancel,
+                                    )
+                                }
+                            },
                         )
                     }
                 }
@@ -1248,8 +1283,9 @@ private fun SecondaryButton(
         modifier = modifier.height(52.dp),
         cornerRadius = 16.dp,
         colors = ButtonDefaults.buttonColors(
-            color = colorScheme.secondaryContainer,
-            contentColor = colorScheme.onSecondaryContainer,
+            // Miuix 默认 secondaryVariant 是浅灰底 + 深灰字，可读性远好于 secondaryContainer。
+            color = colorScheme.secondaryVariant,
+            contentColor = colorScheme.onSecondaryVariant,
         ),
     ) {
         Text(

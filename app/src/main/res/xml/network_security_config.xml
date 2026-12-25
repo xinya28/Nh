@@ -11,6 +11,6 @@
         <domain includeSubdomains="true">njnu.edu.cn</domain>
         <domain includeSubdomains="true">nnu.edu.cn</domain>
         <!-- 校园卡统一认证 SSO2H5 入口（明文 HTTP） -->
-        <domain>202.119.107.126</domain>
+        <domain includeSubdomains="false">202.119.107.126</domain>
     </domain-config>
 </network-security-config>

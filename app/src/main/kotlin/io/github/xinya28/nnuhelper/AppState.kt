@@ -47,14 +47,34 @@ class AppState(context: Context) {
     /** 为 true 时引导直接从「账号设置」步骤开始（设置页修改账号时使用），仅内存态。 */
     var startOobeAtAccount by mutableStateOf(false)
 
+    /** 为 true 表示这次引导是从设置页重新进入的，可随时退出，不强制走完整流程（仅内存态）。 */
+    var oobeEscapable by mutableStateOf(false)
+        private set
+
     fun openAccountSetup() {
         startOobeAtAccount = true
+        oobeEscapable = true
         updateOnboarded(false)
     }
 
     fun replayOnboarding() {
         startOobeAtAccount = false
+        oobeEscapable = true
         updateOnboarded(false)
+    }
+
+    /** 正常完成引导。 */
+    fun finishOobe() {
+        startOobeAtAccount = false
+        oobeEscapable = false
+        updateOnboarded(true)
+    }
+
+    /** 从设置进入的引导中途退出：恢复已引导状态，不改动现有设置。 */
+    fun cancelOobe() {
+        startOobeAtAccount = false
+        oobeEscapable = false
+        updateOnboarded(true)
     }
 
     fun updateOnboarded(value: Boolean) {

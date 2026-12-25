@@ -78,6 +78,7 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onOpenOther: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenDebug: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onReplayOnboarding: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -162,6 +163,12 @@ fun SettingsScreen(
                         startAction = { SettingsEntryIcon(AppSymbol.Settings) },
                         summary = "接口设置 · 小组件 · 存储 · 引导",
                         onClick = onOpenOther,
+                    )
+                    ArrowPreference(
+                        title = "调试",
+                        startAction = { SettingsEntryIcon(AppSymbol.Debug) },
+                        summary = "日志等级 · 导出日志 · 系统信息",
+                        onClick = onOpenDebug,
                     )
                     ArrowPreference(
                         title = "关于",

@@ -337,11 +337,11 @@ private fun StatChip(label: String, value: String, modifier: Modifier = Modifier
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(scheme.secondaryContainer)
+            .background(scheme.secondaryVariant)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, fontSize = 12.sp, color = scheme.onSecondaryContainer.copy(alpha = 0.75f))
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSecondaryContainer)
+        Text(label, fontSize = 12.sp, color = scheme.onSecondaryVariant.copy(alpha = 0.75f))
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSecondaryVariant)
     }
 }
 

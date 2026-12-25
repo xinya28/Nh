@@ -3,7 +3,7 @@ package io.github.xinya28.nnuhelper.ui.components.effect
 import android.content.Context
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
-import android.util.Log
+import io.github.xinya28.nnuhelper.debug.AppLogger as Log
 import io.github.xinya28.nnuhelper.R
 
 /**
