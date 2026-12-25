@@ -884,7 +884,7 @@ private fun WeekGridPage(
     }
 }
 
-/** miuix 无对应可用组件（Miuix OverlayDialog 真机不显示）：页内遮罩 + StyledCard 最小封装。 */
+/** miuix 无对应可用组件（Miuix OverlayDialog 真机不显示）：页内遮罩 + Miuix Card 最小封装（已验证可用）。 */
 @Composable
 private fun SheetOverlay(
     onDismiss: () -> Unit,

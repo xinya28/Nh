@@ -390,9 +390,11 @@ fun ThemeSettingsScreen(
                                 checked = themeState.enablePredictiveBack,
                                 onCheckedChange = { enabled ->
                                     themeState.updateEnablePredictiveBack(enabled)
-                                    (context.applicationContext as? android.app.Application)?.let { a ->
+                                    // 返回通道的位值只在窗口创建时读取，需要重建 Activity 才生效。
+                                    (context.applicationContext as? android.app.Application)?.let { app ->
                                         io.github.xinya28.nnuhelper.ui.util.PredictiveBackController
-                                            .applyPredictiveBackEnabled(a, enabled)
+                                            .applyPredictiveBackEnabled(app, enabled)
+                                        (context as? android.app.Activity)?.recreate()
                                     }
                                 },
                             )
