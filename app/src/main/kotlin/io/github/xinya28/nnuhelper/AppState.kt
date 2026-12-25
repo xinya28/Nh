@@ -19,21 +19,17 @@ class AppState(context: Context) {
     var onboarded by mutableStateOf(prefs.getBoolean(KEY_ONBOARDED, false))
         private set
 
-    var appearance by mutableStateOf(Appearance.fromKey(prefs.getString(KEY_APPEARANCE, null)))
-        private set
-
     /** 新版外观/界面主题状态（沿用 XMillet 的 ui_* 键，存于同一份 campus_helper_prefs）。 */
     val themeState = UiThemeState(prefs)
 
-    init {
-        // 旧 appearance 与新版 UiThemeState 之间做一次双向归一：以 UiThemeState 为准。
-        appearance = when {
+    /** 旧版外观枚举由 [themeState] 单向派生，保证设置页摘要与新版键始终一致。 */
+    val appearance: Appearance
+        get() = when {
             themeState.colorCustomizationEnabled -> Appearance.Monet
             themeState.darkMode == 1 -> Appearance.Light
             themeState.darkMode == 2 -> Appearance.Dark
             else -> Appearance.System
         }
-    }
 
     var studentId by mutableStateOf(prefs.getString(KEY_STUDENT_ID, "").orEmpty())
 
@@ -81,7 +77,6 @@ class AppState(context: Context) {
     }
 
     fun updateAppearance(value: Appearance) {
-        appearance = value
         prefs.edit().putString(KEY_APPEARANCE, value.key).apply()
         when (value) {
             Appearance.Light -> {
