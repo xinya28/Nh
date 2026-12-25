@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components
+package io.github.xinya28.nnuhelper.ui.util
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable

@@ -27,17 +27,16 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.xinya28.nnuhelper.ui.components.AnimatedItem
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.MiuixSettingsGroup
-import io.github.xinya28.nnuhelper.ui.components.StyleArrowPreference as ArrowPreference
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.AnimatedItem
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletTopAppBar
+import io.github.xinya28.nnuhelper.ui.component.MiuixSettingsGroup
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import io.github.xinya28.nnuhelper.ui.util.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -72,7 +71,7 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
     var permissions by remember { mutableStateOf(grantedPermissionsLocal(context)) }
 
     val scrollBehavior = MiuixScrollBehavior()
-    PageStyleBackdrop()
+    val scrollState = rememberScrollState()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
@@ -86,8 +85,9 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
                     color = barColor,
                     title = "隐私与权限",
                     scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        MilletBarIconButton(
+contentScrolledSignal = { scrollState.value > 0 },
+                                        navigationIcon = {
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,
@@ -104,7 +104,7 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
                 .scrollEndHaptic()
                 .overScrollTopAppBar(scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .verticalScroll(scrollState, overscrollEffect = null)
                 .padding(top = padding.calculateTopPadding())
                 .padding(top = 4.dp, bottom = 28.dp),
         ) {

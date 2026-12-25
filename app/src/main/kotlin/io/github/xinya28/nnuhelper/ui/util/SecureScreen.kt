@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components
+package io.github.xinya28.nnuhelper.ui.util
 
 import android.app.Activity
 import android.content.Context

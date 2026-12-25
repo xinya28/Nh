@@ -1,6 +1,5 @@
-package io.github.xinya28.nnuhelper.ui.components
+package io.github.xinya28.nnuhelper.ui.component
 
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,7 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
 
 /**
  * Miuix 标准偏好分组：SmallTitle 分组标题 + 单张 Card 容器。
@@ -20,10 +20,9 @@ fun MiuixSettingsGroup(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 照搬 millet SettingsScreenMiuix：SmallTitle(top 6dp) + Card(horizontal 12dp, bottom 12dp)
     Column(modifier = modifier.fillMaxWidth()) {
         SmallTitle(title, modifier = Modifier.padding(top = 6.dp))
-        StyledCard(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -39,7 +38,7 @@ fun MiuixSettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    StyledCard(
+    Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),

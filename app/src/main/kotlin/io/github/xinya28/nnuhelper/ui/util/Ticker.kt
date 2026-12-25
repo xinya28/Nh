@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components
+package io.github.xinya28.nnuhelper.ui.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

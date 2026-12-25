@@ -64,9 +64,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONTokener
 import top.yukonga.miuix.kmp.basic.Icon
-import io.github.xinya28.nnuhelper.ui.components.StyleIconButton as IconButton
+import top.yukonga.miuix.kmp.basic.IconButton as IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class AuthWebMode { Card, Schedule }

@@ -1,13 +1,10 @@
 package io.github.xinya28.nnuhelper.ui.screens
 
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import androidx.compose.ui.graphics.Color
-import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import io.github.xinya28.nnuhelper.ui.theme.StyledTopAppBar
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -48,27 +45,28 @@ import io.github.xinya28.nnuhelper.feature.config.ScheduleEndpoint
 import io.github.xinya28.nnuhelper.feature.config.WaterEndpoint
 import io.github.xinya28.nnuhelper.feature.config.SIGN_MODE_MD5_SUFFIX
 import io.github.xinya28.nnuhelper.feature.config.SIGN_MODE_NONE
-import io.github.xinya28.nnuhelper.ui.components.AnimatedExpand
-import io.github.xinya28.nnuhelper.ui.components.AnimatedNotice
+import io.github.xinya28.nnuhelper.ui.util.AnimatedExpand
+import io.github.xinya28.nnuhelper.ui.util.AnimatedNotice
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.overScrollTopAppBar
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
+import top.yukonga.miuix.kmp.basic.Button as Button
 import top.yukonga.miuix.kmp.basic.Icon
-import io.github.xinya28.nnuhelper.ui.components.StyleIconButton as IconButton
+import top.yukonga.miuix.kmp.basic.IconButton as IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
-import io.github.xinya28.nnuhelper.ui.components.StyleSwitch as Switch
+import top.yukonga.miuix.kmp.basic.SmallTitle as SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch as Switch
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
-import io.github.xinya28.nnuhelper.ui.components.StyleTextField as TextField
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
+import top.yukonga.miuix.kmp.basic.TextField as TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import top.yukonga.miuix.kmp.basic.Card
 private val TIMEOUT_OPTIONS = listOf(5000, 10000, 15000, 20000, 30000, 60000)
 
 private fun copyToClipboard(context: Context, label: String, text: String): Boolean = runCatching {
@@ -109,7 +107,7 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
     val jsonField = rememberTextFieldState(initialText = "")
 
     val scrollBehavior = MiuixScrollBehavior()
-    PageStyleBackdrop()
+    val scrollState = rememberScrollState()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
@@ -122,8 +120,9 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
                     color = barColor,
                     title = "接口设置",
                     scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        MilletBarIconButton(
+contentScrolledSignal = { scrollState.value > 0 },
+                                        navigationIcon = {
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,
@@ -140,14 +139,14 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
                 .scrollEndHaptic()
                 .overScrollTopAppBar(scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .verticalScroll(scrollState, overscrollEffect = null)
                 .padding(top = padding.calculateTopPadding())
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // ---------------- 预设 / 提示词 / 导入导出 ----------------
             SmallTitle("预设与迁移")
-            StyledCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -255,7 +254,7 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
             // ---------------- 全局接口 ----------------
             val global = config.global
             SmallTitle("全局接口")
-            StyledCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -299,7 +298,7 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
                 feature = ApiFeature.ELECTRICITY,
                 mode = config.electricityMode,
             )
-            StyledCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -321,7 +320,7 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
                 feature = ApiFeature.CARD,
                 mode = config.cardMode,
             )
-            StyledCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -342,7 +341,7 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
                 feature = ApiFeature.SCHEDULE,
                 mode = config.scheduleMode,
             )
-            StyledCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -363,7 +362,7 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
                 feature = ApiFeature.WATER,
                 mode = config.waterMode,
             )
-            StyledCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -389,7 +388,7 @@ private fun FeatureHeader(feature: ApiFeature, mode: ConfigMode) {
     val resolved = ApiConfigStore.resolve(feature)
     val configured = resolved.endpointConfigured()
     SmallTitle(feature.label)
-    StyledCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

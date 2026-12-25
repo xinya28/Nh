@@ -27,7 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import io.github.xinya28.nnuhelper.ui.components.SecureScreen
+import io.github.xinya28.nnuhelper.ui.util.SecureScreen
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -39,27 +39,27 @@ import io.github.xinya28.nnuhelper.feature.card.CardController
 import io.github.xinya28.nnuhelper.feature.card.DealRecord
 import io.github.xinya28.nnuhelper.feature.config.ApiConfigStore
 import io.github.xinya28.nnuhelper.feature.config.ApiFeature
-import io.github.xinya28.nnuhelper.ui.components.AnimatedItem
-import io.github.xinya28.nnuhelper.ui.components.ListLoadingIndicator
-import io.github.xinya28.nnuhelper.ui.components.MiuixSettingsCard
-import io.github.xinya28.nnuhelper.ui.components.MiuixSettingsGroup
-import io.github.xinya28.nnuhelper.ui.components.RotatingRefreshIcon
-import io.github.xinya28.nnuhelper.ui.components.WarningCard
-import io.github.xinya28.nnuhelper.ui.components.WarningLevel
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.rememberAnimatedFloat
+import io.github.xinya28.nnuhelper.ui.util.AnimatedItem
+import io.github.xinya28.nnuhelper.ui.component.ListLoadingIndicator
+import io.github.xinya28.nnuhelper.ui.component.MiuixSettingsCard
+import io.github.xinya28.nnuhelper.ui.component.MiuixSettingsGroup
+import io.github.xinya28.nnuhelper.ui.util.RotatingRefreshIcon
+import io.github.xinya28.nnuhelper.ui.component.WarningCard
+import io.github.xinya28.nnuhelper.ui.component.WarningLevel
+import io.github.xinya28.nnuhelper.ui.util.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.rememberAnimatedFloat
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
-import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
-import io.github.xinya28.nnuhelper.ui.components.StyleHorizontalDivider as HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Button as Button
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.HorizontalDivider as HorizontalDivider
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 

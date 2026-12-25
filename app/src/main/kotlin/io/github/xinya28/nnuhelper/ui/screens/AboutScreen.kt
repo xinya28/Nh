@@ -71,12 +71,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.BuildConfig
 import io.github.xinya28.nnuhelper.R
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletSmallTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.StatusTagMiuix
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletSmallTopAppBar
+import io.github.xinya28.nnuhelper.ui.component.StatusTagMiuix
 import io.github.xinya28.nnuhelper.ui.component.effect.BgEffectBackground
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
@@ -361,7 +361,7 @@ private fun AboutMainPage(
                     },
                     defaultWindowInsetsPadding = false,
                     navigationIcon = {
-                        MilletBarIconButton(
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,
@@ -710,7 +710,7 @@ internal fun AboutLicensesPage(
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { licensesListState.canScrollBackward },
                     navigationIcon = {
-                        MilletBarIconButton(
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,
@@ -854,7 +854,7 @@ internal fun AboutRepoPage(
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { repoListState.canScrollBackward },
                     navigationIcon = {
-                        MilletBarIconButton(
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,
@@ -961,7 +961,7 @@ internal fun AboutPrivacyPage(
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { privacyListState.canScrollBackward },
                     navigationIcon = {
-                        MilletBarIconButton(
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,

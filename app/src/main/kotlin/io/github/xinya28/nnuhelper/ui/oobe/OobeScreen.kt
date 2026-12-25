@@ -95,15 +95,15 @@ import io.github.xinya28.nnuhelper.feature.auth.AuthWebMode
 import io.github.xinya28.nnuhelper.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.nnuhelper.feature.card.CardController
 import io.github.xinya28.nnuhelper.ui.Appearance
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletSmallTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.StatusTagMiuix
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletSmallTopAppBar
+import io.github.xinya28.nnuhelper.ui.component.StatusTagMiuix
 import io.github.xinya28.nnuhelper.ui.component.effect.BgEffectBackground
 import io.github.xinya28.nnuhelper.ui.component.effect.BgEffectConfig
 import io.github.xinya28.nnuhelper.ui.component.effect.DeviceType
 import io.github.xinya28.nnuhelper.ui.component.effect.GlowBackground
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableProgressiveBlur
@@ -111,15 +111,15 @@ import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
+import top.yukonga.miuix.kmp.basic.SmallTitle as SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurDefaults
@@ -130,7 +130,7 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import io.github.xinya28.nnuhelper.ui.components.StyleCheckboxPreference as CheckboxPreference
+import top.yukonga.miuix.kmp.preference.CheckboxPreference as CheckboxPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme

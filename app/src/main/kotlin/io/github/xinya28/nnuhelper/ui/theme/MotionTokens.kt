@@ -27,7 +27,6 @@ import top.yukonga.miuix.kmp.anim.folmeSpring
  * - 颜色/文字淡入：tween(200, FastOutSlowInEasing)（Miuix example SuperSearchBar / AboutPage）
  */
 data class MotionTokens(
-    val style: UiStyle,
     /** 微交互（颜色、标签淡入） */
     val fastMs: Int,
     /** 展开/收起 */
@@ -50,8 +49,7 @@ data class MotionTokens(
     val hideSpring: SpringSpec<Float>,
 ) {
     companion object {
-        private val MiuixTokens = MotionTokens(
-            style = UiStyle.Miuix,
+        val Default = MotionTokens(
             fastMs = 200,
             mediumMs = 300,
             slowMs = 300,
@@ -66,13 +64,10 @@ data class MotionTokens(
             pageSpring = folmeSpring(damping = 1f, response = 0.35f),
             hideSpring = folmeSpring(damping = 1f, response = 0.15f),
         )
-
-        /** 所有界面样式共用 Miuix 原生动效。 */
-        fun forStyle(style: UiStyle): MotionTokens = MiuixTokens.copy(style = style)
     }
 }
 
-val LocalMotion = staticCompositionLocalOf { MotionTokens.forStyle(UiStyle.Miuix) }
+val LocalMotion = staticCompositionLocalOf { MotionTokens.Default }
 
 /** 系统「减弱动效」（动画缩放为 0）时为 true，所有自主动画降级为即时完成。 */
 val LocalReduceMotion = staticCompositionLocalOf { false }

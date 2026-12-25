@@ -32,22 +32,21 @@ import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.AppState
 import io.github.xinya28.nnuhelper.feature.auth.AuthSessionStore
 import io.github.xinya28.nnuhelper.feature.card.CardStore
-import io.github.xinya28.nnuhelper.ui.components.AnimatedItem
-import io.github.xinya28.nnuhelper.ui.components.AnimatedNotice
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.MiuixSettingsGroup
-import io.github.xinya28.nnuhelper.ui.components.StyleArrowPreference as ArrowPreference
-import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
-import io.github.xinya28.nnuhelper.ui.components.StyleTextField as TextField
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.AnimatedItem
+import io.github.xinya28.nnuhelper.ui.util.AnimatedNotice
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletTopAppBar
+import io.github.xinya28.nnuhelper.ui.component.MiuixSettingsGroup
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.basic.Button as Button
+import top.yukonga.miuix.kmp.basic.TextField as TextField
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
+import io.github.xinya28.nnuhelper.ui.util.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -55,6 +54,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.basic.Card
 
 /**
  * 账号信息二级页：独立的账号展示、编辑与登录状态页（不再复用 OOBE 引导界面）。
@@ -86,7 +86,7 @@ fun AccountScreen(
     val displayNickname = state.nickname
 
     val scrollBehavior = MiuixScrollBehavior()
-    PageStyleBackdrop()
+    val scrollState = rememberScrollState()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
@@ -101,8 +101,9 @@ fun AccountScreen(
                         color = barColor,
                         title = "账号信息",
                         scrollBehavior = scrollBehavior,
-                        navigationIcon = {
-                            MilletBarIconButton(
+contentScrolledSignal = { scrollState.value > 0 },
+                                                navigationIcon = {
+                            BarIconButton(
                                 icon = AppSymbol.Back,
                                 contentDescription = "返回",
                                 onClick = onBack,
@@ -119,14 +120,14 @@ fun AccountScreen(
                     .scrollEndHaptic()
                     .overScrollTopAppBar(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                    .verticalScroll(scrollState, overscrollEffect = null)
                     .padding(top = padding.calculateTopPadding())
                     .padding(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 // ---------- 顶部账号卡片 ----------
                 AnimatedItem(index = 0) {
-                    StyledCard(
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -314,7 +315,7 @@ fun AccountScreen(
                     ) { showLogoutConfirm = false },
                 contentAlignment = Alignment.Center,
             ) {
-                StyledCard(
+                Card(
                     modifier = Modifier
                         .padding(24.dp)
                         .fillMaxWidth()
@@ -361,7 +362,7 @@ fun AccountScreen(
                                     actionFeedback = "已退出登录，本机会话已清除"
                                 },
                                 modifier = Modifier.weight(1f),
-                                primary = true,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         }
                     }

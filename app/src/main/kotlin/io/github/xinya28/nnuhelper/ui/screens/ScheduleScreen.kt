@@ -64,20 +64,19 @@ import io.github.xinya28.nnuhelper.feature.schedule.ScheduleController
 import io.github.xinya28.nnuhelper.feature.schedule.ScheduleCourse
 import io.github.xinya28.nnuhelper.feature.schedule.SchedulePeriod
 import io.github.xinya28.nnuhelper.feature.schedule.ScheduleSource
-import io.github.xinya28.nnuhelper.ui.components.WarningCard
-import io.github.xinya28.nnuhelper.ui.components.WarningLevel
-import io.github.xinya28.nnuhelper.ui.components.rememberTickerMillis
+import io.github.xinya28.nnuhelper.ui.component.WarningCard
+import io.github.xinya28.nnuhelper.ui.component.WarningLevel
+import io.github.xinya28.nnuhelper.ui.util.rememberTickerMillis
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
-import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
+import io.github.xinya28.nnuhelper.ui.theme.isInDarkTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.time.Instant
@@ -85,6 +84,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import top.yukonga.miuix.kmp.basic.Card
 
 private val WEEKDAY_LABELS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
@@ -402,7 +402,7 @@ fun ScheduleScreen(
                                 controller.refresh()
                             },
                             modifier = Modifier.weight(1f),
-                            primary = true,
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                     }
                     Row(
@@ -427,7 +427,7 @@ fun ScheduleScreen(
                                     controller.logout()
                                 },
                                 modifier = Modifier.weight(1f),
-                                primary = true,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         }
                     }
@@ -493,7 +493,7 @@ fun ScheduleScreen(
                         TextButton(
                             text = "关闭",
                             onClick = { detailCourse = null },
-                            primary = true,
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                     }
                 }
@@ -709,7 +709,7 @@ private fun WeekGridPage(
     onCourseClick: (ScheduleCourse) -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
-    val tokens = LocalUiStyle.current
+    val isDark = isInDarkTheme()
     val periodCount = remember(periods) {
         (periods.maxOfOrNull { it.index } ?: 0).coerceAtLeast(SCHEDULE_PERIODS)
     }
@@ -805,7 +805,7 @@ private fun WeekGridPage(
                                         .fillMaxWidth()
                                         .height(19.dp)
                                         .background(
-                                            color = if (tokens.isDark) Color(0xFF1F1F1F) else Color(0xFFE6E6EA),
+                                            color = if (isDark) Color(0xFF1F1F1F) else Color(0xFFE6E6EA),
                                             shape = RoundedCornerShape(10.dp),
                                         ),
                                     contentAlignment = Alignment.Center,
@@ -833,8 +833,8 @@ private fun WeekGridPage(
                 val cardHeight = (bottom - top - 3.dp).coerceAtLeast(SECTION_HEIGHT - 3.dp)
                 val cardWidth = dayWidth - 4.dp
                 val base = courseColor(course.name)
-                val bg = if (tokens.isDark) base.copy(alpha = 0.26f) else base.copy(alpha = 0.15f)
-                val fg = if (tokens.isDark) lerp(base, Color.White, 0.62f) else lerp(base, Color.Black, 0.28f)
+                val bg = if (isDark) base.copy(alpha = 0.26f) else base.copy(alpha = 0.15f)
+                val fg = if (isDark) lerp(base, Color.White, 0.62f) else lerp(base, Color.Black, 0.28f)
                 val lineCount = ((cardHeight - 8.dp) / 16.dp).toInt().coerceIn(1, 5)
                 val showLocation = (endP - startP + 1) >= 2 && cardHeight >= 74.dp && course.location.isNotBlank()
                 // miuix 无对应组件：课表网格课程卡片（按节次绝对定位、课程名生成配色），Foundation 最小封装。
@@ -900,7 +900,7 @@ private fun SheetOverlay(
             ) { onDismiss() },
         contentAlignment = Alignment.Center,
     ) {
-        StyledCard(
+        Card(
             modifier = Modifier
                 .padding(24.dp)
                 .fillMaxWidth()
@@ -961,7 +961,7 @@ private fun ScheduleLoginView(
         TextButton(
             text = "统一认证登录",
             onClick = onLogin,
-            primary = true,
+            colors = ButtonDefaults.textButtonColorsPrimary(),
             modifier = Modifier.fillMaxWidth(),
         )
     }

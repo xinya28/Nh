@@ -46,27 +46,25 @@ import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.debug.AppLogger
 import io.github.xinya28.nnuhelper.feature.water.UwcClient
 import io.github.xinya28.nnuhelper.feature.water.WaterCodeController
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.WarningCard
-import io.github.xinya28.nnuhelper.ui.components.WarningLevel
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
-import io.github.xinya28.nnuhelper.ui.components.SecureScreen
-import io.github.xinya28.nnuhelper.ui.components.rememberTickerMillis
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletTopAppBar
+import io.github.xinya28.nnuhelper.ui.component.WarningCard
+import io.github.xinya28.nnuhelper.ui.component.WarningLevel
+import io.github.xinya28.nnuhelper.ui.util.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.SecureScreen
+import io.github.xinya28.nnuhelper.ui.util.rememberTickerMillis
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
 import kotlinx.coroutines.delay
-import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
+import top.yukonga.miuix.kmp.basic.Button as Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard as Card
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -107,7 +105,6 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
     BackHandler(onBack = onBack)
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    PageStyleBackdrop()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
@@ -143,7 +140,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                         scrollBehavior = scrollBehavior,
                         contentScrolledSignal = { listState.canScrollBackward },
                         navigationIcon = {
-                            MilletBarIconButton(
+                            BarIconButton(
                                 icon = AppSymbol.Back,
                                 contentDescription = "返回",
                                 onClick = onBack,
@@ -209,7 +206,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                     ) {
                         // ---------- 用水码卡片 ----------
                         item(key = "code") {
-                            StyledCard(
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp),
@@ -443,7 +440,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                     ) { showAcquireConfirm = false },
                 contentAlignment = Alignment.Center,
             ) {
-                StyledCard(
+                Card(
                     modifier = Modifier
                         .padding(24.dp)
                         .fillMaxWidth()
@@ -483,7 +480,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     WaterCodeController.acquire()
                                 },
                                 modifier = Modifier.weight(1f),
-                                primary = true,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         }
                     }

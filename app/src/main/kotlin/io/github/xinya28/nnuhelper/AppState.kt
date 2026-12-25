@@ -5,9 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.xinya28.nnuhelper.ui.Appearance
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import io.github.xinya28.nnuhelper.ui.theme.UiThemeState
-import io.github.xinya28.nnuhelper.ui.theme.UiStyleStore
 
 /**
  * 应用全局轻量状态 + SharedPreferences 持久化。
@@ -24,15 +22,10 @@ class AppState(context: Context) {
     var appearance by mutableStateOf(Appearance.fromKey(prefs.getString(KEY_APPEARANCE, null)))
         private set
 
-    @set:JvmName("assignUiStyle")
-    var uiStyle by mutableStateOf(UiStyle.fromKey(prefs.getString(KEY_UI_STYLE, null)))
-        private set
-
     /** 新版外观/界面主题状态（沿用 XMillet 的 ui_* 键，存于同一份 campus_helper_prefs）。 */
     val themeState = UiThemeState(prefs)
 
     init {
-        UiStyleStore.current = uiStyle
         // 旧 appearance 与新版 UiThemeState 之间做一次双向归一：以 UiThemeState 为准。
         appearance = when {
             themeState.colorCustomizationEnabled -> Appearance.Monet

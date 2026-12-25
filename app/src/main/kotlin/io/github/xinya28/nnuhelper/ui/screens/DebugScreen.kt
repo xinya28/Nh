@@ -28,23 +28,21 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import io.github.xinya28.nnuhelper.BuildConfig
 import io.github.xinya28.nnuhelper.debug.AppLogger
-import io.github.xinya28.nnuhelper.ui.components.AnimatedItem
-import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
-import io.github.xinya28.nnuhelper.ui.components.AnimatedNotice
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.MiuixSettingsGroup
-import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
-import io.github.xinya28.nnuhelper.ui.components.StyleDropdownPreference
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.AnimatedItem
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import io.github.xinya28.nnuhelper.ui.util.AnimatedNotice
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletTopAppBar
+import io.github.xinya28.nnuhelper.ui.component.MiuixSettingsGroup
+import top.yukonga.miuix.kmp.basic.Button as Button
+import io.github.xinya28.nnuhelper.ui.component.MilletDropdownPreference
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
+import io.github.xinya28.nnuhelper.ui.util.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
-import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
+import io.github.xinya28.nnuhelper.ui.theme.isInDarkTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,6 +52,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.basic.Card
 
 private fun logLineColor(level: AppLogger.Level): Color = when (level) {
     AppLogger.Level.ERROR -> Color(0xFFD32F2F)
@@ -80,12 +79,12 @@ fun DebugScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     val scrollBehavior = MiuixScrollBehavior()
-    PageStyleBackdrop()
+    val scrollState = rememberScrollState()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
-    val dark = LocalUiStyle.current.isDark
+    val dark = isInDarkTheme()
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.background,
@@ -95,8 +94,9 @@ fun DebugScreen(onBack: () -> Unit) {
                     color = barColor,
                     title = "调试",
                     scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        MilletBarIconButton(
+contentScrolledSignal = { scrollState.value > 0 },
+                                        navigationIcon = {
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,
@@ -113,14 +113,14 @@ fun DebugScreen(onBack: () -> Unit) {
                 .scrollEndHaptic()
                 .overScrollTopAppBar(scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .verticalScroll(scrollState, overscrollEffect = null)
                 .padding(top = padding.calculateTopPadding())
                 .padding(top = 4.dp, bottom = 28.dp),
         ) {
             AnimatedItem(index = 0) {
                 MiuixSettingsGroup(title = "日志") {
                     val levels = AppLogger.Level.entries
-                    StyleDropdownPreference(
+                    MilletDropdownPreference(
                         title = "日志等级",
                         summary = "控制写入应用内日志与文件的详细程度（当前：${level.label}）",
                         items = levels.map { it.label },
@@ -211,7 +211,7 @@ fun DebugScreen(onBack: () -> Unit) {
 
             AnimatedNotice(visible = notice != null) {
                 if (notice != null) {
-                    StyledCard(
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)

@@ -53,27 +53,27 @@ import io.github.xinya28.nnuhelper.feature.vpn.VpnCertPinning
 import io.github.xinya28.nnuhelper.feature.vpn.VpnLoginClient
 import io.github.xinya28.nnuhelper.feature.vpn.VpnPhase
 import io.github.xinya28.nnuhelper.feature.vpn.VpnRuntime
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.WarningCard
-import io.github.xinya28.nnuhelper.ui.components.WarningLevel
-import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.MilletTopAppBar
+import io.github.xinya28.nnuhelper.ui.component.WarningCard
+import io.github.xinya28.nnuhelper.ui.component.WarningLevel
+import io.github.xinya28.nnuhelper.ui.util.overScrollTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.xinya28.nnuhelper.ui.components.StyleArrowPreference as ArrowPreference
-import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
-import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
-import io.github.xinya28.nnuhelper.ui.components.StylePasswordField as PasswordField
-import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
-import io.github.xinya28.nnuhelper.ui.components.StyleTextField as TextField
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard as Card
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button as Button
+import top.yukonga.miuix.kmp.basic.SmallTitle as SmallTitle
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
+import top.yukonga.miuix.kmp.basic.TextField as TextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -275,7 +275,6 @@ fun VpnScreen(onBack: () -> Unit) {
 
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
-    PageStyleBackdrop()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
@@ -304,7 +303,7 @@ fun VpnScreen(onBack: () -> Unit) {
                     scrollBehavior = scrollBehavior,
                     contentScrolledSignal = { listState.canScrollBackward },
                     navigationIcon = {
-                        MilletBarIconButton(
+                        BarIconButton(
                             icon = AppSymbol.Back,
                             contentDescription = "返回",
                             onClick = onBack,
@@ -346,10 +345,13 @@ fun VpnScreen(onBack: () -> Unit) {
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                         )
-                        PasswordField(
+                        TextField(
                             value = password,
                             onValueChange = { password = it },
                             label = "密码（不保存）",
+                            useLabelAsPlaceholder = true,
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
@@ -407,7 +409,7 @@ fun VpnScreen(onBack: () -> Unit) {
                                 text = if (busy) "处理中…" else "登录门户",
                                 onClick = { doLogin() },
                                 enabled = !busy,
-                                primary = true,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -431,10 +433,13 @@ fun VpnScreen(onBack: () -> Unit) {
                     item(key = "radius") {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             SmallTitle(text = "二次认证")
-                            PasswordField(
+                            TextField(
                                 value = radiusPassword,
                                 onValueChange = { radiusPassword = it },
                                 label = "二次认证密码（留空沿用登录密码）",
+                                useLabelAsPlaceholder = true,
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
@@ -443,7 +448,7 @@ fun VpnScreen(onBack: () -> Unit) {
                             Button(
                                 onClick = { doRadius() },
                                 enabled = !busy,
-                                primary = true,
+                                colors = ButtonDefaults.buttonColorsPrimary(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
@@ -515,7 +520,7 @@ fun VpnScreen(onBack: () -> Unit) {
                             Button(
                                 onClick = { connect() },
                                 enabled = canConnect,
-                                primary = true,
+                                colors = ButtonDefaults.buttonColorsPrimary(),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(

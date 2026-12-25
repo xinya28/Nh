@@ -671,10 +671,8 @@ fun CampusHelperTheme(
             CompositionLocalProvider(
                 LocalNavigationEventDispatcherOwner provides navOwner,
                 LocalColorMode provides colorMode,
-                LocalMotion provides remember { MotionTokens.forStyle(UiStyle.Miuix) },
+                LocalMotion provides MotionTokens.Default,
                 LocalReduceMotion provides rememberReduceMotion(),
-                LocalUiStyle provides remember(isDark) { UiStyleTokens.forStyle(UiStyle.Miuix, isDark) },
-                LocalBackdropHosted provides true,
                 LocalBlurMode provides themeState.blurMode,
                 LocalCardClickLock provides cardClickLock,
                 LocalEnableBlur provides themeState.blurMode.enabled,

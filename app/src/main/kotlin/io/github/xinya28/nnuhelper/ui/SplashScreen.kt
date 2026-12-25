@@ -34,7 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
-import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
+import io.github.xinya28.nnuhelper.ui.theme.isInDarkTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -70,10 +70,10 @@ private fun lerp(a: Float, b: Float, f: Float): Float = a + (b - a) * f
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
     val reduceMotion = LocalReduceMotion.current
-    val tokens = LocalUiStyle.current
+    val isDark = isInDarkTheme()
     val colors = MiuixTheme.colorScheme
-    val brand = if (tokens.isDark) BrandBlueDark else BrandBlueLight
-    val bgTop = tokens.backgroundTop
+    val brand = if (isDark) BrandBlueDark else BrandBlueLight
+    val bgTop = colors.background
 
     val progress = remember { Animatable(0f) }
 
@@ -94,7 +94,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             .background(bgTop)
             .drawBehind {
                 // 极浅的品牌蓝径向渐变，克制不抢戏（不用模糊 / layerBackdrop）
-                val glowAlpha = if (tokens.isDark) 0.20f else 0.09f
+                val glowAlpha = if (isDark) 0.20f else 0.09f
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(brand.copy(alpha = glowAlpha), Color.Transparent),
@@ -145,7 +145,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                         }
                         .background(
                             brush = Brush.linearGradient(
-                                colors = if (tokens.isDark) {
+                                colors = if (isDark) {
                                     listOf(Color(0xFF5B9BE4), Color(0xFF2B6CB8))
                                 } else {
                                     listOf(Color(0xFF2E6DB8), BrandBlueLight)

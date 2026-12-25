@@ -1,6 +1,5 @@
-package io.github.xinya28.nnuhelper.ui.components
+package io.github.xinya28.nnuhelper.ui.util
 
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing

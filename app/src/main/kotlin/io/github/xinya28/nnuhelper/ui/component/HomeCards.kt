@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components
+package io.github.xinya28.nnuhelper.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -89,9 +89,9 @@ fun StatusHeroCard(
         modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StyledCard(
+        Card(
             modifier = Modifier.fillMaxWidth(),
-            containerColor = bg,
+            colors = CardDefaults.defaultColors(color = bg, contentColor = titleColor),
             pressFeedbackType = PressFeedbackType.Tilt,
             onClick = onClick,
         ) {
