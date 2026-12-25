@@ -60,8 +60,9 @@ fun CampusHelperApp(state: AppState) {
                 }
             }
 
-            // 冷启动显示一次；旋转等配置变更由 rememberSaveable 保留状态，不重复播放
-            var showSplash by rememberSaveable { mutableStateOf(true) }
+            // 仅已通过 OOBE 的冷启动显示一次 Splash；首次启动直接进入 OOBE 自己的欢迎动画。
+            // 旋转等配置变更由 rememberSaveable 保留状态，不重复播放；OOBE 完成后 onboarded 变 true 也不会补播。
+            var showSplash by rememberSaveable { mutableStateOf(state.onboarded) }
             AnimatedVisibility(
                 visible = showSplash,
                 enter = EnterTransition.None,

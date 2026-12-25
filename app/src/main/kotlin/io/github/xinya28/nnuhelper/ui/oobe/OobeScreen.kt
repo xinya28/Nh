@@ -9,10 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -84,6 +88,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.AppState
 import io.github.xinya28.nnuhelper.R
+import io.github.xinya28.nnuhelper.feature.auth.AuthWebMode
+import io.github.xinya28.nnuhelper.feature.auth.UnifiedAuthWebViewDialog
+import io.github.xinya28.nnuhelper.feature.card.CardController
 import io.github.xinya28.nnuhelper.ui.Appearance
 import io.github.xinya28.nnuhelper.ui.components.BlurredBar
 import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
@@ -101,7 +108,6 @@ import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableProgressiveBlur
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -149,6 +155,16 @@ private val guideSteps = listOf(
     OobeStep.Done,
 )
 
+/** 步骤顺序索引：用于判断转场方向（前进 / 后退）。 */
+private fun stepIndex(step: OobeStep): Int = when (step) {
+    OobeStep.Startup -> 0
+    OobeStep.Appearance -> 1
+    OobeStep.Privacy -> 2
+    OobeStep.Notifications -> 3
+    OobeStep.Auth -> 4
+    OobeStep.Done -> 5
+}
+
 /**
  * 照搬 millet screen/OobeScreenMiuix.kt 1:1：
  * - Startup 欢迎页：GlowBackground 开场扩散光效 + Logo/标题/按钮 Logo Blend 毛玻璃 + 30:40:20 布局 + 延迟入场按钮；
@@ -176,6 +192,12 @@ fun OobeScreen(
     val os3CubicEase = remember { CubicBezierEasing(0.42f, 0.0f, 0.58f, 1.0f) }
 
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    // 统一认证登录（在 OOBE 内部弹出，登录完成/关闭后仍停留在 Auth 步骤）
+    val cardController = remember { CardController(context) }
+    var showAuth by rememberSaveable { mutableStateOf(false) }
+    var loggingIn by remember { mutableStateOf(false) }
+    var loginError by remember { mutableStateOf<String?>(null) }
 
     val displayCutoutInsets = WindowInsets.displayCutout.asPaddingValues()
     val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
@@ -262,8 +284,16 @@ fun OobeScreen(
             AnimatedContent(
                 targetState = guideTarget,
                 transitionSpec = {
-                    if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
-                    else fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                    if (reduceMotion) {
+                        fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else {
+                        // 方向感知：前进新页从右侧轻滑入、旧页向左淡出；后退相反
+                        val dir = if (stepIndex(targetState) >= stepIndex(initialState)) 1 else -1
+                        val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(280, easing = FastOutSlowInEasing)
+                        val fadeSpec = tween<Float>(240, easing = FastOutSlowInEasing)
+                        (slideInHorizontally(slideSpec) { fullWidth -> fullWidth / 8 * dir } + fadeIn(fadeSpec)) togetherWith
+                            (slideOutHorizontally(slideSpec) { fullWidth -> -fullWidth / 8 * dir } + fadeOut(fadeSpec))
+                    }
                 },
                 label = "oobeStep",
             ) { step ->
@@ -277,14 +307,51 @@ fun OobeScreen(
                         displayCutoutLeft = displayCutoutInsets.calculateLeftPadding(layoutDirection),
                         displayCutoutRight = displayCutoutInsets.calculateRightPadding(layoutDirection),
                         navBarPadding = navBarPadding,
+                        loggingIn = loggingIn,
+                        loginError = loginError,
                         onBack = { goBack() },
-                        onNext = { to ->
-                            if (to == OobeStep.Done) onFinish() else currentStep = to
+                        onNext = { to -> currentStep = to },
+                        onFinish = onFinish,
+                        onLogin = {
+                            loginError = null
+                            showAuth = true
                         },
                         onSkip = { currentStep = OobeStep.Done },
                     )
                 }
             }
+        }
+
+        // 统一认证登录浮层：仅在 OOBE 内部叠加，关闭后回到 Auth 步骤
+        if (showAuth) {
+            UnifiedAuthWebViewDialog(
+                mode = AuthWebMode.Card,
+                onResult = { result ->
+                    if (!loggingIn) {
+                        coroutineScope.launch {
+                            loggingIn = true
+                            loginError = null
+                            cardController.loginWithWebToken(result.etToken, result.accNum, result.epid)
+                            loggingIn = false
+                            val ok = cardController.state.loggedIn
+                            if (ok) {
+                                val sid = result.accNum.trim()
+                                    .ifBlank { cardController.state.studentId.trim() }
+                                    .ifBlank { cardController.state.accNum.trim() }
+                                if (sid.isNotBlank()) {
+                                    state.saveAccount(studentId = sid, nickname = state.nickname)
+                                }
+                                showAuth = false
+                            } else {
+                                loginError = cardController.state.error?.takeIf { it.isNotBlank() }
+                                    ?: "登录失败，请重试"
+                                showAuth = false
+                            }
+                        }
+                    }
+                },
+                onDismiss = { showAuth = false },
+            )
         }
     }
 }
@@ -545,11 +612,11 @@ private data class GuideHeader(
 )
 
 private fun headerOf(step: OobeStep): GuideHeader = when (step) {
-    OobeStep.Appearance -> GuideHeader(AppSymbol.Theme, "选择外观", "选择你喜欢的样子，之后也可以在「设置 → 界面样式」中随时更改")
+    OobeStep.Appearance -> GuideHeader(AppSymbol.Theme, "选择外观", "选择你喜欢的样子，之后也可以在「设置 → 个性化」中随时更改")
     OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "隐私与数据", "我们重视你的数据安全，请先了解以下说明")
     OobeStep.Notifications -> GuideHeader(AppSymbol.Notifications, "开启通知", "及时收到上课提醒、校园卡余额变动与电费不足提醒")
     OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证说明", "登录由南京师范大学统一身份认证页面完成，可稍后在各功能页登录")
-    OobeStep.Done -> GuideHeader(AppSymbol.Check, "一切就绪", "设置完成，开始使用 NNU Helper")
+    OobeStep.Done -> GuideHeader(AppSymbol.Check, "设置完成", "已完成全部设置，开始使用 NNU Helper")
     OobeStep.Startup -> GuideHeader(AppSymbol.Check, "", "")
 }
 
@@ -563,13 +630,28 @@ private fun OobeGuidePage(
     displayCutoutLeft: androidx.compose.ui.unit.Dp,
     displayCutoutRight: androidx.compose.ui.unit.Dp,
     navBarPadding: androidx.compose.ui.unit.Dp,
+    loggingIn: Boolean,
+    loginError: String?,
     onBack: () -> Unit,
     onNext: (OobeStep) -> Unit,
+    onFinish: () -> Unit,
+    onLogin: () -> Unit,
     onSkip: () -> Unit,
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
     val header = headerOf(step)
+
+    // Privacy / Auth 步骤需要先阅读 5 秒说明才允许继续
+    val readingSeconds = if (step == OobeStep.Privacy || step == OobeStep.Auth) 5 else 0
+    var countdown by remember(step) { mutableIntStateOf(readingSeconds) }
+    LaunchedEffect(step) {
+        countdown = readingSeconds
+        while (countdown > 0) {
+            delay(1000)
+            countdown -= 1
+        }
+    }
     val permLightColors = remember { lightColorScheme() }
     MiuixTheme(colors = permLightColors) {
         val colorScheme = permLightColors
@@ -793,17 +875,45 @@ private fun OobeGuidePage(
                                     bottom = navBarPadding + 16.dp,
                                 ),
                         ) {
+                            if (countdown > 0) {
+                                Text(
+                                    text = "请阅读说明 $countdown 秒后可继续",
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp),
+                                )
+                            }
                             when (step) {
-                                OobeStep.Appearance -> PrimaryButton("继续") { onNext(OobeStep.Privacy) }
-                                OobeStep.Privacy -> PrivacyBottom(onNext = { onNext(OobeStep.Notifications) })
+                                OobeStep.Appearance -> PrimaryButton("下一步") { onNext(OobeStep.Privacy) }
+                                OobeStep.Privacy -> PrivacyBottom(
+                                    countdown = countdown,
+                                    onNext = { onNext(OobeStep.Notifications) },
+                                )
                                 OobeStep.Notifications -> NotificationsBottom(
                                     context = context,
                                     onNext = { onNext(OobeStep.Auth) },
                                 )
-                                OobeStep.Auth -> AuthBottom(onNext = { onNext(OobeStep.Done) }, onSkip = onSkip)
-                                OobeStep.Done -> PrimaryButton("开始使用") { onNext(OobeStep.Done) }
+                                OobeStep.Auth -> AuthBottom(
+                                    studentId = state.studentId,
+                                    countdown = countdown,
+                                    loggingIn = loggingIn,
+                                    error = loginError,
+                                    onLogin = onLogin,
+                                    onNext = { onNext(OobeStep.Done) },
+                                    onSkip = onSkip,
+                                )
+                                OobeStep.Done -> PrimaryButton("开始体验") { onFinish() }
                                 OobeStep.Startup -> Unit
                             }
+                            Spacer(Modifier.height(6.dp))
+                            TextButton(
+                                text = "上一步",
+                                onClick = onBack,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -843,29 +953,6 @@ private fun LazyListScope.appearanceContent(state: AppState) {
             }
         }
     }
-    item(key = "appearance_style") {
-        SmallTitle(text = "界面样式", modifier = Modifier.fillMaxWidth())
-        OobeCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-        ) {
-            UiStyle.entries.forEach { style ->
-                BasicComponent(
-                    title = style.label,
-                    summary = style.summary,
-                    endActions = {
-                        if (state.uiStyle == style) GrantedCheckIndicator() else StatusTagMiuix(
-                            label = "选择",
-                            backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
-                            contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
-                        )
-                    },
-                    onClick = { state.setUiStyle(style) },
-                )
-            }
-        }
-    }
 }
 
 private fun LazyListScope.privacyContent() {
@@ -891,17 +978,26 @@ private fun LazyListScope.privacyContent() {
 }
 
 @Composable
-private fun PrivacyBottom(onNext: () -> Unit) {
+private fun PrivacyBottom(
+    countdown: Int,
+    onNext: () -> Unit,
+) {
+    val ready = countdown == 0
     var agreed by remember { mutableStateOf(false) }
     // 勾选项作为底部按钮上方的 Miuix 确认组件（与 millet 权限完成按钮同宽同高）
     OobeCard(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         CheckboxPreference(
             title = "我已阅读并同意上述隐私与数据说明",
-            checked = agreed,
-            onCheckedChange = { agreed = it },
+            checked = agreed && ready,
+            onCheckedChange = { if (ready) agreed = it },
+            enabled = ready,
         )
     }
-    PrimaryButton(text = "同意并继续", enabled = agreed, onClick = onNext)
+    PrimaryButton(
+        text = if (ready) "同意并下一步" else "请阅读说明（$countdown 秒）",
+        enabled = ready && agreed,
+        onClick = onNext,
+    )
 }
 
 private fun LazyListScope.notificationsContent() {
@@ -954,7 +1050,7 @@ private fun NotificationsBottom(
         )
     }
     PrimaryButton(
-        text = if (granted) "继续" else "允许通知",
+        text = if (granted) "下一步" else "允许通知",
         onClick = {
             if (granted) {
                 onNext()
@@ -1001,8 +1097,8 @@ private fun LazyListScope.authContent(state: AppState) {
                     .padding(bottom = 16.dp),
             ) {
                 BasicComponent(
-                    title = "当前学号",
-                    summary = state.studentId,
+                    title = "已登录",
+                    summary = "学号 ${state.studentId}",
                     endActions = { GrantedCheckIndicator() },
                 )
             }
@@ -1012,14 +1108,41 @@ private fun LazyListScope.authContent(state: AppState) {
 
 @Composable
 private fun AuthBottom(
+    studentId: String,
+    countdown: Int,
+    loggingIn: Boolean,
+    error: String?,
+    onLogin: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    PrimaryButton(text = "继续", onClick = onNext)
+    val ready = countdown == 0
+    val loggedIn = studentId.isNotBlank()
+    if (!error.isNullOrBlank()) {
+        Text(
+            text = error,
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+        )
+    }
+    PrimaryButton(
+        text = when {
+            loggedIn -> "下一步"
+            loggingIn -> "登录中…"
+            else -> "登录"
+        },
+        enabled = ready && !loggingIn,
+        onClick = { if (loggedIn) onNext() else onLogin() },
+    )
     Spacer(Modifier.height(6.dp))
     TextButton(
-        text = "跳过，稍后再说",
+        text = "跳过，暂不登录",
         onClick = onSkip,
+        enabled = ready,
         modifier = Modifier.fillMaxWidth(),
     )
 }

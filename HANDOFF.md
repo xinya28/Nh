@@ -90,6 +90,8 @@ io/github/xinya28/nnuhelper/
 - **敏感存储**：`SecurePrefs` 用 Android Keystore AES/GCM（别名 `nnuhelper_secure_prefs_key`）透明加密字符串（密文前缀 `enc1:`），带 SecretKey 缓存与 64 条明文 LRU。
 - **主界面**：`HomeScreen` 用 `NavDisplay` 管理二级页，`HomeTabs` 内是 `HorizontalPager` 4 个主 Tab（主页 / 课表 / 校园卡 / 电费），`beyondViewportPageCount = 4` 全预组合。
 - **设置结构**：顶页只保留六个入口：账号信息、个性化、通知、隐私与权限、其他、关于；各自进入独立二级页。账号信息页（`AccountScreen`）是独立页面，**不得复用 OOBE**。关于页为 XMillet 风格（渐变背景 + 系统与环境 + 内容与许可 + 子页）。
+- **OOBE**：首次启动不播放 Splash（直接进入 OOBE 欢迎页动画）；已 onboarded 的冷启动才播放 `SplashScreen`。引导步骤为 外观（仅明暗模式，**不提供界面样式选择**）→ 隐私（5 秒阅读倒计时后可勾选/继续）→ 通知 → 统一认证（5 秒倒计时后「登录」/「跳过，暂不登录」，登录在 OOBE 内嵌 WebView 完成）→ 设置完成（「开始体验」）；每步有「上一步」「下一步」，步骤切换为方向感知的滑动淡入淡出。
+- **主题设置（个性化）**：仿 KernelSU（顶部浅色/深色预览卡、跟随系统 / 启用 Monet 开关、界面样式 Miuix/Material），无常驻长说明；右上角 `?` 打开说明卡，各功能行尾小问号为行内展开说明。
 - **电费选宿舍**：`ElectricityScreen` 的 `PickerScreen` 使用 Miuix `OverlayDropdownPreference` 逐级下拉：校区 → 园区（电费项目）→ 片区 → 楼栋 → 楼层 → 房间；选项用 `Collator(Locale.CHINA)` 按拼音排序，选定最终房间后点「添加并查询电量」保存。
 - **启动动画**：`SplashScreen` 在 `CampusHelperApp` 顶层覆盖显示，`Nh` 方块字标展开为 `NNU Helper` 字标（时间线 1700ms，随后 280ms 淡出）。
 - **网络**：南师大接口多数只对校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 只为校园域名与 `202.119.107.126` 放行明文。
