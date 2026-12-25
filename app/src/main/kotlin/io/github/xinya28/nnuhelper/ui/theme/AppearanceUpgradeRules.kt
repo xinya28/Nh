@@ -21,17 +21,39 @@ internal object AppearanceUpgradeRules {
     private const val LEGACY_FLOATING_BAR_DEFAULT = true
     private const val LEGACY_FLOATING_BAR_BLUR_DEFAULT = true
 
+    /** 旧默认样式回收的一次性迁移标记。 */
+    private const val KEY_FLOATING_BAR_STYLE_MIGRATED = "ui_floating_bar_style_miui_default_migrated"
+
     fun isLegacyAppearanceUser(prefs: SharedPreferences): Boolean =
         prefs.contains(LEGACY_FLOATING_BAR) ||
             prefs.contains(LEGACY_FLOATING_BAR_BLUR) ||
             prefs.contains(LEGACY_MONET) ||
             prefs.contains("appearance")
 
+    /**
+     * 一次性迁移：旧实现给新装用户落盘了默认样式 2（iOS 液态玻璃），
+     * 对没有旧版键、也未被用户改过的设备回收为新的默认值 1（Miuix 玻璃）。
+     */
+    fun migratePersistedDefault(prefs: SharedPreferences) {
+        if (prefs.getBoolean(KEY_FLOATING_BAR_STYLE_MIGRATED, false)) return
+        val editor = prefs.edit().putBoolean(KEY_FLOATING_BAR_STYLE_MIGRATED, true)
+        if (!prefs.contains(LEGACY_FLOATING_BAR) &&
+            !prefs.contains(LEGACY_FLOATING_BAR_BLUR) &&
+            prefs.getInt(UiPrefsKeys.FLOATING_BAR_STYLE, 1) == 2
+        ) {
+            editor.putInt(UiPrefsKeys.FLOATING_BAR_STYLE, 1)
+        }
+        editor.apply()
+    }
+
     /** 解析底栏样式（0 关闭 / 1 Miuix 玻璃 / 2 iOS 液态玻璃）。 */
     fun resolveFloatingBarStyle(prefs: SharedPreferences): Int {
+        migratePersistedDefault(prefs)
         if (prefs.contains(UiPrefsKeys.FLOATING_BAR_STYLE)) {
-            return prefs.getInt(UiPrefsKeys.FLOATING_BAR_STYLE, 2).coerceIn(0, 2)
+            return prefs.getInt(UiPrefsKeys.FLOATING_BAR_STYLE, 1).coerceIn(0, 2)
         }
+        // 新装用户（没有旧版 ui_floating_bar 键）默认 Miuix 玻璃。
+        if (!prefs.contains(LEGACY_FLOATING_BAR)) return 1
         return when {
             !prefs.getBoolean(LEGACY_FLOATING_BAR, LEGACY_FLOATING_BAR_DEFAULT) -> 0
             prefs.getBoolean(LEGACY_FLOATING_BAR_BLUR, LEGACY_FLOATING_BAR_BLUR_DEFAULT) -> 2
