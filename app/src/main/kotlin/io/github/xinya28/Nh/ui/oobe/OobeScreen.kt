@@ -94,7 +94,6 @@ import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.auth.AuthWebMode
 import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.Nh.feature.card.CardController
-import io.github.xinya28.Nh.ui.Appearance
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
@@ -140,7 +139,6 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 /** OOBE 导航步骤（照搬 millet OobeStep + nnuhelper 实际流程）。 */
 enum class OobeStep {
     Startup,
-    Appearance,
     Privacy,
     Notifications,
     Auth,
@@ -148,7 +146,6 @@ enum class OobeStep {
 }
 
 private val guideSteps = listOf(
-    OobeStep.Appearance,
     OobeStep.Privacy,
     OobeStep.Notifications,
     OobeStep.Auth,
@@ -158,11 +155,10 @@ private val guideSteps = listOf(
 /** 步骤顺序索引：用于判断转场方向（前进 / 后退）。 */
 private fun stepIndex(step: OobeStep): Int = when (step) {
     OobeStep.Startup -> 0
-    OobeStep.Appearance -> 1
-    OobeStep.Privacy -> 2
-    OobeStep.Notifications -> 3
-    OobeStep.Auth -> 4
-    OobeStep.Done -> 5
+    OobeStep.Privacy -> 1
+    OobeStep.Notifications -> 2
+    OobeStep.Auth -> 3
+    OobeStep.Done -> 4
 }
 
 /**
@@ -205,7 +201,7 @@ fun OobeScreen(
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     fun handleBackToStartup() {
-        if (isTransitioning || currentStep != OobeStep.Appearance) return
+        if (isTransitioning || currentStep != guideSteps.first()) return
         if (reduceMotion) {
             currentStep = OobeStep.Startup
             return
@@ -225,7 +221,7 @@ fun OobeScreen(
 
     fun handleNextFromStartup() {
         if (isTransitioning) return
-        val target = if (startAtAccount) OobeStep.Auth else OobeStep.Appearance
+        val target = if (startAtAccount) OobeStep.Auth else guideSteps.first()
         if (reduceMotion) {
             currentStep = target
             return
@@ -245,7 +241,7 @@ fun OobeScreen(
     fun goBack() {
         when (currentStep) {
             OobeStep.Startup -> Unit
-            OobeStep.Appearance -> handleBackToStartup()
+            OobeStep.Privacy -> handleBackToStartup()
             OobeStep.Auth -> if (startAtAccount) {
                 if (onCancel != null) onCancel() else onFinish()
             } else {
@@ -281,7 +277,7 @@ fun OobeScreen(
             // 动画进度只在 graphicsLayer / 着色器绘制阶段读取，避免 600ms 转场期间每帧整页重组
             val revealProgress: () -> Float = { if (isTransitioning) transitionProgress.value else 1f }
             val guideTarget = if (isTransitioning && currentStep == OobeStep.Startup) {
-                if (startAtAccount) OobeStep.Auth else OobeStep.Appearance
+                if (startAtAccount) OobeStep.Auth else guideSteps.first()
             } else {
                 currentStep
             }
@@ -644,7 +640,6 @@ private data class GuideHeader(
 )
 
 private fun headerOf(step: OobeStep): GuideHeader = when (step) {
-    OobeStep.Appearance -> GuideHeader(AppSymbol.Theme, "选择外观", "选择你喜欢的样子，之后也可以在「设置 → 个性化」中随时更改")
     OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "隐私与数据", "我们重视你的数据安全，请先了解以下说明")
     OobeStep.Notifications -> GuideHeader(AppSymbol.Notifications, "开启通知", "及时收到上课提醒、校园卡余额变动与电费不足提醒")
     OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证说明", "登录由南京师范大学统一身份认证页面完成，可稍后在各功能页登录")
@@ -888,9 +883,6 @@ private fun OobeGuidePage(
                                 )
                             }
                             when (step) {
-                                OobeStep.Appearance -> appearanceContent(
-                                    state = state,
-                                )
                                 OobeStep.Privacy -> privacyContent()
                                 OobeStep.Notifications -> notificationsContent()
                                 OobeStep.Auth -> authContent(state)
@@ -922,9 +914,6 @@ private fun OobeGuidePage(
                                 )
                             }
                             when (step) {
-                                OobeStep.Appearance -> OobeBottomRow(onBack = onBack) {
-                                    PrimaryButton("下一步") { onNext(OobeStep.Privacy) }
-                                }
                                 OobeStep.Privacy -> PrivacyBottom(
                                     countdown = countdown,
                                     onNext = { onNext(OobeStep.Notifications) },
@@ -959,37 +948,6 @@ private fun OobeGuidePage(
 }
 
 /* ------------------------------ 各步骤内容 ------------------------------ */
-
-private fun LazyListScope.appearanceContent(state: AppState) {
-    item(key = "appearance_mode") {
-        SmallTitle(text = "明暗模式", modifier = Modifier.fillMaxWidth())
-        OobeCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-        ) {
-            Appearance.entries.forEach { option ->
-                BasicComponent(
-                    title = option.label,
-                    summary = when (option) {
-                        Appearance.Light -> "始终使用浅色界面"
-                        Appearance.Dark -> "始终使用深色界面"
-                        Appearance.System -> "跟随系统深浅色设置"
-                        Appearance.Monet -> "跟随系统壁纸动态取色（Android 12+）"
-                    },
-                    endActions = {
-                        if (state.appearance == option) GrantedCheckIndicator() else StatusTagMiuix(
-                            label = "选择",
-                            backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
-                            contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
-                        )
-                    },
-                    onClick = { state.updateAppearance(option) },
-                )
-            }
-        }
-    }
-}
 
 private fun LazyListScope.privacyContent() {
     item(key = "privacy_info") {
@@ -1206,10 +1164,6 @@ private fun LazyListScope.doneContent(state: AppState) {
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
         ) {
-            BasicComponent(
-                title = "外观",
-                summary = state.appearance.label,
-            )
             BasicComponent(
                 title = "账号",
                 summary = if (state.studentId.isBlank()) "统一认证登录后自动获取" else state.studentId,

@@ -112,7 +112,7 @@ NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
 | `ui/navigation/` | `BackAnimation`（返回动画档位）、`Navigator` |
 | `ui/screen/` | `ThemeSettingsScreen.kt`（主题设置，照 XMillet 适配） |
 | `ui/screens/` | 各功能页与设置子页：首页仪表盘、课表、校园卡、电费、用水码、设置、外观入口、账号、通知、隐私与权限、其他、调试、接口设置、VPN、关于 |
-| `ui/oobe/` | `OobeScreen` 引导页（外观 → 隐私 → 通知 → 统一认证 → 完成） |
+| `ui/oobe/` | `OobeScreen` 引导页（隐私 → 通知 → 统一认证 → 完成，不含外观选择） |
 | `ui/icons/` | 应用内矢量图标 |
 | `feature/` | 业务逻辑：`schedule` 课表、`card` 校园卡、`water` 用水码、`auth` 统一认证、`config` 接口配置、`vpn` 校园 VPN |
 | `electric/` | 电费查询与本地存储 |
