@@ -1,6 +1,7 @@
 package io.github.xinya28.nnuhelper.ui
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,11 +19,13 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -32,29 +35,35 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.xinya28.nnuhelper.AppState
-import io.github.xinya28.nnuhelper.ui.components.BlurredBar
-import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
-import io.github.xinya28.nnuhelper.ui.components.MilletBottomBar
-import io.github.xinya28.nnuhelper.ui.components.MiuixGlassNavigationRail
-import io.github.xinya28.nnuhelper.ui.components.MilletTab
-import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
-import io.github.xinya28.nnuhelper.ui.components.MilletPagerState
-import io.github.xinya28.nnuhelper.ui.components.rememberMilletPagerState
+import io.github.xinya28.nnuhelper.ui.component.BottomBarDestination
+import io.github.xinya28.nnuhelper.ui.component.BottomBarMiuix
+import io.github.xinya28.nnuhelper.ui.component.MainPagerState
+import io.github.xinya28.nnuhelper.ui.component.MiuixBasicNavigationRail
+import io.github.xinya28.nnuhelper.ui.component.MiuixGlassNavigationRail
+import io.github.xinya28.nnuhelper.ui.component.rememberMainPagerState
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
+import io.github.xinya28.nnuhelper.ui.navigation.BackAnimationMode
+import io.github.xinya28.nnuhelper.ui.navigation.milletNavTransition
 import io.github.xinya28.nnuhelper.ui.screens.AboutLicensesPage
 import io.github.xinya28.nnuhelper.ui.screens.AboutPrivacyPage
 import io.github.xinya28.nnuhelper.ui.screens.AboutRepoPage
@@ -63,8 +72,8 @@ import io.github.xinya28.nnuhelper.ui.screens.AccountScreen
 import io.github.xinya28.nnuhelper.ui.screens.ApiSettingsScreen
 import io.github.xinya28.nnuhelper.ui.screens.AppearanceScreen
 import io.github.xinya28.nnuhelper.ui.screens.CampusCardScreen
-import io.github.xinya28.nnuhelper.ui.screens.DebugScreen
 import io.github.xinya28.nnuhelper.ui.screens.DashboardScreen
+import io.github.xinya28.nnuhelper.ui.screens.DebugScreen
 import io.github.xinya28.nnuhelper.ui.screens.ElectricityScreen
 import io.github.xinya28.nnuhelper.ui.screens.NotificationSettingsScreen
 import io.github.xinya28.nnuhelper.ui.screens.OtherSettingsScreen
@@ -73,17 +82,37 @@ import io.github.xinya28.nnuhelper.ui.screens.ScheduleScreen
 import io.github.xinya28.nnuhelper.ui.screens.SettingsScreen
 import io.github.xinya28.nnuhelper.ui.screens.VpnScreen
 import io.github.xinya28.nnuhelper.ui.screens.WaterCodeScreen
+import io.github.xinya28.nnuhelper.ui.theme.BlurMode
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
+import io.github.xinya28.nnuhelper.ui.theme.LocalPopupMaterial
+import io.github.xinya28.nnuhelper.ui.theme.PopupMaterial
+import io.github.xinya28.nnuhelper.ui.theme.UiThemeState
+import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.LocalBarCollapsedRailObstruction
+import io.github.xinya28.nnuhelper.ui.util.LocalPopupMenuBackdrop
+import io.github.xinya28.nnuhelper.ui.util.LocalRailTitleAlpha
+import io.github.xinya28.nnuhelper.ui.util.LocalTopLayer
+import io.github.xinya28.nnuhelper.ui.util.MilletTopAppBar
+import io.github.xinya28.nnuhelper.ui.util.BarIconButton
+import io.github.xinya28.nnuhelper.ui.util.PopupBackdropHolder
+import io.github.xinya28.nnuhelper.ui.util.TopLayerHost
+import io.github.xinya28.nnuhelper.ui.util.TopLayerState
+import io.github.xinya28.nnuhelper.ui.util.rememberBlurBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
-import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
-import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.NavigationRailDefaults
+import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
+import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.nav.core.NavCornerClipMode
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -92,7 +121,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 
-/** 页面路由：照 KernelSU Miuix 版 navigation3/Route 的 NavKey data object 写法。 */
+/** 页面路由：沿用旧版 Nh 的路由定义（NavKey data object），全部二级页保持可达。 */
 private sealed interface HomeRoute : NavKey {
     data object Home : HomeRoute
     data object Settings : HomeRoute
@@ -153,17 +182,19 @@ private val HomeBackStackSaver = listSaver<SnapshotStateList<NavKey>, String>(
 )
 
 /**
- * 首页外壳（照搬 millet MainPage.kt + BottomBarMiuix）：
+ * 首页外壳（移植自 XMillet MainPage + AppNavigation + MainActivity 接线）：
  * - 主 Tab 4 页 HorizontalPager（主页 / 课表 / 校园卡 / 电费）
- * - 顶栏 BlurredBar + MilletTopAppBar 渐进模糊
- * - 底栏 MilletBottomBar（GlassNavigationBar 悬浮玻璃胶囊，覆盖在内容之上，页面底部留出 96dp）
- * - 二级页 NavDisplay + NavTransitions.MiuixDefault
+ * - 顶栏覆盖层位于内容 layerBackdrop 录制范围之外（避免 RenderNode 采样循环崩溃）
+ * - 三档底栏（经典 / Miuix 玻璃 / iOS 液态玻璃）+ 宽屏 ≥600dp 侧栏（basic / glass 跟随模糊档）
+ * - 二级页 NavDisplay：返回动画三档、预测性返回、横移返回开关
+ * - TopLayerHost / LocalPopupMenuBackdrop 下发，供玻璃弹出菜单提升到根层
  */
 @Composable
 fun HomeScreen(
     state: AppState,
     onReplayOnboarding: () -> Unit,
 ) {
+    val themeState = state.themeState
     val backStack = rememberSaveable(saver = HomeBackStackSaver) {
         mutableStateListOf<NavKey>(HomeRoute.Home)
     }
@@ -183,298 +214,436 @@ fun HomeScreen(
     var tabRequest by remember { mutableStateOf<Int?>(null) }
     val navCornerRadius = rememberNavSystemCornerRadius()
 
-    NavDisplay(
-        backStack = backStack,
-        modifier = Modifier.fillMaxSize(),
-        onBack = { pop() },
-        effects = NavDisplayEffects(cornerClipRadius = navCornerRadius),
+    val swipeDismiss = when {
+        !themeState.enableSwipeBack -> NavSwipeDirection.None
+        LocalLayoutDirection.current == LayoutDirection.Rtl -> NavSwipeDirection.RightToLeft
+        else -> NavSwipeDirection.LeftToRight
+    }
+    val navTransition = remember(themeState.backAnimation, themeState.backExitDirection) {
+        milletNavTransition(
+            mode = themeState.backAnimation,
+            exitDirection = themeState.backExitDirection,
+        )
+    }
+    val cornerClipMode = if (themeState.backAnimation == BackAnimationMode.Scale) {
+        NavCornerClipMode.All
+    } else {
+        NavCornerClipMode.Leading
+    }
+
+    // 根层 backdrop / TopLayer / 弹出菜单背景下发
+    val enableBlur = LocalEnableBlur.current
+    val shaderSupported = isRuntimeShaderSupported()
+    val popupGlass = LocalPopupMaterial.current == PopupMaterial.Glass
+    val slopBackdropNeeded = shaderSupported && enableBlur
+    val popupBackdropNeeded = shaderSupported && (enableBlur || popupGlass)
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val popupBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    DisposableEffect(popupBackdrop, slopBackdropNeeded) {
+        PopupBackdropHolder.current = if (slopBackdropNeeded) popupBackdrop else null
+        onDispose {
+            if (PopupBackdropHolder.current === popupBackdrop) PopupBackdropHolder.current = null
+        }
+    }
+    val topLayer = remember { TopLayerState() }
+
+    CompositionLocalProvider(
+        LocalPopupMenuBackdrop provides if (popupBackdropNeeded) popupBackdrop else null,
+        LocalTopLayer provides topLayer,
     ) {
-        entry<HomeRoute.Home> {
-            HomeTabs(
-                state = state,
-                tabRequest = tabRequest,
-                onTabRequestConsumed = { tabRequest = null },
-                onOpenSettings = { push(HomeRoute.Settings) },
-                onOpenApi = { push(HomeRoute.Api) },
-                onOpenWater = { push(HomeRoute.Water) },
-            )
-        }
-
-        entry<HomeRoute.Settings>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            SettingsScreen(
-                state = state,
+        Box(modifier = Modifier.fillMaxSize()) {
+            NavDisplay(
+                backStack = backStack,
+                modifier = Modifier.fillMaxSize(),
+                effects = NavDisplayEffects(
+                    cornerClipRadius = navCornerRadius,
+                    cornerClipMode = cornerClipMode,
+                ),
+                transition = navTransition,
                 onBack = { pop() },
-                onOpenAccount = { push(HomeRoute.Account) },
-                onOpenAppearance = { push(HomeRoute.Appearance) },
-                onOpenNotifications = { push(HomeRoute.Notifications) },
-                onOpenPrivacy = { push(HomeRoute.Privacy) },
-                onOpenOther = { push(HomeRoute.Other) },
-                onOpenAbout = { push(HomeRoute.About) },
-                onOpenDebug = { push(HomeRoute.Debug) },
-                onReplayOnboarding = {
-                    popToHome()
-                    onReplayOnboarding()
-                },
-            )
-        }
+            ) {
+                entry<HomeRoute.Home>(swipeDismiss = NavSwipeDirection.None) {
+                    HomeShell(
+                        state = state,
+                        themeState = themeState,
+                        tabRequest = tabRequest,
+                        onTabRequestConsumed = { tabRequest = null },
+                        onOpenSettings = { push(HomeRoute.Settings) },
+                        onOpenApi = { push(HomeRoute.Api) },
+                        onOpenWater = { push(HomeRoute.Water) },
+                    )
+                }
 
-        entry<HomeRoute.Account>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            AccountScreen(
-                state = state,
-                onBack = { pop() },
-                onReplayOnboarding = {
-                    popToHome()
-                    onReplayOnboarding()
-                },
-            )
-        }
+                entry<HomeRoute.Settings>(swipeDismiss = swipeDismiss) {
+                    SettingsScreen(
+                        state = state,
+                        onBack = { pop() },
+                        onOpenAccount = { push(HomeRoute.Account) },
+                        onOpenAppearance = { push(HomeRoute.Appearance) },
+                        onOpenNotifications = { push(HomeRoute.Notifications) },
+                        onOpenPrivacy = { push(HomeRoute.Privacy) },
+                        onOpenOther = { push(HomeRoute.Other) },
+                        onOpenAbout = { push(HomeRoute.About) },
+                        onOpenDebug = { push(HomeRoute.Debug) },
+                        onReplayOnboarding = {
+                            popToHome()
+                            onReplayOnboarding()
+                        },
+                    )
+                }
 
-        entry<HomeRoute.Notifications>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            NotificationSettingsScreen(state = state, onBack = { pop() })
-        }
+                entry<HomeRoute.Account>(swipeDismiss = swipeDismiss) {
+                    AccountScreen(
+                        state = state,
+                        onBack = { pop() },
+                        onReplayOnboarding = {
+                            popToHome()
+                            onReplayOnboarding()
+                        },
+                    )
+                }
 
-        entry<HomeRoute.Privacy>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            PrivacyPermissionsScreen(onBack = { pop() })
-        }
+                entry<HomeRoute.Notifications>(swipeDismiss = swipeDismiss) {
+                    NotificationSettingsScreen(state = state, onBack = { pop() })
+                }
 
-        entry<HomeRoute.Other>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            OtherSettingsScreen(
-                onBack = { pop() },
-                onOpenApi = { push(HomeRoute.Api) },
-                onOpenVpn = { push(HomeRoute.Vpn) },
-                onReplayOnboarding = {
-                    popToHome()
-                    onReplayOnboarding()
-                },
-            )
-        }
+                entry<HomeRoute.Privacy>(swipeDismiss = swipeDismiss) {
+                    PrivacyPermissionsScreen(onBack = { pop() })
+                }
 
-        entry<HomeRoute.About>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            AboutScreen(
-                onBack = { pop() },
-                onOpenLicenses = { push(HomeRoute.AboutLicenses) },
-                onOpenRepo = { push(HomeRoute.AboutRepo) },
-                onOpenPrivacy = { push(HomeRoute.AboutPrivacy) },
-            )
-        }
+                entry<HomeRoute.Other>(swipeDismiss = swipeDismiss) {
+                    OtherSettingsScreen(
+                        onBack = { pop() },
+                        onOpenApi = { push(HomeRoute.Api) },
+                        onOpenVpn = { push(HomeRoute.Vpn) },
+                        onReplayOnboarding = {
+                            popToHome()
+                            onReplayOnboarding()
+                        },
+                    )
+                }
 
-        entry<HomeRoute.AboutLicenses>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            AboutLicensesPage(onBack = { pop() })
-        }
+                entry<HomeRoute.About>(swipeDismiss = swipeDismiss) {
+                    AboutScreen(
+                        onBack = { pop() },
+                        onOpenLicenses = { push(HomeRoute.AboutLicenses) },
+                        onOpenRepo = { push(HomeRoute.AboutRepo) },
+                        onOpenPrivacy = { push(HomeRoute.AboutPrivacy) },
+                    )
+                }
 
-        entry<HomeRoute.AboutRepo>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            AboutRepoPage(onBack = { pop() })
-        }
+                entry<HomeRoute.AboutLicenses>(swipeDismiss = swipeDismiss) {
+                    AboutLicensesPage(onBack = { pop() })
+                }
 
-        entry<HomeRoute.AboutPrivacy>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            AboutPrivacyPage(onBack = { pop() })
-        }
+                entry<HomeRoute.AboutRepo>(swipeDismiss = swipeDismiss) {
+                    AboutRepoPage(onBack = { pop() })
+                }
 
-        entry<HomeRoute.Debug>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            DebugScreen(onBack = { pop() })
-        }
+                entry<HomeRoute.AboutPrivacy>(swipeDismiss = swipeDismiss) {
+                    AboutPrivacyPage(onBack = { pop() })
+                }
 
-        entry<HomeRoute.Appearance>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            AppearanceScreen(state = state, onBack = { pop() })
-        }
+                entry<HomeRoute.Debug>(swipeDismiss = swipeDismiss) {
+                    DebugScreen(onBack = { pop() })
+                }
 
-        entry<HomeRoute.Vpn>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            VpnScreen(onBack = { pop() })
-        }
+                entry<HomeRoute.Appearance>(swipeDismiss = swipeDismiss) {
+                    AppearanceScreen(state = state, onBack = { pop() })
+                }
 
-        entry<HomeRoute.Api>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            ApiSettingsScreen(onBack = { pop() })
-        }
+                entry<HomeRoute.Vpn>(swipeDismiss = swipeDismiss) {
+                    VpnScreen(onBack = { pop() })
+                }
 
-        entry<HomeRoute.Water>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            WaterCodeScreen(
-                onBack = { pop() },
-                onOpenCampusCard = {
-                    tabRequest = 2
-                    pop()
-                },
-            )
+                entry<HomeRoute.Api>(swipeDismiss = swipeDismiss) {
+                    ApiSettingsScreen(onBack = { pop() })
+                }
+
+                entry<HomeRoute.Water>(swipeDismiss = swipeDismiss) {
+                    WaterCodeScreen(
+                        onBack = { pop() },
+                        onOpenCampusCard = {
+                            tabRequest = 2
+                            pop()
+                        },
+                    )
+                }
+            }
+            TopLayerHost(topLayer)
         }
     }
 }
 
 @Composable
-private fun HomeTabs(
+private fun HomeShell(
     state: AppState,
-    tabRequest: Int? = null,
-    onTabRequestConsumed: () -> Unit = {},
+    themeState: UiThemeState,
+    tabRequest: Int?,
+    onTabRequestConsumed: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenApi: () -> Unit,
     onOpenWater: () -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { MilletTab.entries.size })
+    val destinations = remember { BottomBarDestination.visible() }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { destinations.size })
     val scope = rememberCoroutineScope()
-    val mainState = rememberMilletPagerState(pagerState, scope)
+    val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
+
     LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { mainState.syncPage() }
         snapshotFlow { pagerState.currentPage }.collect { mainState.syncPage() }
     }
     LaunchedEffect(tabRequest) {
-        if (tabRequest != null && tabRequest in MilletTab.entries.indices) {
-            pagerState.scrollToPage(tabRequest)
-            mainState.syncPage()
+        if (tabRequest != null && tabRequest in destinations.indices) {
+            mainState.animateToPage(tabRequest)
             onTabRequestConsumed()
         }
     }
-    // 每个主 Tab 页独立的滚动行为：Miuix 顶栏属于各页自身（位于 Pager 页面层内，随页面滑动），
-    // 不能共用同一份 ScrollBehavior（否则一页滚动折叠后切到新页标题状态错乱、内容与标题重叠）。
+    // 主界面返回：非首页 Tab 时回到主页，子页/首页交给 NavDisplay / 系统处理
+    val isBackEnabled by remember(mainState) {
+        derivedStateOf { mainState.selectedPage != 0 }
+    }
+    val mainBackState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = mainBackState,
+        isBackEnabled = isBackEnabled,
+        onBackCompleted = { mainState.animateToPage(0) },
+    )
+
+    // 每个主 Tab 独立 ScrollBehavior
     val homeScrollBehavior = MiuixScrollBehavior()
     val cardScrollBehavior = MiuixScrollBehavior()
     val electricScrollBehavior = MiuixScrollBehavior()
-    // 照搬 millet MainPage/HomeScreenMiuix：内容采样源 + BlurredBar 渐进模糊顶栏 + 玻璃底栏
-    val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
-    // 电费选宿舍二级页打开时隐藏底部导航与主顶栏（由二级页自绘 MilletTopAppBar）
-    var electricPickerOpen by remember { mutableStateOf(false) }
-    val pagerFlingBehavior = PagerDefaults.flingBehavior(
-        state = pagerState,
-        snapAnimationSpec = PagerNavigationSpringSpec,
-    )
+
+    val enableBlur = LocalEnableBlur.current
+    val shaderSupported = isRuntimeShaderSupported()
+    val floatingBottomBarStyle = themeState.floatingBottomBarStyle
     val bottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() + 96.dp
-    // 顶栏高度在非课表页测得后保持不变：Miuix 各页顶栏展开态高度（同结构同高度，取最大值；只增不减）
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() +
+        if (floatingBottomBarStyle != 0) 96.dp else 72.dp
+
+    var electricPickerOpen by remember { mutableStateOf(false) }
     var miuixTopHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val pageTopPadding = with(density) { miuixTopHeightPx.toDp() }
+    val backdrop = rememberBlurBackdrop(enableBlur)
+    val fallbackBackdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    val blurActive = backdrop != null
+    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
-    PageStyleBackdrop()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val showRail = maxWidth >= 600.dp
         val boxMaxWidth = maxWidth
-        val glassRailState = rememberGlassNavigationRailState(initialExpanded = true)
-        // 只有宽屏（≥600dp）才渲染侧栏，窄屏不再额外录制一层整页 LayerBackdrop（省一半 GPU 采样/录制开销）
-        val railBackdrop = if (showRail) rememberBlurBackdrop(LocalEnableBlur.current) else null
-        val railInset by animateDpAsState(
-            targetValue = when {
-                !showRail -> 0.dp
-                glassRailState.expanded -> GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
-                else -> 0.dp
-            },
-            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 400f),
-            label = "railInset",
+        val showRail = themeState.enableWideScreenRail && boxMaxWidth >= 600.dp
+        val glassRail = themeState.blurMode == BlurMode.Progressive
+        val glassRailState = rememberGlassNavigationRailState(initialExpanded = !themeState.glassRailCollapsed)
+        val basicRailExpanded = !themeState.basicRailCollapsed
+        val basicRailState = rememberNavigationRailState(
+            initialValue = if (basicRailExpanded) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
         )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(if (railBackdrop != null) Modifier.layerBackdrop(railBackdrop) else Modifier),
-    ) {
-        // 顶栏改为覆盖层（不再放进 Scaffold 的 topBar 槽位）：
-        // 放进槽位时，切到课表页（隐藏共用顶栏）会让 Scaffold 内容区高度变化 → Pager 与全部 4 页重新测量
-        // → 切页动画首帧 ~10ms 掉帧。覆盖层不参与内容测量，Pager 尺寸恒定。
-        Scaffold(
-            modifier = Modifier.fillMaxSize().padding(start = railInset),
-            containerColor = MiuixTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.systemBars
-                .add(WindowInsets.displayCutout)
-                .only(WindowInsetsSides.Horizontal),
-        ) { padding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+        LaunchedEffect(glassRailState) {
+            snapshotFlow { glassRailState.expanded }.collect { themeState.setGlassRailExpanded(it) }
+        }
+        LaunchedEffect(basicRailExpanded) {
+            if (basicRailState.isExpanded != basicRailExpanded) {
+                if (basicRailExpanded) basicRailState.expand() else basicRailState.collapse()
+            }
+        }
+        LaunchedEffect(basicRailState) {
+            snapshotFlow { basicRailState.isExpanded }.collect { themeState.setBasicRailExpanded(it) }
+        }
+        val basicRailProgress = animateFloatAsState(
+            targetValue = if (basicRailState.isExpanded) 1f else 0f,
+            animationSpec = folmeSpring(damping = 1f, response = 0.35f, visibilityThreshold = 0.001f),
+            label = "basicRailProgress",
+        )
+        val railBackdrop = rememberBlurBackdrop(enableBlur && showRail)
+        val expandedRailInset: Dp = when {
+            !showRail -> 0.dp
+            glassRail -> GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
+            else -> NavigationRailDefaults.ExpandedWidth
+        }
+        val railDensity = LocalDensity.current
+        fun railInsetLayout(progressProvider: () -> Float): Modifier = Modifier.layout { measurable, constraints ->
+            val progress = progressProvider().coerceIn(0f, 1f)
+            val insetDp = when {
+                glassRail -> (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * progress
+                else -> lerp(NavigationRailDefaults.MinWidth, NavigationRailDefaults.ExpandedWidth, progress)
+            }
+            val inset = with(railDensity) { insetDp.roundToPx() }
+            val placeable = measurable.measure(
+                constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - inset).coerceAtLeast(0)),
+            )
+            layout(constraints.maxWidth, placeable.height) { placeable.place(inset, 0) }
+        }
+        val liveRailInsetModifier: Modifier = remember(showRail, glassRail, basicRailExpanded, basicRailState, basicRailProgress, glassRailState, railDensity) {
+            if (!showRail) Modifier else railInsetLayout { if (glassRail) glassRailState.progress else basicRailProgress.value }
+        }
+        val settledRailInsetModifier: Modifier = remember(showRail, glassRail, basicRailExpanded, glassRailState, railDensity) {
+            if (!showRail) Modifier else railInsetLayout {
+                if (glassRail) {
+                    if (glassRailState.expanded) 1f else 0f
+                } else {
+                    if (basicRailExpanded) 1f else 0f
+                }
+            }
+        }
+        val navInnerPadding = if (showRail) 0.dp else bottomNavPadding
+        val railTitleAlpha: () -> Float = remember(showRail, glassRail, glassRailState) {
+            if (showRail && glassRail) {
+                { glassRailState.progress }
+            } else {
+                { 1f }
+            }
+        }
+        val railObstruction: () -> Dp = remember(showRail, glassRail, glassRailState) {
+            if (showRail && glassRail) {
+                { 56.dp * (1f - glassRailState.progress) }
+            } else {
+                { 0.dp }
+            }
+        }
+        val railSampleBackdrop = if (showRail) railBackdrop else null
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+                .then(if (railSampleBackdrop != null) Modifier.layerBackdrop(railSampleBackdrop) else Modifier),
+        ) {
+            CompositionLocalProvider(
+                LocalRailTitleAlpha provides railTitleAlpha,
+                LocalBarCollapsedRailObstruction provides railObstruction,
             ) {
-                HorizontalPager(
-                    state = pagerState,
+                Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    // 4 个主 Tab 全部预组合：避免点底栏跨页切换时在动画帧内临时组合页面导致掉帧
-                    beyondViewportPageCount = MilletTab.entries.size,
-                    flingBehavior = pagerFlingBehavior,
-                    pageNestedScrollConnection = PagerDefaults.pageNestedScrollConnection(
-                        state = pagerState,
-                        orientation = Orientation.Horizontal,
-                    ),
-                ) { page ->
-                    when (page) {
-                        0 -> DashboardScreen(
-                            scrollBehavior = homeScrollBehavior,
-                            topContentPadding = pageTopPadding,
-                            bottomContentPadding = bottomNavPadding,
-                            state = state,
-                            onOpenSettings = onOpenSettings,
-                            onOpenSchedule = { mainState.animateToPage(1) },
-                            onOpenCampusCard = { mainState.animateToPage(2) },
-                            onOpenElectricity = { mainState.animateToPage(3) },
-                            onOpenApi = onOpenApi,
-                            onOpenWater = onOpenWater,
+                    containerColor = MiuixTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                ) { _ ->
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (!showRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                            beyondViewportPageCount = 1,
+                            overscrollEffect = null,
+                            flingBehavior = PagerDefaults.flingBehavior(
+                                state = pagerState,
+                                snapAnimationSpec = PagerNavigationSpringSpec,
+                            ),
+                        ) { page ->
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .then(if (pagerState.currentPage == page) liveRailInsetModifier else settledRailInsetModifier),
+                            ) {
+                                when (destinations.getOrNull(page)) {
+                                    BottomBarDestination.Home -> DashboardScreen(
+                                        scrollBehavior = homeScrollBehavior,
+                                        topContentPadding = pageTopPadding,
+                                        bottomContentPadding = navInnerPadding,
+                                        state = state,
+                                        onOpenSettings = onOpenSettings,
+                                        onOpenSchedule = { mainState.animateToPage(1) },
+                                        onOpenCampusCard = { mainState.animateToPage(2) },
+                                        onOpenElectricity = { mainState.animateToPage(3) },
+                                        onOpenApi = onOpenApi,
+                                        onOpenWater = onOpenWater,
+                                    )
+                                    BottomBarDestination.Schedule -> ScheduleScreen(
+                                        scrollBehavior = null,
+                                        topContentPadding = 0.dp,
+                                        bottomContentPadding = navInnerPadding,
+                                        onOpenSettings = onOpenSettings,
+                                    )
+                                    BottomBarDestination.CampusCard -> CampusCardScreen(
+                                        scrollBehavior = cardScrollBehavior,
+                                        topContentPadding = pageTopPadding,
+                                        bottomContentPadding = navInnerPadding,
+                                    )
+                                    BottomBarDestination.Electricity -> ElectricityScreen(
+                                        scrollBehavior = electricScrollBehavior,
+                                        topContentPadding = pageTopPadding,
+                                        bottomContentPadding = navInnerPadding,
+                                        onPickerVisibilityChanged = { electricPickerOpen = it },
+                                    )
+                                    null -> Unit
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 顶栏覆盖层：位于内容 layerBackdrop 录制范围之外，按 Pager 偏移随页滑动
+                if (!electricPickerOpen) {
+                    val widthPx = with(density) { boxMaxWidth.toPx() }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .clipToBounds(),
+                    ) {
+                        val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
+                        MiuixTabTopBarSlot(
+                            page = 0, pagerState = pagerState, title = "NNU Helper",
+                            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                            barColor = barColor, scrollBehavior = homeScrollBehavior,
+                            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
                         )
-                        1 -> ScheduleScreen(
-                            scrollBehavior = null,
-                            topContentPadding = 0.dp,
-                            bottomContentPadding = bottomNavPadding,
-                            onOpenSettings = onOpenSettings,
+                        // rail inset 由页面让位处理：顶栏容器跟随 pager 当前页的让位进度绘制位移
+                        // 为简化实现，在需要时由页面层自身容纳顶栏偏移（见 liveRailInsetModifier）。
+                        MiuixTabTopBarSlot(
+                            page = 2, pagerState = pagerState, title = "校园卡",
+                            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                            barColor = barColor, scrollBehavior = cardScrollBehavior,
+                            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
                         )
-                        2 -> CampusCardScreen(
-                            scrollBehavior = cardScrollBehavior,
-                            topContentPadding = pageTopPadding,
-                            bottomContentPadding = bottomNavPadding,
+                        MiuixTabTopBarSlot(
+                            page = 3, pagerState = pagerState, title = "电费",
+                            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                            barColor = barColor, scrollBehavior = electricScrollBehavior,
+                            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
                         )
-                        else -> ElectricityScreen(
-                            scrollBehavior = electricScrollBehavior,
-                            topContentPadding = pageTopPadding,
-                            bottomContentPadding = bottomNavPadding,
-                            onPickerVisibilityChanged = { electricPickerOpen = it },
+                    }
+                }
+
+                if (!electricPickerOpen) {
+                    if (showRail) {
+                        if (glassRail) {
+                            MiuixGlassNavigationRail(
+                                mainState = mainState,
+                                backdrop = railSampleBackdrop,
+                                destinations = destinations,
+                                state = glassRailState,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .fillMaxHeight(),
+                            )
+                        } else {
+                            MiuixBasicNavigationRail(
+                                mainState = mainState,
+                                destinations = destinations,
+                                state = basicRailState,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .fillMaxHeight(),
+                                containerColor = if (themeState.blurMode == BlurMode.Gaussian) Color.Transparent else MiuixTheme.colorScheme.surface,
+                                blurBackdrop = if (themeState.blurMode == BlurMode.Gaussian) railSampleBackdrop else null,
+                            )
+                        }
+                    } else {
+                        BottomBarMiuix(
+                            mainState = mainState,
+                            blurBackdrop = backdrop,
+                            backdrop = backdrop ?: fallbackBackdrop,
+                            destinations = destinations,
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
                 }
             }
         }
-        // 顶栏覆盖层（位于内容 layerBackdrop 录制范围之外，避免玻璃采样与录制层形成 RenderNode 循环）：
-        // 每个非课表页一条自己的 BlurredBar + MilletTopAppBar，按 Pager 页偏移量做 graphicsLayer 平移，
-        // 视觉上与页面同层随页滑动（标题不再固定在别的页面之上），每页独立 ScrollBehavior。
-        if (!electricPickerOpen) {
-            val widthPx = with(density) { (boxMaxWidth - railInset).toPx() }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(start = railInset)
-                    .fillMaxWidth()
-                    .clipToBounds(),
-            ) {
-                val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
-                MiuixTabTopBarSlot(
-                    page = 0, pagerState = pagerState, title = "NNU Helper",
-                    pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                    barColor = barColor, scrollBehavior = homeScrollBehavior,
-                    onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                )
-                MiuixTabTopBarSlot(
-                    page = 2, pagerState = pagerState, title = "校园卡",
-                    pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                    barColor = barColor, scrollBehavior = cardScrollBehavior,
-                    onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                )
-                MiuixTabTopBarSlot(
-                    page = 3, pagerState = pagerState, title = "电费",
-                    pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                    barColor = barColor, scrollBehavior = electricScrollBehavior,
-                    onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                )
-            }
-        }
-        if (!electricPickerOpen) {
-            if (showRail) {
-                MiuixGlassNavigationRail(
-                    mainState = mainState,
-                    backdrop = railBackdrop,
-                    state = glassRailState,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxHeight(),
-                )
-            } else {
-                MilletBottomBar(
-                    mainState = mainState,
-                    backdrop = backdrop,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
-        }
-    }
     }
 }
 
@@ -486,7 +655,7 @@ private fun HomeTabs(
 @Composable
 private fun MiuixTabTopBarSlot(
     page: Int,
-    pagerState: PagerState,
+    pagerState: androidx.compose.foundation.pager.PagerState,
     title: String,
     pageWidthPx: Float,
     backdrop: LayerBackdrop?,
@@ -518,7 +687,7 @@ private fun MiuixTabTopBarSlot(
                 scrollBehavior = scrollBehavior,
                 contentScrolledSignal = { scrollBehavior.state.collapsedFraction > 0f },
                 actions = {
-                    MilletBarIconButton(
+                    BarIconButton(
                         icon = AppSymbol.Settings,
                         contentDescription = "设置",
                         onClick = onOpenSettings,

@@ -14,21 +14,36 @@ import io.github.xinya28.nnuhelper.ui.CampusHelperApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 冷启动首帧窗口底色跟随设置：在 super.onCreate 前按已保存的外观选择窗口主题，避免固定白屏。
-        val appearance = applicationContext
-            .getSharedPreferences("campus_helper_prefs", MODE_PRIVATE)
-            .getString("appearance", "system") ?: "system"
+        // 冷启动首帧窗口底色跟随设置：在 super.onCreate 前按已保存的主题选择窗口主题，避免固定白屏。
+        val prefs = applicationContext.getSharedPreferences("campus_helper_prefs", MODE_PRIVATE)
+        val appearance = prefs.getString("appearance", "system") ?: "system"
+        val darkMode = if (prefs.contains("ui_theme_dark_mode")) {
+            prefs.getInt("ui_theme_dark_mode", 0)
+        } else {
+            when (appearance) {
+                "dark" -> 2
+                "light" -> 1
+                else -> 0
+            }
+        }
         val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val dark = when (appearance) {
-            "dark" -> true
-            "light" -> false
+        val dark = when (darkMode) {
+            1 -> false
+            2 -> true
             else -> systemDark
+        }
+        // 预测性返回：默认关闭，仅在 Android 14+ 且用户开启时把返回事件交给 OnBackInvoked 通道。
+        runCatching {
+            io.github.xinya28.nnuhelper.ui.util.PredictiveBackController.applyPredictiveBackEnabled(
+                application,
+                prefs.getBoolean("ui_predictive_back", false),
+            )
         }
         setTheme(
             when {
-                appearance == "light" -> R.style.Theme_NNUHelper_Light
-                appearance == "dark" -> R.style.Theme_NNUHelper_Dark
+                darkMode == 1 || (darkMode == 0 && appearance == "light") -> R.style.Theme_NNUHelper_Light
+                darkMode == 2 || (darkMode == 0 && appearance == "dark") -> R.style.Theme_NNUHelper_Dark
                 else -> R.style.Theme_NNUHelper
             },
         )

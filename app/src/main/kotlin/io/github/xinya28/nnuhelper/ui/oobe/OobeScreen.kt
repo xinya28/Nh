@@ -99,10 +99,10 @@ import io.github.xinya28.nnuhelper.ui.components.BlurredBar
 import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
 import io.github.xinya28.nnuhelper.ui.components.MilletSmallTopAppBar
 import io.github.xinya28.nnuhelper.ui.components.StatusTagMiuix
-import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectBackground
-import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectConfig
-import io.github.xinya28.nnuhelper.ui.components.effect.DeviceType
-import io.github.xinya28.nnuhelper.ui.components.effect.GlowBackground
+import io.github.xinya28.nnuhelper.ui.component.effect.BgEffectBackground
+import io.github.xinya28.nnuhelper.ui.component.effect.BgEffectConfig
+import io.github.xinya28.nnuhelper.ui.component.effect.DeviceType
+import io.github.xinya28.nnuhelper.ui.component.effect.GlowBackground
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
@@ -720,7 +720,7 @@ private fun OobeGuidePage(
             topBar = {
                 val permCollapsed = permHeaderProgress.value >= 1f
                 CompositionLocalProvider(
-                    io.github.xinya28.nnuhelper.ui.components.LocalBarBackdrop provides permBackdrop,
+                    io.github.xinya28.nnuhelper.ui.util.LocalBarBackdrop provides permBackdrop,
                     LocalEnableProgressiveBlur provides true,
                     LocalEnableBlur provides true,
                 ) {

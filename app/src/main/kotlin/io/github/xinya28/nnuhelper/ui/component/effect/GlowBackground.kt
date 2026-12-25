@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components.effect
+package io.github.xinya28.nnuhelper.ui.component.effect
 
 import android.os.Build
 import androidx.compose.foundation.background

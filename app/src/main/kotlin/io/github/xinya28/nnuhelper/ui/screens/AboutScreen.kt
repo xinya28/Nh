@@ -75,7 +75,7 @@ import io.github.xinya28.nnuhelper.ui.components.BlurredBar
 import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
 import io.github.xinya28.nnuhelper.ui.components.MilletSmallTopAppBar
 import io.github.xinya28.nnuhelper.ui.components.StatusTagMiuix
-import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectBackground
+import io.github.xinya28.nnuhelper.ui.component.effect.BgEffectBackground
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
@@ -218,6 +218,15 @@ private val PRIVACY_ITEMS = listOf(
     "权限可随时在系统设置中关闭，不影响其它功能使用。",
 )
 
+/** 关于页入场：按起始比例错峰淡入并轻微上移；只在 graphicsLayer 绘制阶段读取 enter 值。 */
+private fun Modifier.aboutReveal(enter: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, startFraction: Float): Modifier =
+    this.graphicsLayer {
+        val p = ((enter.value - startFraction) / (1f - startFraction)).coerceIn(0f, 1f)
+        val eased = 1f - (1f - p) * (1f - p)
+        alpha = eased
+        translationY = (1f - eased) * 24.dp.toPx()
+    }
+
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
@@ -316,12 +325,6 @@ private fun AboutMainPage(
             enter.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
         }
     }
-    fun aboutReveal(startFraction: Float): Modifier = Modifier.graphicsLayer {
-        val p = ((enter.value - startFraction) / (1f - startFraction)).coerceIn(0f, 1f)
-        val eased = 1f - (1f - p) * (1f - p)
-        alpha = eased
-        translationY = (1f - eased) * 24.dp.toPx()
-    }
 
     val logoBlend = remember(isDark) {
         if (isDark) {
@@ -406,7 +409,7 @@ private fun AboutMainPage(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aboutReveal(0f)
+                    .aboutReveal(enter, 0f)
                     .padding(
                         top = logoPadding.calculateTopPadding() + 52.dp,
                         start = logoPadding.calculateStartPadding(layoutDirection),
@@ -549,7 +552,7 @@ private fun AboutMainPage(
 
                 // 系统与环境卡片
                 item {
-                    Column(modifier = Modifier.fillMaxWidth().aboutReveal(0.18f)) {
+                    Column(modifier = Modifier.fillMaxWidth().aboutReveal(enter, 0.18f)) {
                     SmallTitle(text = "系统与环境")
                     GlassCard(
                         modifier = Modifier
@@ -605,7 +608,7 @@ private fun AboutMainPage(
 
                 // 核心功能子页入口
                 item {
-                    Column(modifier = Modifier.fillMaxWidth().aboutReveal(0.32f)) {
+                    Column(modifier = Modifier.fillMaxWidth().aboutReveal(enter, 0.32f)) {
                     SmallTitle(text = "内容与许可")
                     GlassCard(
                         modifier = Modifier
@@ -672,7 +675,7 @@ private fun AboutMainPage(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aboutReveal(0.45f)
+                            .aboutReveal(enter, 0.45f)
                             .padding(horizontal = 24.dp),
                     )
                 }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.xinya28.nnuhelper.ui.Appearance
 import io.github.xinya28.nnuhelper.ui.theme.UiStyle
+import io.github.xinya28.nnuhelper.ui.theme.UiThemeState
 import io.github.xinya28.nnuhelper.ui.theme.UiStyleStore
 
 /**
@@ -27,8 +28,18 @@ class AppState(context: Context) {
     var uiStyle by mutableStateOf(UiStyle.fromKey(prefs.getString(KEY_UI_STYLE, null)))
         private set
 
+    /** 新版外观/界面主题状态（沿用 XMillet 的 ui_* 键，存于同一份 campus_helper_prefs）。 */
+    val themeState = UiThemeState(prefs)
+
     init {
         UiStyleStore.current = uiStyle
+        // 旧 appearance 与新版 UiThemeState 之间做一次双向归一：以 UiThemeState 为准。
+        appearance = when {
+            themeState.colorCustomizationEnabled -> Appearance.Monet
+            themeState.darkMode == 1 -> Appearance.Light
+            themeState.darkMode == 2 -> Appearance.Dark
+            else -> Appearance.System
+        }
     }
 
     var studentId by mutableStateOf(prefs.getString(KEY_STUDENT_ID, "").orEmpty())
@@ -79,6 +90,24 @@ class AppState(context: Context) {
     fun updateAppearance(value: Appearance) {
         appearance = value
         prefs.edit().putString(KEY_APPEARANCE, value.key).apply()
+        when (value) {
+            Appearance.Light -> {
+                themeState.updateDarkMode(1)
+                themeState.updateColorCustomization(false)
+            }
+            Appearance.Dark -> {
+                themeState.updateDarkMode(2)
+                themeState.updateColorCustomization(false)
+            }
+            Appearance.System -> {
+                themeState.updateDarkMode(0)
+                themeState.updateColorCustomization(false)
+            }
+            Appearance.Monet -> {
+                themeState.updateDarkMode(0)
+                themeState.updateColorCustomization(true)
+            }
+        }
     }
 
     fun saveAccount(studentId: String, nickname: String) {

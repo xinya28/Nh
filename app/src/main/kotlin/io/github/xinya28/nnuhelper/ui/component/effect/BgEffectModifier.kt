@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components.effect
+package io.github.xinya28.nnuhelper.ui.component.effect
 
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -142,8 +142,7 @@ private class BgEffectNode(
         animationJob?.cancel()
         startOffset = animTime
         animationJob = coroutineScope.launch {
-            // 柔和流光背景 30fps 足够顺滑，相比 60fps 直接把着色器重绘与 GPU 唤醒减半。
-            val minDeltaNanos = 1_000_000_000L / 30L
+            val minDeltaNanos = 1_000_000_000L / 60L
             val origin = withFrameNanos { it }
             var lastEmit = origin
             while (isActive) {

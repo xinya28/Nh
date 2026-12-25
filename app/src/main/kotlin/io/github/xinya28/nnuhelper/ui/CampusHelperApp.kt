@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.xinya28.nnuhelper.AppState
 import io.github.xinya28.nnuhelper.ui.oobe.OobeScreen
+import io.github.xinya28.nnuhelper.ui.theme.CampusHelperTheme
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import top.yukonga.miuix.kmp.anim.folmeSpring
 
@@ -29,7 +30,7 @@ import top.yukonga.miuix.kmp.anim.folmeSpring
  */
 @Composable
 fun CampusHelperApp(state: AppState) {
-    CampusHelperTheme(appearance = state.appearance) {
+    CampusHelperTheme(themeState = state.themeState) {
         val reduce = LocalReduceMotion.current
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(

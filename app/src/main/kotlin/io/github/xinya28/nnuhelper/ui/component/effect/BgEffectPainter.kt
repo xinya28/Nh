@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components.effect
+package io.github.xinya28.nnuhelper.ui.component.effect
 
 import androidx.compose.ui.graphics.Brush
 import kotlin.math.cos

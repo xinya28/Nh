@@ -20,6 +20,7 @@ import top.yukonga.miuix.kmp.preference.CheckboxPreference as MiuixCheckboxPrefe
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference as MiuixDropdownPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference as MiuixRadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference as MiuixSwitchPreference
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 /**
  * 全项目统一使用 compose-miuix-ui：这里的 Style* 只是薄封装 / 统一命名，
@@ -250,5 +251,21 @@ fun StyleHorizontalDivider(
     MiuixHorizontalDivider(
         modifier = modifier,
         color = color,
+    )
+}
+
+
+@Composable
+fun StyleSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    MiuixSwitch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
     )
 }

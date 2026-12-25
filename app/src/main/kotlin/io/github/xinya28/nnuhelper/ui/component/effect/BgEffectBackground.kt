@@ -1,4 +1,4 @@
-package io.github.xinya28.nnuhelper.ui.components.effect
+package io.github.xinya28.nnuhelper.ui.component.effect
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
