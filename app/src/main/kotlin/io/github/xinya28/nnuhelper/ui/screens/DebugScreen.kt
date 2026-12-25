@@ -29,6 +29,7 @@ import androidx.core.content.FileProvider
 import io.github.xinya28.nnuhelper.BuildConfig
 import io.github.xinya28.nnuhelper.debug.AppLogger
 import io.github.xinya28.nnuhelper.ui.components.AnimatedItem
+import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
 import io.github.xinya28.nnuhelper.ui.components.AnimatedNotice
 import io.github.xinya28.nnuhelper.ui.components.BlurredBar
 import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
@@ -44,7 +45,6 @@ import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
 import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -233,7 +233,7 @@ fun DebugScreen(onBack: () -> Unit) {
                     DebugInfoRow("设备", "${Build.MANUFACTURER} ${Build.MODEL}")
                     DebugInfoRow("系统", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                     DebugInfoRow("日志文件", AppLogger.logFile(context).absolutePath)
-                    DebugInfoRow("界面样式", LocalUiStyle.current.style.label + if (dark) " · 深色" else " · 浅色")
+                    DebugInfoRow("外观", if (dark) "深色" else "浅色")
                 }
             }
 
@@ -260,11 +260,7 @@ fun DebugScreen(onBack: () -> Unit) {
                                     lineHeight = 15.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = if (entry.level == AppLogger.Level.ERROR) FontWeight.Medium else FontWeight.Normal,
-                                    color = if (LocalUiStyle.current.style == UiStyle.Material) {
-                                        MiuixTheme.colorScheme.onSurfaceContainer
-                                    } else {
-                                        logLineColor(entry.level)
-                                    },
+                                    color = logLineColor(entry.level),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -278,21 +274,5 @@ fun DebugScreen(onBack: () -> Unit) {
 
 @Composable
 private fun DebugInfoRow(label: String, value: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Text(
-            text = value,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = MiuixTheme.colorScheme.onSurfaceContainer,
-        )
-    }
+    BasicComponent(title = label, summary = value)
 }

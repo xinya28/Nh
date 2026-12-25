@@ -27,16 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.MaterialTheme as M3MaterialTheme
-import androidx.compose.material3.Text as M3Text
-import androidx.compose.material3.TopAppBar as M3TopAppBar
-import androidx.compose.material3.TopAppBarDefaults as M3TopAppBarDefaults
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableProgressiveBlur
-import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -62,7 +54,6 @@ private val MilletTopAppBarActionSpacing = 8.dp
  *   progressiveBlur = true，背景自顶部向下渐隐模糊，滚动后按钮浮起圆形玻璃；
  * - 否则外层 [BlurredBar] 铺整块毛玻璃或回退纯色色带（API 26~30 自动降级）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MilletTopAppBar(
     title: String,
@@ -79,29 +70,6 @@ fun MilletTopAppBar(
     bandless: Boolean = false,
     contentScrolledSignal: (() -> Boolean)? = null,
 ) {
-    // Material 样式：严格使用 Material 3 的 TopAppBar（64dp，surface 实色，无毛玻璃 / 大标题折叠）。
-    if (LocalUiStyle.current.style == UiStyle.Material) {
-        M3TopAppBar(
-            title = {
-                M3Text(
-                    text = title,
-                    style = M3MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                )
-            },
-            modifier = modifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            colors = M3TopAppBarDefaults.topAppBarColors(
-                containerColor = M3MaterialTheme.colorScheme.surface,
-                scrolledContainerColor = M3MaterialTheme.colorScheme.surfaceContainer,
-                titleContentColor = M3MaterialTheme.colorScheme.onSurface,
-                navigationIconContentColor = M3MaterialTheme.colorScheme.onSurface,
-                actionIconContentColor = M3MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-        )
-        return
-    }
     val backdrop = LocalBarBackdrop.current
     val enableProgressiveBlur = LocalEnableProgressiveBlur.current
     val progressive = enableProgressiveBlur && backdrop != null && isRuntimeShaderSupported()
@@ -199,25 +167,6 @@ fun MilletBarIconButton(
     enabled: Boolean = true,
     tint: Color = MiuixTheme.colorScheme.onSurface,
 ) {
-    if (LocalUiStyle.current.style == UiStyle.Material) {
-        M3IconButton(
-            onClick = { if (enabled) onClick() },
-            modifier = modifier,
-            enabled = enabled,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (tint == MiuixTheme.colorScheme.onSurface) {
-                    M3MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    tint
-                },
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        return
-    }
     GlassIconButton(onClick = { if (enabled) onClick() }, modifier = modifier) {
         Icon(
             imageVector = icon,

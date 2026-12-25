@@ -55,6 +55,7 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
+import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
 import io.github.xinya28.nnuhelper.ui.components.StyleHorizontalDivider as HorizontalDivider
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -405,38 +406,15 @@ private fun CardInfoCard(
             "学号" to maskStudent(studentId.ifBlank { accNum }),
             "卡号" to maskCard(cardNum),
         )
-        rows.forEachIndexed { index, (label, value) ->
+        rows.forEach { (label, value) ->
             InfoRow(label = label, value = value)
-            if (index != rows.lastIndex) {
-                HorizontalDivider(
-                    color = MiuixTheme.colorScheme.dividerLine,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
         }
     }
 }
 
 @Composable
 private fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            fontSize = 15.sp,
-            color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            fontSize = 15.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-    }
+    BasicComponent(title = label, summary = value)
 }
 
 @Composable
@@ -465,15 +443,7 @@ private fun DealsCard(deals: List<DealRecord>, refreshing: Boolean) {
         } else {
             deals.forEachIndexed { index, deal ->
                 AnimatedItem(index = index, modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        DealRow(deal)
-                        if (index != deals.lastIndex) {
-                            HorizontalDivider(
-                                color = MiuixTheme.colorScheme.dividerLine,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                        }
-                    }
+                    DealRow(deal)
                 }
             }
         }
@@ -490,40 +460,19 @@ private fun DealRow(deal: DealRecord) {
         deal.feeNumStr.takeIf { it.isNotBlank() && it != title },
         "${deal.dealDate} ${deal.dealTime}".trim().takeIf { it.isNotBlank() },
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+    BasicComponent(
+        title = title,
+        summary = subtitleParts.joinToString(" · ").takeIf { it.isNotEmpty() },
+        endActions = {
             Text(
-                text = title,
+                text = (if (deal.isIncome) "+" else "-") + formatMoney(kotlin.math.abs(deal.money)),
                 fontSize = 15.sp,
+                color = if (deal.isIncome) MiuixTheme.colorScheme.primary
+                else MiuixTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
-                maxLines = 1,
             )
-            if (subtitleParts.isNotEmpty()) {
-                Text(
-                    text = subtitleParts.joinToString(" · "),
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                )
-            }
-        }
-        Text(
-            text = (if (deal.isIncome) "+" else "-") + formatMoney(kotlin.math.abs(deal.money)),
-            fontSize = 15.sp,
-            color = if (deal.isIncome) MiuixTheme.colorScheme.primary
-            else MiuixTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium,
-        )
-    }
+        },
+    )
 }
 
 private fun formatMoney(value: Double): String = "¥%.2f".format(Locale.US, value)

@@ -23,7 +23,6 @@ import io.github.xinya28.nnuhelper.ui.theme.LocalEnableProgressiveBlur
 import io.github.xinya28.nnuhelper.ui.theme.LocalMotion
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
-import io.github.xinya28.nnuhelper.ui.theme.Material3StyleHost
 import io.github.xinya28.nnuhelper.ui.theme.MotionTokens
 import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import io.github.xinya28.nnuhelper.ui.theme.UiStyleStore
@@ -165,31 +164,23 @@ fun CampusHelperTheme(
         backgroundAccent = bgAccent,
     )
 
-    // Material 样式：不启用任何模糊 / 玻璃材质（Material 3 不使用毛玻璃顶栏与液态玻璃底栏）。
-    val isMaterial = uiStyle == UiStyle.Material
-    // 无装饰性背景：不再录制 layerBackdrop / 不再绘制光斑与渐变。
+    // 根主题：所有 UI 统一使用 MiuixTheme + Miuix 色板（浅色 / 深色 / 莫奈）。
     MiuixTheme(colors = colors) {
         CompositionLocalProvider(
             LocalBackdropHosted provides true,
-            LocalBlurMode provides if (isMaterial) BlurMode.Off else BlurMode.Progressive,
-            LocalEnableBlur provides !isMaterial,
-            LocalEnableProgressiveBlur provides !isMaterial,
+            LocalBlurMode provides BlurMode.Progressive,
+            LocalEnableBlur provides true,
+            LocalEnableProgressiveBlur provides true,
             LocalUiStyle provides tokens,
             LocalMotion provides motion,
             LocalReduceMotion provides reduceMotion,
         ) {
-            Material3StyleHost(
-                material = isMaterial,
-                dark = dark,
-                dynamicColor = appearance == Appearance.Monet,
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(tokens.backgroundTop),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(tokens.backgroundTop),
-                ) {
-                    content()
-                }
+                content()
             }
         }
     }

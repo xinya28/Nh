@@ -22,18 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme as M3MaterialTheme
-import androidx.compose.material3.NavigationBar as M3NavigationBar
-import androidx.compose.material3.NavigationBarItem as M3NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults as M3NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail as M3NavigationRail
-import androidx.compose.material3.NavigationRailItem as M3NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults as M3NavigationRailItemDefaults
-import androidx.compose.material3.Text as M3Text
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
@@ -156,22 +146,6 @@ fun BoxScope.MilletBottomBar(
     modifier: Modifier = Modifier,
     destinations: List<MilletTab> = MilletTab.entries,
 ) {
-    // Material 样式：严格使用 Material 3 NavigationBar（80dp、surfaceContainer、胶囊指示器、无玻璃 / 无模糊）。
-    if (LocalUiStyle.current.style == UiStyle.Material) {
-        val safe = mainState.selectedPage.coerceIn(0, (destinations.size - 1).coerceAtLeast(0))
-        Box(
-            modifier = modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-        ) {
-            MaterialNavigationBar(
-                destinations = destinations,
-                selected = safe,
-                onSelect = { mainState.animateToPage(it) },
-            )
-        }
-        return
-    }
     val enableBlur = LocalEnableBlur.current
     val safeSelected = mainState.selectedPage.coerceIn(0, (destinations.size - 1).coerceAtLeast(0))
     // labels 按 destinations 记住，避免每次重组都新建 List 导致下面的 remember 失效、图标每次重建
@@ -214,42 +188,6 @@ fun MiuixGlassNavigationRail(
     modifier: Modifier = Modifier,
 ) {
     if (destinations.isEmpty()) return
-    // Material 样式：使用 Material 3 NavigationRail（80dp、surfaceContainer 实色、无玻璃）。
-    if (LocalUiStyle.current.style == UiStyle.Material) {
-        val safe = mainState.selectedPage.coerceIn(0, destinations.size - 1)
-        M3NavigationRail(
-            modifier = modifier,
-            containerColor = M3MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            destinations.forEachIndexed { index, tab ->
-                M3NavigationRailItem(
-                    selected = safe == index,
-                    onClick = { mainState.animateToPage(index) },
-                    icon = {
-                        Icon(
-                            imageVector = tab.icon(safe == index),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    label = {
-                        M3Text(
-                            text = tab.label,
-                            style = M3MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                    colors = M3NavigationRailItemDefaults.colors(
-                        selectedIconColor = M3MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedTextColor = M3MaterialTheme.colorScheme.onSurface,
-                        indicatorColor = M3MaterialTheme.colorScheme.secondaryContainer,
-                        unselectedIconColor = M3MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = M3MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-            }
-        }
-        return
-    }
     val enableBlur = LocalEnableBlur.current
     val colorScheme = MiuixTheme.colorScheme
     val safeSelected = mainState.selectedPage.coerceIn(0, destinations.size - 1)
@@ -331,12 +269,7 @@ fun BoxScope.MilletClassicBottomBar(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .background(barColor)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            ),
+            .background(barColor),
     ) {
         NavigationBar(color = barColor) {
             destinations.forEachIndexed { index, tab ->
@@ -347,50 +280,6 @@ fun BoxScope.MilletClassicBottomBar(
                     label = tab.label,
                 )
             }
-        }
-    }
-}
-
-/** Material 3 底部导航栏：标准 80dp NavigationBar，胶囊指示器 + labelMedium 始终显示。 */
-@Composable
-private fun MaterialNavigationBar(
-    destinations: List<MilletTab>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = M3MaterialTheme.colorScheme
-    M3NavigationBar(
-        modifier = modifier.fillMaxWidth(),
-        containerColor = scheme.surfaceContainer,
-        tonalElevation = 0.dp,
-    ) {
-        destinations.forEachIndexed { index, tab ->
-            M3NavigationBarItem(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                icon = {
-                    Icon(
-                        imageVector = tab.icon(selected == index),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-                label = {
-                    M3Text(
-                        text = tab.label,
-                        style = M3MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                    )
-                },
-                colors = M3NavigationBarItemDefaults.colors(
-                    selectedIconColor = scheme.onSecondaryContainer,
-                    selectedTextColor = scheme.onSurface,
-                    indicatorColor = scheme.secondaryContainer,
-                    unselectedIconColor = scheme.onSurfaceVariant,
-                    unselectedTextColor = scheme.onSurfaceVariant,
-                ),
-            )
         }
     }
 }

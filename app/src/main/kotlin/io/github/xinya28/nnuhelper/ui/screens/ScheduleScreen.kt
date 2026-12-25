@@ -71,11 +71,11 @@ import io.github.xinya28.nnuhelper.ui.components.rememberTickerMillis
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
-import io.github.xinya28.nnuhelper.ui.theme.isMaterialStyle
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
@@ -209,7 +209,6 @@ fun ScheduleScreen(
     Box(modifier = Modifier.fillMaxSize().background(colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 顶栏：居中「第 N 周」+ 上下箭头；右侧刷新 / 更多
-            val materialStyle = isMaterialStyle
             ScheduleTopBar(
                 week = displayedWeek,
                 maxWeek = maxWeek,
@@ -222,8 +221,7 @@ fun ScheduleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = statusTop)
-                    .height(if (materialStyle) 64.dp else 52.dp)
-                    .then(if (materialStyle) Modifier.background(colorScheme.surface) else Modifier),
+                    .height(52.dp),
             )
 
             if (!ready) {
@@ -559,11 +557,10 @@ private fun ScheduleTopBar(
             modifier = Modifier.align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val materialStyle = isMaterialStyle
             Text(
                 text = "第 $week 周",
-                fontSize = if (materialStyle) 22.sp else 21.sp,
-                fontWeight = if (materialStyle) FontWeight.Normal else FontWeight.SemiBold,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.width(4.dp))
@@ -571,13 +568,13 @@ private fun ScheduleTopBar(
                 verticalArrangement = Arrangement.spacedBy(1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val shape = CircleShape
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(shape)
-                        .clickable(enabled = week > 1) { onPrevious() },
-                    contentAlignment = Alignment.Center,
+                IconButton(
+                    onClick = onPrevious,
+                    enabled = week > 1,
+                    modifier = Modifier.size(20.dp),
+                    minWidth = 20.dp,
+                    minHeight = 20.dp,
+                    cornerRadius = 10.dp,
                 ) {
                     Icon(
                         imageVector = AppSymbol.Arrow,
@@ -587,12 +584,13 @@ private fun ScheduleTopBar(
                         modifier = Modifier.size(14.dp).rotate(-90f),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(shape)
-                        .clickable(enabled = week < maxWeek) { onNext() },
-                    contentAlignment = Alignment.Center,
+                IconButton(
+                    onClick = onNext,
+                    enabled = week < maxWeek,
+                    modifier = Modifier.size(20.dp),
+                    minWidth = 20.dp,
+                    minHeight = 20.dp,
+                    cornerRadius = 10.dp,
                 ) {
                     Icon(
                         imageVector = AppSymbol.Arrow,
@@ -647,18 +645,20 @@ private fun ScheduleTopBar(
     }
 }
 
+/** 圆形图标按钮：Miuix IconButton，cornerRadius 设为边长一半即圆形。 */
 @Composable
 private fun RoundIconButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(38.dp),
+        minWidth = 38.dp,
+        minHeight = 38.dp,
+        cornerRadius = 19.dp,
+        content = content,
+    )
 }
 
 @Composable
@@ -841,6 +841,7 @@ private fun WeekGridPage(
                 val fg = if (tokens.isDark) lerp(base, Color.White, 0.62f) else lerp(base, Color.Black, 0.28f)
                 val lineCount = ((cardHeight - 8.dp) / 16.dp).toInt().coerceIn(1, 5)
                 val showLocation = (endP - startP + 1) >= 2 && cardHeight >= 74.dp && course.location.isNotBlank()
+                // miuix 无对应组件：课表网格课程卡片（按节次绝对定位、课程名生成配色），Foundation 最小封装。
                 Box(
                     modifier = Modifier
                         .offset(
@@ -887,6 +888,7 @@ private fun WeekGridPage(
     }
 }
 
+/** miuix 无对应可用组件（Miuix OverlayDialog 真机不显示）：页内遮罩 + StyledCard 最小封装。 */
 @Composable
 private fun SheetOverlay(
     onDismiss: () -> Unit,

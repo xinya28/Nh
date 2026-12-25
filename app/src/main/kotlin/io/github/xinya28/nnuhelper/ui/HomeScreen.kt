@@ -71,9 +71,7 @@ import io.github.xinya28.nnuhelper.ui.screens.SettingsScreen
 import io.github.xinya28.nnuhelper.ui.screens.VpnScreen
 import io.github.xinya28.nnuhelper.ui.screens.WaterCodeScreen
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
-import io.github.xinya28.nnuhelper.ui.theme.LocalUiStyle
 import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
@@ -171,15 +169,13 @@ fun HomeScreen(
     }
 
     var tabRequest by remember { mutableStateOf<Int?>(null) }
-    val materialShell = LocalUiStyle.current.style == UiStyle.Material
     val navCornerRadius = rememberNavSystemCornerRadius()
 
     NavDisplay(
         backStack = backStack,
         modifier = Modifier.fillMaxSize(),
         onBack = { pop() },
-        // Material 样式：不使用 Miuix 的圆角裁切 / 压暗效果（Material 转场不压暗背景）。
-        effects = if (materialShell) NavDisplayEffects.None else NavDisplayEffects(cornerClipRadius = navCornerRadius),
+        effects = NavDisplayEffects(cornerClipRadius = navCornerRadius),
     ) {
         entry<HomeRoute.Home> {
             HomeTabs(
@@ -295,14 +291,12 @@ private fun HomeTabs(
             onTabRequestConsumed()
         }
     }
-    val materialStyle = LocalUiStyle.current.style == UiStyle.Material
     // 每个主 Tab 页独立的滚动行为：Miuix 顶栏属于各页自身（位于 Pager 页面层内，随页面滑动），
     // 不能共用同一份 ScrollBehavior（否则一页滚动折叠后切到新页标题状态错乱、内容与标题重叠）。
     val homeScrollBehavior = MiuixScrollBehavior()
     val cardScrollBehavior = MiuixScrollBehavior()
     val electricScrollBehavior = MiuixScrollBehavior()
     // 照搬 millet MainPage/HomeScreenMiuix：内容采样源 + BlurredBar 渐进模糊顶栏 + 玻璃底栏
-    // Material 样式下 LocalEnableBlur 已为 false → backdrop 为 null，自动退化为纯色实底 M3 栏。
     val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
@@ -314,15 +308,10 @@ private fun HomeTabs(
     )
     val bottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() + 96.dp
-    // 顶栏高度在非课表页测得后保持不变：避免切换 Tab 时（课表页隐藏共用顶栏）Scaffold 顶部内边距变化
-    // 导致 Pager 内所有页面重新组合 / 重排 → 切页动画掉帧。
-    var topBarHeightPx by remember { mutableIntStateOf(0) }
-    // Miuix 各页顶栏展开态高度（同结构同高度，取最大值；只增不减）
+    // 顶栏高度在非课表页测得后保持不变：Miuix 各页顶栏展开态高度（同结构同高度，取最大值；只增不减）
     var miuixTopHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val stableTopPadding = with(density) { topBarHeightPx.toDp() }
-    val miuixTopPadding = with(density) { miuixTopHeightPx.toDp() }
-    val pageTopPadding = if (materialStyle) stableTopPadding else miuixTopPadding
+    val pageTopPadding = with(density) { miuixTopHeightPx.toDp() }
 
     PageStyleBackdrop()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -334,7 +323,6 @@ private fun HomeTabs(
         val railInset by animateDpAsState(
             targetValue = when {
                 !showRail -> 0.dp
-                materialStyle -> 80.dp
                 glassRailState.expanded -> GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
                 else -> 0.dp
             },
@@ -407,52 +395,36 @@ private fun HomeTabs(
             }
         }
         // 顶栏覆盖层（位于内容 layerBackdrop 录制范围之外，避免玻璃采样与录制层形成 RenderNode 循环）：
-        // - Material：共用 M3 TopAppBar 静态不随页滑动；
-        // - Miuix：每个非课表页一条自己的 BlurredBar + MilletTopAppBar，按 Pager 页偏移量做 graphicsLayer 平移，
-        //   视觉上与页面同层随页滑动（标题不再固定在别的页面之上），每页独立 ScrollBehavior。
+        // 每个非课表页一条自己的 BlurredBar + MilletTopAppBar，按 Pager 页偏移量做 graphicsLayer 平移，
+        // 视觉上与页面同层随页滑动（标题不再固定在别的页面之上），每页独立 ScrollBehavior。
         if (!electricPickerOpen) {
-            if (materialStyle) {
-                SharedTopBar(
-                    mainState = mainState,
-                    backdrop = backdrop,
-                    blurActive = blurActive,
-                    barColor = barColor,
-                    scrollBehavior = homeScrollBehavior,
-                    onOpenSettings = onOpenSettings,
-                    onHeightChanged = { topBarHeightPx = it },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(start = railInset),
+            val widthPx = with(density) { (boxMaxWidth - railInset).toPx() }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = railInset)
+                    .fillMaxWidth()
+                    .clipToBounds(),
+            ) {
+                val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
+                MiuixTabTopBarSlot(
+                    page = 0, pagerState = pagerState, title = "NNU Helper",
+                    pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                    barColor = barColor, scrollBehavior = homeScrollBehavior,
+                    onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
                 )
-            } else {
-                val widthPx = with(density) { (boxMaxWidth - railInset).toPx() }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(start = railInset)
-                        .fillMaxWidth()
-                        .clipToBounds(),
-                ) {
-                    val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
-                    MiuixTabTopBarSlot(
-                        page = 0, pagerState = pagerState, title = "NNU Helper",
-                        pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                        barColor = barColor, scrollBehavior = homeScrollBehavior,
-                        onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                    )
-                    MiuixTabTopBarSlot(
-                        page = 2, pagerState = pagerState, title = "校园卡",
-                        pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                        barColor = barColor, scrollBehavior = cardScrollBehavior,
-                        onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                    )
-                    MiuixTabTopBarSlot(
-                        page = 3, pagerState = pagerState, title = "电费",
-                        pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                        barColor = barColor, scrollBehavior = electricScrollBehavior,
-                        onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                    )
-                }
+                MiuixTabTopBarSlot(
+                    page = 2, pagerState = pagerState, title = "校园卡",
+                    pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                    barColor = barColor, scrollBehavior = cardScrollBehavior,
+                    onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+                )
+                MiuixTabTopBarSlot(
+                    page = 3, pagerState = pagerState, title = "电费",
+                    pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                    barColor = barColor, scrollBehavior = electricScrollBehavior,
+                    onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+                )
             }
         }
         if (!electricPickerOpen) {
@@ -513,45 +485,6 @@ private fun MiuixTabTopBarSlot(
             MilletTopAppBar(
                 title = title,
                 largeTitle = title,
-                color = barColor,
-                scrollBehavior = scrollBehavior,
-                contentScrolledSignal = { scrollBehavior.state.collapsedFraction > 0f },
-                actions = {
-                    MilletBarIconButton(
-                        icon = AppSymbol.Settings,
-                        contentDescription = "设置",
-                        onClick = onOpenSettings,
-                    )
-                },
-            )
-        }
-    }
-}
-
-/**
- * 共用大标题顶栏（覆盖层）。在函数内部读取 selectedPage：
- * 切页只重启本函数作用域，不会重组 HomeTabs / Pager；也不占 Scaffold 的测量槽位，避免内容区尺寸变化重排。
- */
-@Composable
-private fun SharedTopBar(
-    mainState: MilletPagerState,
-    backdrop: LayerBackdrop?,
-    blurActive: Boolean,
-    barColor: Color,
-    scrollBehavior: ScrollBehavior,
-    onOpenSettings: () -> Unit,
-    onHeightChanged: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val selectedTab = mainState.selectedPage
-    // 课表页自绘 Nexio 风格顶栏（居中「第 N 周」+ 刷新/更多），这里不再叠加 millet 大标题顶栏
-    if (selectedTab == 1) return
-    val selectedLabel = MilletTab.entries.getOrNull(selectedTab)?.label ?: MilletTab.Home.label
-    Box(modifier = modifier.fillMaxWidth()) {
-        BlurredBar(backdrop, blurActive, modifier = Modifier.onSizeChanged { onHeightChanged(it.height) }) {
-            MilletTopAppBar(
-                title = if (selectedTab == 0) "NNU Helper" else selectedLabel,
-                largeTitle = if (selectedTab == 0) "NNU Helper" else selectedLabel,
                 color = barColor,
                 scrollBehavior = scrollBehavior,
                 contentScrolledSignal = { scrollBehavior.state.collapsedFraction > 0f },

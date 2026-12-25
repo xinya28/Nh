@@ -8,7 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -370,8 +369,7 @@ fun VpnScreen(onBack: () -> Unit) {
                                     modifier = Modifier
                                         .padding(end = 12.dp)
                                         .size(width = 104.dp, height = 38.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable(enabled = !busy) { refreshCaptcha() },
+                                        .clip(RoundedCornerShape(8.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     val bmp = captchaBitmap

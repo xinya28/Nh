@@ -31,12 +31,6 @@ class AppState(context: Context) {
         UiStyleStore.current = uiStyle
     }
 
-    fun setUiStyle(style: UiStyle) {
-        uiStyle = style
-        UiStyleStore.current = style
-        prefs.edit().putString(KEY_UI_STYLE, style.key).apply()
-    }
-
     var studentId by mutableStateOf(prefs.getString(KEY_STUDENT_ID, "").orEmpty())
 
     var nickname by mutableStateOf(prefs.getString(KEY_NICKNAME, "").orEmpty())

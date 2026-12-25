@@ -53,14 +53,12 @@ import io.github.xinya28.nnuhelper.ui.components.StyleIconButton
 import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
 import io.github.xinya28.nnuhelper.ui.components.StyleSwitchPreference
 import io.github.xinya28.nnuhelper.ui.components.StyleTextButton
-import io.github.xinya28.nnuhelper.ui.components.StyleDropdownPreference
 import io.github.xinya28.nnuhelper.ui.components.AnimatedExpand
 import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import io.github.xinya28.nnuhelper.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -200,26 +198,6 @@ fun AppearanceScreen(
                         }
                     }
                 }
-
-                item(key = "style") {
-                    SmallTitle(text = "界面风格")
-                    StyledCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        StyleDropdownPreference(
-                            title = "界面风格",
-                            summary = "选择应用的界面风格",
-                            items = UiStyle.entries.map { it.label },
-                            selectedIndex = UiStyle.entries.indexOf(state.uiStyle).coerceAtLeast(0),
-                            onSelectedIndexChange = { idx ->
-                                UiStyle.entries.getOrNull(idx)?.let { state.setUiStyle(it) }
-                            },
-                        )
-                    }
-                }
             }
 
             if (showHelpDialog) {
@@ -260,6 +238,10 @@ private fun ThemeModePreviews(
     }
 }
 
+/**
+ * miuix 无对应组件：主题预览选择卡（照 KernelSU ThemeModeIllustration，Canvas 插图 + 单选边框），
+ * 用 Foundation 原语做最小封装；选中语义由 selectable(role = RadioButton) 提供。
+ */
 @Composable
 private fun ThemePreviewCard(
     title: String,

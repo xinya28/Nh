@@ -65,42 +65,6 @@ fun rememberAnimatedColor(
 }
 
 /**
- * 移植 Miuix `StyledCard(pressFeedbackType = PressFeedbackType.Sink)` 的做法：
- * 外层 pressable + 库自带 [SinkFeedback] 做按压缩放，内层 clickable 走系统水波纹，
- * 不再自造 graphicsLayer 缩放动画。
- */
-fun Modifier.pressFeedbackClickable(
-    enabled: Boolean = true,
-    @Suppress("UNUSED_PARAMETER") pressedScale: Float = -1f,
-    role: Role? = null,
-    onClick: () -> Unit,
-): Modifier = composed {
-    val interaction = remember { MutableInteractionSource() }
-    val sink = remember { SinkFeedback() }
-    this
-        .pressable(
-            interactionSource = interaction,
-            indication = sink,
-            enabled = enabled,
-            role = role,
-            delay = null,
-        )
-        .clickable(
-            interactionSource = interaction,
-            indication = LocalIndication.current,
-            enabled = enabled,
-            role = role,
-            onClick = onClick,
-        )
-}
-
-/** 给已有 clickable 的控件附加 Miuix [SinkFeedback] 按压反馈（不改点击行为）。 */
-fun Modifier.pressScale(interaction: MutableInteractionSource, @Suppress("UNUSED_PARAMETER") pressedScale: Float = -1f): Modifier = composed {
-    val sink = remember { SinkFeedback() }
-    this.indication(interaction, sink)
-}
-
-/**
  * 列表项入场：照 Miuix example `GroupedCardItems` 的 `CardItemEnter = fadeIn() + expandVertically()`。
  * [index] 保留用于调用点兼容，不再做人为错开延迟。
  */

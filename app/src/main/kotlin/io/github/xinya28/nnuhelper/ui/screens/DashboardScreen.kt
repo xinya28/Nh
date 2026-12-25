@@ -48,7 +48,6 @@ import io.github.xinya28.nnuhelper.ui.components.InfoGroupCard
 import io.github.xinya28.nnuhelper.ui.components.InfoRow
 import io.github.xinya28.nnuhelper.ui.components.MiniStatCard
 import io.github.xinya28.nnuhelper.ui.components.StatusHeroCard
-import io.github.xinya28.nnuhelper.ui.components.pressFeedbackClickable
 import io.github.xinya28.nnuhelper.ui.components.rememberTickerMillis
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
@@ -334,8 +333,9 @@ fun DashboardScreen(
 
         item {
             StyledCard(
-                modifier = Modifier.fillMaxWidth().pressFeedbackClickable(onClick = onOpenElectricity),
+                modifier = Modifier.fillMaxWidth(),
                 insideMargin = PaddingValues(0.dp),
+                onClick = onOpenElectricity,
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -404,7 +404,6 @@ fun DashboardScreen(
                     icon = AppSymbol.Info,
                     title = "版本",
                     value = "NNU Helper ${data.version} · ${state.uiStyle.label}",
-                    bottomPadding = 0.dp,
                 )
             }
         }
@@ -447,10 +446,9 @@ private fun WaterCodeCard(onOpenWater: () -> Unit) {
         else -> null // 有剩余时间：由叶子节点读时钟
     }
     StyledCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressFeedbackClickable { onOpenWater() },
+        modifier = Modifier.fillMaxWidth(),
         insideMargin = PaddingValues(0.dp),
+        onClick = onOpenWater,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),

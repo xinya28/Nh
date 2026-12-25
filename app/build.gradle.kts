@@ -73,6 +73,4 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-nav:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-glass:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-material:$miuixVersion")
-    // Material 样式严格使用 Compose Material 3 组件（版本与 CMP 1.13.0 对齐）
-    implementation("org.jetbrains.compose.material3:material3:1.13.0")
 }

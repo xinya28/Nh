@@ -20,11 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -205,53 +205,33 @@ fun MiniStatCard(
     }
 }
 
-/** 信息分组卡（millet SystemInfoCard：圆角卡片 + 16dp 内边距）。 */
+/** 信息分组卡：Miuix Card 容器 + BasicComponent 信息行。 */
 @Composable
 fun InfoGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    StyledCard(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            content = content,
-        )
-    }
+    StyledCard(modifier = modifier.fillMaxWidth(), content = content)
 }
 
-/** 单行信息（millet InfoTextRow：左 24dp 图标 + 标题 headline1 Medium + 内容 body2）。 */
+/** 单行信息：直接使用 Miuix BasicComponent（左图标 + title + summary）。 */
 @Composable
 fun InfoRow(
     icon: ImageVector,
     title: String,
     value: String,
-    bottomPadding: Dp = 24.dp,
 ) {
     val scheme = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = bottomPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            modifier = Modifier.padding(end = 12.dp).size(24.dp),
-            tint = scheme.onSurface,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                fontWeight = FontWeight.Medium,
-                color = scheme.onSurface,
+    BasicComponent(
+        title = title,
+        summary = value,
+        startAction = {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                tint = scheme.onBackground,
             )
-            Text(
-                text = value,
-                fontSize = MiuixTheme.textStyles.body2.fontSize,
-                color = scheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(top = 2.dp),
-                maxLines = 2,
-            )
-        }
-    }
+        },
+    )
 }

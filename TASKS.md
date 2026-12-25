@@ -63,3 +63,4 @@
 - [x] 修复 README 顶部 language 徽章（原 Jetpack_Compose 写法被 shields.io 判为 404），改为 `Kotlin & Compose`
 - [x] 关于页动画：主界面 Logo / 标题 / 卡片 / 页脚错峰淡入上移，关于子页切换改为方向感知滑动 + 淡入淡出（遵守减弱动效）
 - [x] 移除「网络模式」与「网络诊断」功能（设置「其他」页、主页信息行、调试入口与相关代码）；删除旧校园 VPN 引导页，将「自建校园 VPN」更名「校园 VPN」并按 Miuix 范式重排界面；修复门户 HTTPS 自签证书 TrustAnchor 报错（与隧道共用 TOFU 证书固定）、L3IP 帧 ipRev 偏移、登录失败提示被验证码刷新覆盖与密码明文显示
+- [x] UI 统一 compose-miuix-ui：移除 Material 3 第二套样式（Material3Theme、M3 控件分支、material3 依赖与外观页界面风格选择），`Style*` 薄封装全部直通 Miuix 组件；列表信息行/交易行/调试信息行/电费已存房间行改为 `BasicComponent`，主页电费与用水码卡改用 `StyledCard(onClick)`，课表周切换与顶栏圆按钮改为 Miuix `IconButton`，OOBE 退出按钮改为 Miuix `Button`，删去手写 pressFeedbackClickable；仅在 miuix 无对应组件处保留最小 Foundation 封装并注释说明；AGENTS/HANDOFF 写入 Miuix 硬性规范

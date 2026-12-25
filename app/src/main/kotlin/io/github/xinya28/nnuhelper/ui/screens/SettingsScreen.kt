@@ -143,7 +143,7 @@ fun SettingsScreen(
                     ArrowPreference(
                         title = "个性化",
                         startAction = { SettingsEntryIcon(AppSymbol.Theme) },
-                        summary = "当前：${state.uiStyle.label} · ${state.appearance.label}",
+                        summary = "当前：${state.appearance.label}",
                         onClick = onOpenAppearance,
                     )
                     ArrowPreference(

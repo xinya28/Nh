@@ -302,7 +302,7 @@ fun AccountScreen(
             }
         }
 
-        // 页内确认遮罩（不使用 Miuix OverlayDialog）
+        // 页内确认遮罩：miuix 无对应可用组件（Miuix OverlayDialog 真机不显示），Foundation 最小封装
         if (showLogoutConfirm) {
             Box(
                 modifier = Modifier

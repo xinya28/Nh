@@ -4,13 +4,7 @@ import io.github.xinya28.nnuhelper.ui.theme.StyledCard
 import java.text.Collator
 import java.util.Locale
 import androidx.compose.ui.draw.rotate
-import androidx.compose.material3.DropdownMenu as M3DropdownMenu
-import androidx.compose.material3.DropdownMenuItem as M3DropdownMenuItem
-import androidx.compose.material3.MaterialTheme as M3MaterialTheme
-import androidx.compose.material3.Text as M3Text
-import androidx.compose.material3.CircularProgressIndicator as M3CircularProgressIndicator
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import io.github.xinya28.nnuhelper.ui.theme.isMaterialStyle
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -22,7 +16,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +55,6 @@ import io.github.xinya28.nnuhelper.ui.components.animatedHeightChange
 import io.github.xinya28.nnuhelper.ui.components.RotatingRefreshIcon
 import io.github.xinya28.nnuhelper.ui.components.rememberAnimatedColor
 import io.github.xinya28.nnuhelper.ui.components.rememberAnimatedFloat
-import io.github.xinya28.nnuhelper.ui.components.pressFeedbackClickable
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.widget.ElectricWidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -73,9 +65,13 @@ import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import io.github.xinya28.nnuhelper.ui.components.StyleIconButton as IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.background
@@ -544,51 +540,46 @@ fun ElectricityScreen(
                         val isSel = room.nodeId == selected?.nodeId
                         val scheme = MiuixTheme.colorScheme
                         AnimatedItem(index = roomIndex, modifier = Modifier.fillMaxWidth()) {
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSel) scheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-                                    .pressFeedbackClickable {
+                                    .background(if (isSel) scheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+                            ) {
+                                BasicComponent(
+                                    title = room.displayName,
+                                    summary = room.kwh?.let { "剩余 ${ElectricStore.formatKwh(it)} 度" } ?: "暂无数据",
+                                    titleColor = BasicComponentDefaults.titleColor(
+                                        color = if (isSel) scheme.onPrimaryContainer else scheme.onSurfaceContainer,
+                                    ),
+                                    summaryColor = BasicComponentDefaults.summaryColor(
+                                        color = if (isSel) scheme.onPrimaryContainer.copy(alpha = 0.7f) else scheme.onSurfaceContainerVariant,
+                                    ),
+                                    startAction = {
+                                        Icon(
+                                            imageVector = AppSymbol.Check,
+                                            contentDescription = if (isSel) "当前选中" else null,
+                                            tint = if (isSel) scheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                                            modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                                        )
+                                    },
+                                    endActions = {
+                                        MiuixTextButton(
+                                            text = "删除",
+                                            onClick = {
+                                                store.removeRoom(room.nodeId)
+                                                reload()
+                                            },
+                                            colors = ButtonDefaults.textButtonColors(
+                                                color = androidx.compose.ui.graphics.Color.Transparent,
+                                                textColor = scheme.error,
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
                                         store.setSelected(room.nodeId)
                                         reload()
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = AppSymbol.Check,
-                                    contentDescription = if (isSel) "当前选中" else null,
-                                    tint = if (isSel) scheme.primary else androidx.compose.ui.graphics.Color.Transparent,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(start = 8.dp),
-                                ) {
-                                    Text(
-                                        text = room.displayName,
-                                        fontSize = 14.sp,
-                                        fontWeight = if (isSel) FontWeight.Medium else FontWeight.Normal,
-                                        color = if (isSel) scheme.onPrimaryContainer else scheme.onSurfaceContainer,
-                                    )
-                                    Text(
-                                        text = room.kwh?.let { "剩余 ${ElectricStore.formatKwh(it)} 度" } ?: "暂无数据",
-                                        fontSize = 12.sp,
-                                        color = if (isSel) scheme.onPrimaryContainer.copy(alpha = 0.7f) else scheme.onSurfaceContainerVariant,
-                                    )
-                                }
-                                Text(
-                                    text = "删除",
-                                    fontSize = 13.sp,
-                                    color = scheme.error,
-                                    modifier = Modifier
-                                        .pressFeedbackClickable {
-                                            store.removeRoom(room.nodeId)
-                                            reload()
-                                        }
-                                        .padding(8.dp),
+                                    },
                                 )
                             }
                         }
@@ -881,10 +872,7 @@ private fun levelTitle(level: Int): String = when (level) {
     else -> "第 $level 级"
 }
 
-/**
- * 统一样式感知下拉行：Miuix 样式使用 OverlayDropdownPreference；
- * Material 样式使用 M3 风格点击行 + DropdownMenu。
- */
+/** 选宿舍下拉行：直接使用 Miuix OverlayDropdownPreference。 */
 @Composable
 private fun DormDropdownRow(
     title: String,
@@ -895,107 +883,17 @@ private fun DormDropdownRow(
     enabled: Boolean,
     onSelected: (Int) -> Unit,
 ) {
-    if (isMaterialStyle) {
-        MaterialDormDropdownRow(
-            title = title,
-            summary = summary,
-            items = items,
-            selectedIndex = selectedIndex,
-            placeholder = placeholder,
-            enabled = enabled,
-            onSelected = onSelected,
-        )
-    } else {
-        OverlayDropdownPreference(
-            items = items,
-            selectedIndex = selectedIndex,
-            title = title,
-            summary = summary,
-            enabled = enabled,
-            maxHeight = 420.dp,
-            onSelectedIndexChange = { index ->
-                if (index in items.indices) onSelected(index)
-            },
-        )
-    }
-}
-
-@Composable
-private fun MaterialDormDropdownRow(
-    title: String,
-    summary: String?,
-    items: List<String>,
-    selectedIndex: Int,
-    placeholder: String,
-    enabled: Boolean,
-    onSelected: (Int) -> Unit,
-) {
-    val cs = M3MaterialTheme.colorScheme
-    val typo = M3MaterialTheme.typography
-    var expanded by remember { mutableStateOf(false) }
-    val canOpen = enabled && items.isNotEmpty()
-    val selectedLabel = items.getOrNull(selectedIndex)
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = canOpen) { expanded = true }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                M3Text(
-                    text = title,
-                    style = typo.bodyLarge,
-                    color = if (canOpen) cs.onSurface else cs.onSurface.copy(alpha = 0.38f),
-                )
-                if (!summary.isNullOrBlank()) {
-                    M3Text(
-                        text = summary,
-                        style = typo.bodyMedium,
-                        color = if (canOpen) cs.onSurfaceVariant else cs.onSurface.copy(alpha = 0.38f),
-                        maxLines = 2,
-                    )
-                }
-            }
-            M3Text(
-                text = selectedLabel ?: placeholder,
-                style = typo.bodyMedium,
-                color = if (selectedLabel != null) cs.primary
-                else cs.onSurfaceVariant.copy(alpha = if (canOpen) 1f else 0.38f),
-                maxLines = 1,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-            Icon(
-                imageVector = AppSymbol.Arrow,
-                contentDescription = null,
-                tint = cs.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(20.dp)
-                    .rotate(90f),
-            )
-        }
-        M3DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            items.forEachIndexed { index, item ->
-                M3DropdownMenuItem(
-                    text = {
-                        M3Text(
-                            text = item,
-                            color = if (index == selectedIndex) cs.primary else cs.onSurface,
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelected(index)
-                    },
-                )
-            }
-        }
-    }
+    OverlayDropdownPreference(
+        items = items,
+        selectedIndex = selectedIndex,
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        maxHeight = 420.dp,
+        onSelectedIndexChange = { index ->
+            if (index in items.indices) onSelected(index)
+        },
+    )
 }
 
 @Composable
@@ -1006,18 +904,10 @@ private fun DropdownLoadingRow() {
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isMaterialStyle) {
-            M3CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-                color = M3MaterialTheme.colorScheme.primary,
-            )
-        } else {
-            top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                color = MiuixTheme.colorScheme.primary,
-            )
-        }
+        top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            color = MiuixTheme.colorScheme.primary,
+        )
         Text(
             text = "正在加载选项…",
             fontSize = 12.sp,

@@ -20,7 +20,6 @@
 | Gradle | 9.9.4（wrapper） | 本机 `distributionUrl` 指向本地 zip（见 §3） |
 | Compose Multiplatform | 1.13.0 | 由 Miuix 传递引入 |
 | Miuix | 0.9.5-rc06 | `ui / preference / icons-symbol / blur / squircle / nav / glass / material` 8 个模块 |
-| Material 3 | `org.jetbrains.compose.material3:material3:1.13.0` | Material 样式严格使用 M3 组件 |
 | activity-compose | 1.13.1 | |
 | JDK | 21 | `jvmTarget = 21` |
 
@@ -73,10 +72,10 @@ io/github/xinya28/nnuhelper/
 └─ ui/
    ├─ SplashScreen.kt       启动动画：Nh 方块字标 → NNU Helper 字标展开
    ├─ HomeScreen.kt         NavDisplay 路由 + HomeTabs（4 个主 Tab Pager）+ 顶栏 / 底栏
-   ├─ AppTheme.kt / theme/  CampusHelperTheme、UiStyle(Miuix/Material)、UiStyleTokens、Material3Theme、
+   ├─ AppTheme.kt / theme/  CampusHelperTheme、UiStyle(Miuix)、UiStyleTokens、
    │                        StyledCard、BlurMode、MotionTokens、StyleBackdrop、StyledBars
    ├─ components/           MilletBars（顶栏）、MilletBottomBar（底栏/导航栏）、MilletWidgets、MiuixSettings、
-   │                        HomeCards、StyledControls（双样式控制封装）、Ticker、SecureScreen、Motion、TopAppBarScroll
+   │                        HomeCards、StyledControls（Miuix 控件薄封装）、Ticker、SecureScreen、Motion、TopAppBarScroll
    ├─ oobe/OobeScreen.kt    引导页（账号 → 权限 → 完成）
    ├─ screens/              Dashboard / Schedule / CampusCard / Electricity / WaterCode / Settings /
    │                        Account / NotificationSettings / PrivacyPermissions / OtherSettings /
@@ -91,7 +90,7 @@ io/github/xinya28/nnuhelper/
 - **主界面**：`HomeScreen` 用 `NavDisplay` 管理二级页，`HomeTabs` 内是 `HorizontalPager` 4 个主 Tab（主页 / 课表 / 校园卡 / 电费），`beyondViewportPageCount = 4` 全预组合。
 - **设置结构**：顶页只保留六个入口：账号信息、个性化、通知、隐私与权限、其他、关于；各自进入独立二级页。账号信息页（`AccountScreen`）是独立页面，**不得复用 OOBE**。关于页直接照搬 XMillet AboutScreenMiuix（动态背景 + Logo Blend + 折叠头部 + 入门错峰动画 + 子页滑动转场 + 系统与环境 / 内容与许可 / 子页）。
 - **OOBE**：首次启动不播放 Splash（直接进入 OOBE 欢迎页动画）；已 onboarded 的冷启动才播放 `SplashScreen`。引导步骤为 外观（仅明暗模式，**不提供界面样式选择**）→ 隐私（5 秒阅读倒计时后可勾选/继续）→ 通知 → 统一认证（5 秒倒计时后「登录」/「跳过，暂不登录」，登录在 OOBE 内嵌 WebView 完成）→ 设置完成（「开始体验」）；每步有「上一步」「下一步」，步骤切换为方向感知的滑动淡入淡出。
-- **主题设置（个性化）**：仿 KernelSU（顶部浅色/深色预览卡、跟随系统 / 启用 Monet 开关、界面样式 Miuix/Material），无常驻长说明；右上角 `?` 打开说明卡，各功能行尾小问号为行内展开说明。
+- **主题设置（个性化）**：仿 KernelSU（顶部浅色/深色预览卡、跟随系统 / 启用 Monet 开关），无常驻长说明；右上角 `?` 打开说明卡，各功能行尾小问号为行内展开说明。
 - **电费选宿舍**：`ElectricityScreen` 的 `PickerScreen` 使用 Miuix `OverlayDropdownPreference` 逐级下拉：校区 → 园区（电费项目）→ 片区 → 楼栋 → 楼层 → 房间；选项用 `Collator(Locale.CHINA)` 按拼音排序，选定最终房间后点「添加并查询电量」保存。
 - **启动动画**：`SplashScreen` 在 `CampusHelperApp` 顶层覆盖显示，`Nh` 方块字标展开为 `NNU Helper` 字标（时间线 1700ms，随后 280ms 淡出）。
 - **网络**：南师大接口多数只对校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 只为校园域名与 `202.119.107.126` 放行明文。
@@ -100,17 +99,17 @@ io/github/xinya28/nnuhelper/
 - **小组件**：`ElectricWidgetProvider`（RemoteViews），只能由系统 `APPWIDGET_UPDATE` 与内部 `updateAll()` 触发（已移除外部广播入口）。
 - **接口直连/诊断**：`NetworkDiagCard` 与 `NetworkMode` 的读写通过 `OtherSettingsScreen` 入口进入（设置 → 其他）。
 
-## 6. 双 UI 样式（必须遵守）
+## 6. Miuix UI 规范（必须遵守）
 
-`UiStyle` 只有两套：`Miuix`（默认，玻璃顶栏/底栏、白卡片、蓝色强调）与 `Material`（Material 3 完整设计）。旧持久化值 `hyperos3/hyperos4/liquid_glass` 一律回落为 `Miuix`。
+**全部 UI 统一使用 compose-miuix-ui（Miuix）**：`UiStyle` 仅有 `Miuix` 一项，旧持久化值（`material`/`hyperos3`/`hyperos4`/`liquid_glass`）一律回落为 `Miuix`；`org.jetbrains.compose.material3` 依赖已移除。
 
-- 主题由 `CampusHelperTheme`（`ui/AppTheme.kt`）驱动；**Material 3 的 `MaterialTheme` 无条件包裹**在 `Material3StyleHost` 里，切换样式时组合树位置稳定。
-- 写界面时**一律使用样式感知封装**：
+- 主题由 `CampusHelperTheme`（`ui/AppTheme.kt`）驱动，根节点是 `MiuixTheme { ... }`；颜色取 `MiuixTheme.colorScheme`，文字取 `MiuixTheme.textStyles`。
+- 写界面时**一律使用 Miuix 组件及其薄封装**（禁止 Material 3 控件 / 手写基础控件）：
   - 控件：`StyleButton`、`StyleTextButton`、`StyleIconButton`、`StyleTextField`、`StyleSwitch*` / `StyleRadioButton*` / `StyleCheckbox*` / `StyleArrowPreference`、`StyleHorizontalDivider` 等（`ui/components/StyledControls.kt`）。
   - 卡片：`StyledCard`（`ui/theme/StyledCard.kt`）。
   - 栏：`MilletTopAppBar` / `MilletBarIconButton` / `MilletBottomBar` / `MiuixGlassNavigationRail`（内部按样式分派）。
-- `Material` 样式禁用所有模糊（`LocalEnableBlur=false`、`LocalBlurMode=Off`）。
-- 顶栏结构（`HomeScreen.kt`）：Miuix 每个主 Tab 有独立 `MiuixScrollBehavior` 和独立 `MiuixTabTopBarSlot`（`graphicsLayer.translationX` 跟随 Pager），放在 `layerBackdrop` 录制范围**之外**；Material 用共用 `SharedTopBar` 覆盖层。
+- 顶栏结构（`HomeScreen.kt`）：每个主 Tab 有独立 `MiuixScrollBehavior` 和独立 `MiuixTabTopBarSlot`（`graphicsLayer.translationX` 跟随 Pager），放在 `layerBackdrop` 录制范围**之外**。
+- Miuix 无对应组件时（如 OOBE 圆形玻璃箭头按钮、主题预览插图卡、课表网格课程卡片、Miuix OverlayDialog 真机不显示的页内确认遮罩）才允许 Foundation 原语最小封装，并在注释写明 “miuix 无对应组件” 与原因。
 
 ## 7. 踩过的坑（重要）
 
@@ -120,7 +119,7 @@ io/github/xinya28/nnuhelper/
 4. **组合期不要做重活**：主线程读盘、Keystore 解密、遍历 cache 目录都会造成掉帧。已有做法：`SecurePrefs` 缓存、Controller 读盘放 `Dispatchers.IO`、设置页缓存大小异步计算、主页快照进程级缓存。
 5. **Miuix `OverlayDialog` 真机不显示**：确认弹层统一用页内 Box 遮罩 + `StyledCard` 居中确认卡（参考 `WaterCodeScreen`）。
 6. **`MiuixScrollBehavior` 不能跨主 Tab 共用**：每个 Tab 独立一份，否则折叠状态错乱。
-7. **新增 Material 依赖后** 首次构建需联网，`--offline` 会缺缓存报错。
+7. **新增依赖后** 首次构建需联网，`--offline` 会缺缓存报错。
 8. **`git commit` 不要带上 `*NOTES.md`**（已忽略）；不要在仓库写明文签名盐值 / 固定口令 / 账号 Cookie / token。
 
 ## 8. 验证方法（真机）
@@ -143,7 +142,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.nnuhelper/shared_prefs/
 - 若虚拟屏动画卡住取不到干净帧：可临时把三个动画 scale 置 0，**结束前恢复 1.0**。
 - 当前虚拟屏为宽屏（横屏 1156×2510 的旋转），UI 需同时适配窄屏与宽屏 rail。
 - 关键路径回归：启动动画 → 主页 → 设置六个入口 → 账号信息页（可编辑保存）→ 通知 / 隐私与权限 / 其他 → 关于及其三个子页 → 电费选宿舍下拉 → 课表 / 校园卡 / 用水码。
-- 性能基线：冷启动约 615–676 ms；Material 样式切 Tab 主线程帧 avg 5.4 ms / max 17.5 ms（Janky <1%，Missed Vsync 0）。
+- 性能基线：冷启动约 615–676 ms；Miuix 样式切 Tab 主线程帧 avg 5.4 ms / max 17.5 ms（Janky <1%，Missed Vsync 0）。
 
 ## 9. 安全设计（已实现，改动时勿破坏）
 
@@ -174,4 +173,4 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.nnuhelper/shared_prefs/
 - 不要把 token / 密码 / 凭据提交到仓库、remote URL、文档或记忆；推送时不要将 token 写进 `.git/config`。
 - 许可：项目以 **GPL-3.0-only** 发布（见 `LICENSE`）。新增代码需保持 GPL-3.0 兼容，不要引入不兼容许可证的代码或资源。
 - 文档只写与校园助手核心功能相关的内容，保持简洁、脱敏。
-- 改动涉及界面时，两套样式（Miuix / Material）都要看一遍；改动涉及性能时用 `dumpsys gfxinfo` 或 atrace 对比。
+- 改动涉及界面时，浅色与深色都要看一遍；改动涉及性能时用 `dumpsys gfxinfo` 或 atrace 对比。

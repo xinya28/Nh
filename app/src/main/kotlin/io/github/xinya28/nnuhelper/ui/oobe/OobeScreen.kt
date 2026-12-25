@@ -90,10 +90,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.AppState
-import androidx.compose.material3.ButtonDefaults as M3ButtonDefaults
-import androidx.compose.material3.MaterialTheme as M3MaterialTheme
-import androidx.compose.material3.OutlinedButton as M3OutlinedButton
-import androidx.compose.material3.Text as M3Text
 import io.github.xinya28.nnuhelper.R
 import io.github.xinya28.nnuhelper.feature.auth.AuthWebMode
 import io.github.xinya28.nnuhelper.feature.auth.UnifiedAuthWebViewDialog
@@ -108,9 +104,6 @@ import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectConfig
 import io.github.xinya28.nnuhelper.ui.components.effect.DeviceType
 import io.github.xinya28.nnuhelper.ui.components.effect.GlowBackground
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
-import io.github.xinya28.nnuhelper.ui.components.StyleButton
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import io.github.xinya28.nnuhelper.ui.theme.isMaterialStyle
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableProgressiveBlur
@@ -428,19 +421,25 @@ private fun OobeStartupContent(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (onCancel != null) {
-                Box(
+                Button(
+                    onClick = onCancel,
+                    enabled = !isTransitioning,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
                         .padding(top = 8.dp, end = 12.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .clickable(enabled = !isTransitioning) { onCancel() }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .height(36.dp),
+                    cornerRadius = 18.dp,
+                    colors = ButtonDefaults.buttonColors(
+                        color = Color.White.copy(alpha = 0.18f),
+                        contentColor = Color.White,
+                        disabledColor = Color.White.copy(alpha = 0.08f),
+                        disabledContentColor = Color.White.copy(alpha = 0.45f),
+                    ),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 ) {
                     Text(
                         text = "退出引导",
-                        color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -582,6 +581,7 @@ private fun OobeStartupContent(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
+                        // miuix 无对应组件：OOBE 圆形玻璃进度/箭头按钮（textureBlur + 缩放/透明度动画），Foundation 最小封装。
                         Box(
                             modifier = Modifier
                                 .size(70.dp)
@@ -1257,26 +1257,13 @@ private fun OobeBottomRow(
     }
 }
 
-/** 次要按钮（上一步）：Miuix 用 secondaryContainer 填充，Material 用 OutlinedButton。 */
+/** 次要按钮（上一步）：Miuix Button（secondaryVariant 填充）。 */
 @Composable
 private fun SecondaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (isMaterialStyle) {
-        M3OutlinedButton(
-            onClick = onClick,
-            modifier = modifier.height(48.dp),
-            shape = M3ButtonDefaults.outlinedShape,
-            colors = M3ButtonDefaults.outlinedButtonColors(
-                contentColor = M3MaterialTheme.colorScheme.primary,
-            ),
-        ) {
-            M3Text(text = text, style = M3MaterialTheme.typography.labelLarge)
-        }
-        return
-    }
     val colorScheme = MiuixTheme.colorScheme
     Button(
         onClick = onClick,
@@ -1303,22 +1290,6 @@ private fun PrimaryButton(
     onClick: () -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
-    if (isMaterialStyle) {
-        StyleButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-        ) {
-            Text(
-                text = text,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        return
-    }
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -1339,17 +1310,13 @@ private fun PrimaryButton(
     }
 }
 
-/** OOBE 卡片：Material 样式走 M3 Card，Miuix 样式保留玻璃卡片。 */
+/** OOBE 卡片：Miuix 玻璃卡片（GlassCard）。 */
 @Composable
 private fun OobeCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (isMaterialStyle) {
-        StyledCard(modifier = modifier, content = content)
-    } else {
-        GlassCard(modifier = modifier, content = content)
-    }
+    GlassCard(modifier = modifier, content = content)
 }
 
 /** 权限/就绪状态小圆底对勾（照搬 millet GrantedCheckIndicator）。 */

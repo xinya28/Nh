@@ -7,10 +7,11 @@
 
 ## 硬性约定
 
-- 应用名 **NNU Helper**，包名 `io.github.xinya28.nnuhelper`，Kotlin + Jetpack Compose（Miuix 与 Material 3 双样式）。
+- 应用名 **NNU Helper**，包名 `io.github.xinya28.nnuhelper`，Kotlin + Jetpack Compose（统一使用 compose-miuix-ui）。
 - 构建：`./gradlew --no-daemon :app:assembleDebug`（JDK 21、Android SDK compileSdk 37）。
 - **密钥不入库**：签名盐值与 UWC 协议固定口令通过本地 `secrets.properties`（已被 `.gitignore` 排除）或同名环境变量在构建期注入 `BuildConfig`，不要写回源码、文档或提交。
-- 新界面必须使用样式感知封装（`ui/components/StyledControls.kt` 的 `Style*`、`ui/theme/StyledCard.kt` 的 `StyledCard`），不要直接使用裸 Miuix 组件或裸 M3 组件，否则另一套样式会坏。
+- **全部 UI 统一使用 compose-miuix-ui（Miuix）**：禁止手写 Material 3 控件、禁止用 Foundation 布局模拟已有 Miuix 组件；按钮用 `Button` / `TextButton` / `IconButton`，输入用 `TextField`，设置项用 `BasicComponent` / `SwitchPreference` / `ArrowPreference` / `OverlayDropdownPreference` 等，容器用 `Scaffold` / `Card`，图标用 `miuix-icons-symbol`。`ui/components/StyledControls.kt` 的 `Style*` 只是统一命名的 Miuix 薄封装，内部直接调用 Miuix 组件，不再保留 Material 3 分支。
+- UI 根节点必须由 `MiuixTheme { ... }` 包裹（`ui/AppTheme.kt`）；颜色取 `MiuixTheme.colorScheme`，文字取 `MiuixTheme.textStyles`。只有 Miuix 确实无对应组件时才允许 Foundation 原语最小封装，并在代码注释写明 “miuix 无对应组件” 及原因。
 - 设置页顶页只保留六个入口：账号信息、个性化、通知、隐私与权限、其他、关于；功能放进各自二级页。账号信息使用独立页面，不要复用 OOBE。
 - 不要提交 `*NOTES.md`、`local.properties`、`toolchain.env`、`secrets.properties`、任何 token / 密钥 / 账号信息；不要在 remote URL 里带 token。
 - 改动后至少构建一次；界面改动要在设备上验证并看 `logcat -b crash` 与 `dumpsys gfxinfo`。

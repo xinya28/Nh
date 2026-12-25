@@ -17,8 +17,8 @@ data class StyleBlob(
 )
 
 /**
- * 样式 token：圆角、描边、阴影、背景层次、玻璃效果等非颜色部分。
- * 两套样式的差异全部落在这里 + [styleColors]。
+ * 全局 UI token：圆角、描边、阴影、背景层次等非颜色部分。
+ * 全项目统一采用 Miuix 一组 token（不再维护第二套样式）。
  */
 data class UiStyleTokens(
     val style: UiStyle,
@@ -38,9 +38,9 @@ data class UiStyleTokens(
     val cardBorderBrush: Boolean = false,
     /** 卡片阴影高度（dp），0 表示不画阴影。 */
     val shadowElevation: Dp = 0.dp,
-    /** 背景光斑（保留字段，当前两套样式均为空）。 */
+    /** 背景光斑（保留字段，当前为空）。 */
     val blobs: List<StyleBlob> = emptyList(),
-    /** 按钮是否胶囊形（Material）。 */
+    /** 按钮是否胶囊形（仅旧 Material 样式使用，保留兼容）。 */
     val buttonCapsule: Boolean = false,
     /** 卡片 / 分组间距。 */
     val cardSpacing: Dp = 12.dp,
@@ -48,138 +48,31 @@ data class UiStyleTokens(
     val heavyTitle: Boolean = false,
 ) {
     companion object {
-        fun forStyle(style: UiStyle, dark: Boolean): UiStyleTokens = when (style) {
-            UiStyle.Miuix -> UiStyleTokens(
-                style = style, isDark = dark,
-                cardCorner = 16.dp, cardBorderWidth = 0.dp,
-                cardBorderColor = Color.Transparent,
-                cardShadow = false, glass = false, transparentBackground = false,
-                backgroundTop = if (dark) Color(0xFF000000) else Color(0xFFFFFFFF),
-                backgroundBottom = if (dark) Color(0xFF000000) else Color(0xFFFFFFFF),
-                backgroundAccent = if (dark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
-                cardFill = null,
-                shadowElevation = 0.dp,
-                buttonCapsule = false,
-                cardSpacing = 12.dp,
-                heavyTitle = true,
-            )
-            UiStyle.Material -> UiStyleTokens(
-                style = style, isDark = dark,
-                // Material 3：形状 medium = 12dp；卡片容器色 surfaceContainerHighest。
-                cardCorner = 12.dp, cardBorderWidth = 0.dp,
-                cardBorderColor = Color.Transparent,
-                cardShadow = false, glass = false, transparentBackground = false,
-                backgroundTop = if (dark) Color(0xFF141218) else Color(0xFFFEF7FF),
-                backgroundBottom = if (dark) Color(0xFF141218) else Color(0xFFFEF7FF),
-                backgroundAccent = if (dark) Color(0xFF211F26) else Color(0xFFF3EDF7),
-                cardFill = if (dark) Color(0xFF36343B) else Color(0xFFE6E0E9),
-                shadowElevation = 0.dp,
-                buttonCapsule = true,
-                cardSpacing = 12.dp,
-                heavyTitle = false,
-            )
-        }
+        fun forStyle(style: UiStyle, dark: Boolean): UiStyleTokens = UiStyleTokens(
+            style = style, isDark = dark,
+            cardCorner = 16.dp, cardBorderWidth = 0.dp,
+            cardBorderColor = Color.Transparent,
+            cardShadow = false, glass = false, transparentBackground = false,
+            backgroundTop = if (dark) Color(0xFF000000) else Color(0xFFFFFFFF),
+            backgroundBottom = if (dark) Color(0xFF000000) else Color(0xFFFFFFFF),
+            backgroundAccent = if (dark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+            cardFill = null,
+            shadowElevation = 0.dp,
+            buttonCapsule = false,
+            cardSpacing = 12.dp,
+            heavyTitle = true,
+        )
     }
 }
 
 val LocalUiStyle = staticCompositionLocalOf {
     UiStyleTokens.forStyle(UiStyle.Miuix, false)
 }
-/** 两套样式 × 明暗的 Miuix ColorScheme。 */
+
+/** Miuix 默认浅色 / 深色色板（与 XMillet 一致）。 */
 fun styleColors(style: UiStyle, dark: Boolean): Colors =
     if (dark) styleDarkColors(style) else styleLightColors(style)
 
-fun styleLightColors(style: UiStyle): Colors {
-    val base = lightColorScheme()
-    return when (style) {
-        // Miuix 样式直接使用 Miuix 默认浅色色板（与 XMillet 一致）；自定义色板曾导致
-        // primaryContainer / surfaceContainerHigh / secondaryContainer 等对比度异常，浅色可读性差。
-        UiStyle.Miuix -> base
-        UiStyle.Material -> base.copy(
-            primary = Color(0xFF6750A4),
-            onPrimary = Color.White,
-            primaryVariant = Color(0xFF4F378B),
-            onPrimaryVariant = Color.White,
-            primaryContainer = Color(0xFFEADDFF),
-            onPrimaryContainer = Color(0xFF21005D),
-            secondary = Color(0xFF625B71),
-            onSecondary = Color.White,
-            secondaryVariant = Color(0xFF4A4458),
-            onSecondaryVariant = Color.White,
-            secondaryContainer = Color(0xFFE8DEF8),
-            onSecondaryContainer = Color(0xFF1D192B),
-            tertiaryContainer = Color(0xFFD8F3EE),
-            onTertiaryContainer = Color(0xFF0B3B35),
-            background = Color(0xFFFEF7FF),
-            onBackground = Color(0xFF1D1B20),
-            onBackgroundVariant = Color(0xFF49454F),
-            surface = Color(0xFFFEF7FF),
-            onSurface = Color(0xFF1D1B20),
-            surfaceVariant = Color(0xFFE7E0EC),
-            onSurfaceSecondary = Color(0xFF49454F),
-            onSurfaceVariantSummary = Color(0xFF79747E),
-            onSurfaceVariantActions = Color(0xFF49454F),
-            disabledOnSurface = Color(0x4D1D1B20),
-            surfaceContainer = Color(0xFFF3EDF7),
-            onSurfaceContainer = Color(0xFF1D1B20),
-            onSurfaceContainerVariant = Color(0xFF49454F),
-            surfaceContainerHigh = Color(0xFFECE6F0),
-            onSurfaceContainerHigh = Color(0xFF1D1B20),
-            surfaceContainerHighest = Color(0xFFE6E0E9),
-            onSurfaceContainerHighest = Color(0xFF1D1B20),
-            outline = Color(0xFF79747E),
-            dividerLine = Color(0xFFCAC4D0),
-            error = Color(0xFFB3261E),
-            errorContainer = Color(0xFFF9DEDC),
-            onError = Color.White,
-            onErrorContainer = Color(0xFF410E0B),
-        )
-    }
-}
+fun styleLightColors(style: UiStyle): Colors = lightColorScheme()
 
-fun styleDarkColors(style: UiStyle): Colors {
-    val base = darkColorScheme()
-    return when (style) {
-        UiStyle.Miuix -> base
-        UiStyle.Material -> base.copy(
-            primary = Color(0xFFD0BCFF),
-            onPrimary = Color(0xFF381E72),
-            primaryVariant = Color(0xFFB39DDB),
-            onPrimaryVariant = Color(0xFF381E72),
-            primaryContainer = Color(0xFF4F378B),
-            onPrimaryContainer = Color(0xFFEADDFF),
-            secondary = Color(0xFFCCC2DC),
-            onSecondary = Color(0xFF332D41),
-            secondaryVariant = Color(0xFFCCC2DC),
-            onSecondaryVariant = Color(0xFF332D41),
-            secondaryContainer = Color(0xFF4A4458),
-            onSecondaryContainer = Color(0xFFE8DEF8),
-            tertiaryContainer = Color(0xFF204A44),
-            onTertiaryContainer = Color(0xFFD8F3EE),
-            background = Color(0xFF141218),
-            onBackground = Color(0xFFE6E0E9),
-            onBackgroundVariant = Color(0xFFCAC4D0),
-            surface = Color(0xFF141218),
-            onSurface = Color(0xFFE6E0E9),
-            surfaceVariant = Color(0xFF49454F),
-            onSurfaceSecondary = Color(0xFFCAC4D0),
-            onSurfaceVariantSummary = Color(0xFF938F99),
-            onSurfaceVariantActions = Color(0xFFCAC4D0),
-            disabledOnSurface = Color(0x4DE6E0E9),
-            surfaceContainer = Color(0xFF211F26),
-            onSurfaceContainer = Color(0xFFE6E0E9),
-            onSurfaceContainerVariant = Color(0xFFCAC4D0),
-            surfaceContainerHigh = Color(0xFF2B2930),
-            onSurfaceContainerHigh = Color(0xFFE6E0E9),
-            surfaceContainerHighest = Color(0xFF36343B),
-            onSurfaceContainerHighest = Color(0xFFE6E0E9),
-            outline = Color(0xFF938F99),
-            dividerLine = Color(0xFF49454F),
-            error = Color(0xFFF2B8B5),
-            errorContainer = Color(0xFF8C1D18),
-            onError = Color(0xFF601410),
-            onErrorContainer = Color(0xFFF9DEDC),
-        )
-    }
-}
-
+fun styleDarkColors(style: UiStyle): Colors = darkColorScheme()

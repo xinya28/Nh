@@ -28,7 +28,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import io.github.xinya28.nnuhelper.ui.theme.isMaterialStyle
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
@@ -48,7 +47,7 @@ enum class WarningLevel { Error, Notice }
 private val ListRowCardClipShape = RoundedCornerShape(CardDefaults.CornerRadius)
 private val SharedSinkFeedback = SinkFeedback()
 
-/** 高频列表项轻量圆角卡片（millet FlatSquircleRowCard）。 */
+/** 列表行卡片：直接复用 Miuix Card（StyledCard），不再手写 pressable/clickable 行。 */
 @Composable
 fun FlatSquircleRowCard(
     modifier: Modifier = Modifier,
@@ -56,32 +55,17 @@ fun FlatSquircleRowCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val containerColor = colorScheme.surfaceContainer
     if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val indication = LocalIndication.current
-        Column(
-            modifier = modifier
-                .pressable(
-                    interactionSource = interactionSource,
-                    indication = SharedSinkFeedback,
-                    delay = null,
-                )
-                .clip(ListRowCardClipShape)
-                .background(containerColor)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = indication,
-                    onClick = onClick,
-                )
-                .padding(insideMargin),
+        StyledCard(
+            modifier = modifier,
+            insideMargin = insideMargin,
+            onClick = onClick,
             content = content,
         )
     } else {
-        Column(
-            modifier = modifier
-                .background(containerColor, ListRowCardClipShape)
-                .padding(insideMargin),
+        StyledCard(
+            modifier = modifier,
+            insideMargin = insideMargin,
             content = content,
         )
     }
@@ -100,15 +84,7 @@ fun ListLoadingIndicator(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (isMaterialStyle) {
-            androidx.compose.material3.CircularProgressIndicator(
-                color = colorScheme.primary,
-                strokeWidth = 3.dp,
-                modifier = Modifier.size(28.dp),
-            )
-        } else {
-            InfiniteProgressIndicator(color = colorScheme.primary)
-        }
+        InfiniteProgressIndicator(color = colorScheme.primary)
         if (!label.isNullOrEmpty()) {
             Text(
                 text = label,

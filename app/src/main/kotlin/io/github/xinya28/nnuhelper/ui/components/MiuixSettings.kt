@@ -1,7 +1,6 @@
 package io.github.xinya28.nnuhelper.ui.components
 
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import io.github.xinya28.nnuhelper.ui.theme.isMaterialStyle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,11 +22,7 @@ fun MiuixSettingsGroup(
 ) {
     // 照搬 millet SettingsScreenMiuix：SmallTitle(top 6dp) + Card(horizontal 12dp, bottom 12dp)
     Column(modifier = modifier.fillMaxWidth()) {
-        if (isMaterialStyle) {
-            SmallTitle(title)
-        } else {
-            SmallTitle(title, modifier = Modifier.padding(top = 6.dp))
-        }
+        SmallTitle(title, modifier = Modifier.padding(top = 6.dp))
         StyledCard(
             modifier = Modifier
                 .fillMaxWidth()
