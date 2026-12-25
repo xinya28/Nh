@@ -79,7 +79,7 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
     val configured = remember(apiConfig) {
         ApiConfigStore.isFeatureConfigured(appContext, ApiFeature.CARD)
     }
-    val controller = remember { CardController(context) }
+    val controller = remember { CardController.shared(context) }
     val scope = rememberCoroutineScope()
     val state = controller.state
     var showAuth by remember { mutableStateOf(false) }

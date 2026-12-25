@@ -62,6 +62,9 @@ class ScheduleController(context: Context) {
     var state by mutableStateOf(ScheduleUiState())
         private set
 
+    /** 是否已读取过本地缓存（首页自动刷新复用，避免重复读盘重置当前周次）。 */
+    private var hasLoaded = false
+
     /** 进入页面调用：读取缓存与配置，仅在缓存过期时自动刷新。读盘与解密放到 IO 线程，避免切页动画卡顿。 */
     suspend fun start() {
         val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -87,7 +90,25 @@ class ScheduleController(context: Context) {
             week = loaded.week,
             currentWeek = loaded.week,
         )
+        hasLoaded = true
         if (loaded.needAuto) refresh()
+    }
+
+    /**
+     * 首页等入口的自动刷新：尚未加载过缓存时先 [start]；
+     * 已加载时仅在课表缓存过期（[ScheduleStore.REFRESH_TTL_MS]）时自动刷新，不重置当前显示周次。
+     */
+    suspend fun ensureFresh() {
+        if (!hasLoaded) {
+            start()
+            return
+        }
+        if (state.refreshing) return
+        if (!ApiConfigStore.isFeatureConfigured(appContext, ApiFeature.SCHEDULE)) return
+        if (!state.loggedIn) return
+        val now = System.currentTimeMillis()
+        val fetchedAt = state.fetchedAt
+        if (fetchedAt <= 0L || now - fetchedAt > ScheduleStore.REFRESH_TTL_MS) refresh()
     }
 
     private data class Loaded(
@@ -297,5 +318,14 @@ class ScheduleController(context: Context) {
 
     companion object {
         const val MAX_WEEK = 20
+
+        @Volatile
+        private var instance: ScheduleController? = null
+
+        /** 应用进程内共享同一份课表状态（首页、课表页共用）。 */
+        fun shared(context: Context): ScheduleController =
+            instance ?: synchronized(this) {
+                instance ?: ScheduleController(context.applicationContext).also { instance = it }
+            }
     }
 }

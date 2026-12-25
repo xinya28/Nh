@@ -3,7 +3,6 @@ package io.github.xinya28.nnuhelper.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,16 +17,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 主页顶部状态大卡（照搬 millet StatusCardMiuix）的三种状态。 */
 enum class HeroStatus { LoggedIn, LoggedOut, NotConfigured }
@@ -89,6 +92,7 @@ fun StatusHeroCard(
         StyledCard(
             modifier = Modifier.fillMaxWidth(),
             containerColor = bg,
+            pressFeedbackType = PressFeedbackType.Tilt,
             onClick = onClick,
         ) {
             Box {
@@ -156,82 +160,73 @@ fun StatusHeroCard(
 }
 
 private fun Color.luminance(): Float =
-    (0.2126f * red*red + 0.7152f * green*green + 0.0722f * blue*blue)
+    (0.2126f * red * red + 0.7152f * green * green + 0.0722f * blue * blue)
 
-/** 两张并排小卡（照搬 millet DataSummaryCard：标题 14sp Medium、数值 26sp Bold、右上 16dp Next 箭头）。 */
+/**
+ * 并排数据小卡：逐行照搬 millet screen/HomeScreenMiuix.kt 的 DataSummaryCard：
+ * Card + Tilt 按压反馈、Box(padding 16.dp)、标题 14sp Medium、
+ * 数值行「26sp Bold + 12sp Medium 单位（底部 3dp 对齐）」、右上 16dp Next 箭头。
+ *
+ * @param unit 非空时与数值同一行显示；数值本身已带单位（如「¥12.34」）可传 null。
+ */
 @Composable
-fun MiniStatCard(
-    label: String,
+fun DataSummaryCard(
+    title: String,
     value: String,
-    summary: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    unit: String? = null,
 ) {
-    val scheme = MiuixTheme.colorScheme
-    StyledCard(
-        modifier = modifier.fillMaxWidth(),
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         onClick = onClick,
+        showIndication = true,
+        pressFeedbackType = PressFeedbackType.Tilt,
     ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = label,
+                    text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = scheme.onSurfaceVariantSummary,
+                    color = colorScheme.onSurfaceVariantSummary,
                 )
-                Text(
-                    text = value,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                )
-                Text(
-                    text = summary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = scheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = value,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    if (!unit.isNullOrEmpty()) {
+                        Text(
+                            text = unit,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(bottom = 3.dp),
+                        )
+                    }
+                }
             }
             Icon(
-                imageVector = AppSymbol.Arrow,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(16.dp),
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next),
                 contentDescription = null,
-                modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
-                tint = scheme.onSurfaceVariantActions,
+                tint = colorScheme.onSurfaceVariantActions,
             )
         }
     }
-}
-
-/** 信息分组卡：Miuix Card 容器 + BasicComponent 信息行。 */
-@Composable
-fun InfoGroupCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    StyledCard(modifier = modifier.fillMaxWidth(), content = content)
-}
-
-/** 单行信息：直接使用 Miuix BasicComponent（左图标 + title + summary）。 */
-@Composable
-fun InfoRow(
-    icon: ImageVector,
-    title: String,
-    value: String,
-) {
-    val scheme = MiuixTheme.colorScheme
-    BasicComponent(
-        title = title,
-        summary = value,
-        startAction = {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                tint = scheme.onBackground,
-            )
-        },
-    )
 }

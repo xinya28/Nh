@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -177,16 +176,13 @@ fun ScheduleScreen(
     val configured = remember(apiConfig) {
         ApiConfigStore.isFeatureConfigured(appContext, ApiFeature.SCHEDULE)
     }
-    val controller = remember { ScheduleController(context) }
+    val controller = remember { ScheduleController.shared(context) }
     val state = controller.state
     var showAuth by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var detailCourse by remember { mutableStateOf<ScheduleCourse?>(null) }
     var ready by remember { mutableStateOf(false) }
 
-    DisposableEffect(controller) {
-        onDispose { controller.close() }
-    }
     LaunchedEffect(apiConfig) {
         controller.start()
         ready = true

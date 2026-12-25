@@ -8,6 +8,7 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -176,6 +177,14 @@ fun ElectricityScreen(
     fun reload() {
         rooms = store.rooms()
         selectedId = store.selectedNodeId()
+    }
+
+    // 外部刷新（首页自动刷新 / 桌面小组件刷新）更新本地缓存后，本页同步重读
+    DisposableEffect(store) {
+        val prefs = appContext.getSharedPreferences(ElectricStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload() }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     fun refresh() {

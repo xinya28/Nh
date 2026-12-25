@@ -65,8 +65,7 @@ io/github/xinya28/nnuhelper/
 │  ├─ card/                 CardController / CardStore / EasytongClient：校园卡余额、交易、etToken
 │  ├─ water/                WaterCodeClient / WaterCodeController / WaterCodeStore / UwcClient(3DES)
 │  └─ config/               ApiConfigStore（接口配置）、ApiPresets（南师大默认端点）
-├─ net/                     DirectNetwork（直连校园网）、ElectricApi、NnuApiSigner（时间戳签名）、
-│                           NetworkDiagnostics / NetworkDiagCard
+├─ net/                     DirectNetwork（直连校园网）、ElectricApi、NnuApiSigner（时间戳签名）
 ├─ security/                SecurePrefs（Keystore AES/GCM 加密 SharedPreferences）、WebSessionCleaner
 ├─ widget/                  ElectricWidgetProvider：电费桌面小组件
 └─ ui/
@@ -97,7 +96,7 @@ io/github/xinya28/nnuhelper/
 - **统一认证**：只通过 `AuthWebViewDialog` 内 WebView 走 CAS，不保存统一认证密码；退出登录时 `WebSessionCleaner.clearAll()` 清 WebView 数据。
 - **校园卡**：登录走统一认证 SSO（`http://202.119.107.126/easytong_app/h5/h5FunctionList/SSO2H5`），etToken 从一卡通 H5 会话取。
 - **小组件**：`ElectricWidgetProvider`（RemoteViews），只能由系统 `APPWIDGET_UPDATE` 与内部 `updateAll()` 触发（已移除外部广播入口）。
-- **接口直连/诊断**：`NetworkDiagCard` 与 `NetworkMode` 的读写通过 `OtherSettingsScreen` 入口进入（设置 → 其他）。
+- **首页**：`DashboardScreen` 照搬 millet HomeScreenMiuix / KernelSU HomeMiuix：StatusHeroCard（状态大卡）→ 两张并排 DataSummaryCard（今日课程 / 校园卡余额）→ Card + ArrowPreference（宿舍电费 / 用水码）→ Card + BasicComponent（统一认证状态 / 接口配置 / 今日课程 / 版本）。支持 Miuix `PullToRefresh` 下拉刷新与前台自动刷新（首次进入、回到前台、每 60 秒检查）：`CardController` / `ScheduleController` 为进程级单例（`shared()`），首页与对应 Tab 实时同步；电费经 `ElectricRepository.refreshIfStale`，用水码由 `WaterCodeController` 循环查询。
 
 ## 6. Miuix UI 规范（必须遵守）
 

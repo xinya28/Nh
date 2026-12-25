@@ -43,6 +43,7 @@ class CardController(private val context: Context) {
         private set
 
     private var started = false
+    private var lastRefreshAttemptAt = 0L
 
     /** 接口配置可能刚变更：同步配置状态（由页面在配置变化时调用）。 */
     fun refreshConfig() {
@@ -51,6 +52,27 @@ class CardController(private val context: Context) {
             state = state.copy(configured = now)
             if (!now) started = false
         }
+    }
+
+    /**
+     * 首页等入口共用的自动刷新入口：
+     * - 尚未 start 时先 [start]（内部按已存凭据自动登录并拉取一次）；
+     * - 已登录且距上次成功刷新超过 [maxAgeMs] 时静默刷新（15 秒内不重复请求）。
+     */
+    suspend fun ensureFresh(maxAgeMs: Long = CARD_AUTO_REFRESH_MAX_AGE_MS) {
+        refreshConfig()
+        if (!state.configured) return
+        if (!started) {
+            start()
+            return
+        }
+        if (!state.loggedIn || state.refreshing || state.loading) return
+        val now = System.currentTimeMillis()
+        val updated = state.lastUpdatedMs
+        if (updated != null && now - updated < maxAgeMs) return
+        if (now - lastRefreshAttemptAt < MIN_REFRESH_GAP_MS) return
+        lastRefreshAttemptAt = now
+        refresh(silent = true)
     }
 
     /** 页面首次进入：有已存凭据则自动登录，否则尝试恢复未过期会话。 */
@@ -187,6 +209,7 @@ class CardController(private val context: Context) {
     suspend fun refresh(silent: Boolean = false) {
         if (state.refreshing || state.loading) return
         if (!state.loggedIn && token.isBlank()) return
+        lastRefreshAttemptAt = System.currentTimeMillis()
         state = state.copy(refreshing = true, error = if (silent) state.error else null)
         try {
             if (token.isBlank() || accNum.isBlank()) throw EasytongException.SessionExpired("登录已过期")
@@ -253,5 +276,20 @@ class CardController(private val context: Context) {
         is EasytongException.Api -> e.message ?: "请求失败"
         is EasytongException.NotConfigured -> e.message ?: "校园卡接口未配置"
         else -> "操作失败：${e.message ?: e.javaClass.simpleName}"
+    }
+
+    companion object {
+        /** 首页自动刷新时允许使用的校园卡数据最大年龄。 */
+        const val CARD_AUTO_REFRESH_MAX_AGE_MS = 10 * 60_000L
+        private const val MIN_REFRESH_GAP_MS = 15_000L
+
+        @Volatile
+        private var instance: CardController? = null
+
+        /** 应用进程内共享同一份校园卡状态（首页、校园卡页共用，避免重复登录与重复请求）。 */
+        fun shared(context: Context): CardController =
+            instance ?: synchronized(this) {
+                instance ?: CardController(context.applicationContext).also { instance = it }
+            }
     }
 }
