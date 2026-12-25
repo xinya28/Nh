@@ -106,6 +106,7 @@ fun VpnScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var needRadius by remember { mutableStateOf(false) }
+    var loggedIn by remember { mutableStateOf(false) }
     var twfid by remember { mutableStateOf("") }
     var pendingStart by remember { mutableStateOf<Intent?>(null) }
 
@@ -184,6 +185,7 @@ fun VpnScreen(onBack: () -> Unit) {
             r.onSuccess { res ->
                 twfid = res.twfid
                 needRadius = res.needsRadius
+                loggedIn = res.ok
                 if (res.ok) {
                     needRadius = false
                     message = "门户登录成功，可以连接校园 VPN 了"
@@ -214,6 +216,7 @@ fun VpnScreen(onBack: () -> Unit) {
             val r = withContext(Dispatchers.IO) { runCatching { loginClient.loginRadius(pwd) } }
             r.onSuccess { res ->
                 twfid = res.twfid
+                loggedIn = res.ok
                 if (res.ok) {
                     needRadius = false
                     message = "二次认证成功，可以连接校园 VPN 了"
@@ -227,7 +230,7 @@ fun VpnScreen(onBack: () -> Unit) {
 
     fun connect() {
         if (busy) return
-        if (twfid.isEmpty()) {
+        if (!loggedIn || twfid.isEmpty()) {
             message = "请先完成门户登录"
             return
         }
@@ -286,7 +289,7 @@ fun VpnScreen(onBack: () -> Unit) {
         VpnPhase.STOPPING -> "断开中…"
         VpnPhase.ERROR -> "出错"
     }
-    val canConnect = !busy && twfid.isNotEmpty() &&
+    val canConnect = !busy && loggedIn && twfid.isNotEmpty() &&
         phase != VpnPhase.CONNECTED && phase != VpnPhase.CONNECTING
     val canDisconnect = phase == VpnPhase.CONNECTED ||
         phase == VpnPhase.CONNECTING || phase == VpnPhase.ERROR
@@ -477,7 +480,7 @@ fun VpnScreen(onBack: () -> Unit) {
                             BasicComponent(
                                 startAction = { RowIcon(AppSymbol.Info) },
                                 title = "门户登录",
-                                summary = if (twfid.isEmpty()) "未登录" else "已登录",
+                                summary = if (loggedIn) "已登录" else "未登录",
                             )
                         }
                         WarningCard(
