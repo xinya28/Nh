@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "nnuhelper"
+rootProject.name = "Nh"
 include(":app")

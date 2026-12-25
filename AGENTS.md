@@ -7,7 +7,7 @@
 
 ## 硬性约定
 
-- 应用名 **NNU Helper**，包名 `io.github.xinya28.nnuhelper`，Kotlin + Jetpack Compose，UI 统一使用 compose-miuix-ui + XMillet 移植框架。
+- 应用名 **NNU Helper**，包名 `io.github.xinya28.Nh`，Kotlin + Jetpack Compose，UI 统一使用 compose-miuix-ui + XMillet 移植框架。
 - 构建：`./gradlew --no-daemon :app:assembleDebug`（JDK 21、Android SDK compileSdk 37）。
 - **密钥不入库**：签名盐值与 UWC 协议固定口令通过本地 `secrets.properties`（已被 `.gitignore` 排除）或同名环境变量在构建期注入 `BuildConfig`，不要写回源码、文档或提交。
 - **全部 UI 统一使用 Miuix + XMillet 框架**：

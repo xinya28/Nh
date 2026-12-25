@@ -6,9 +6,9 @@
 ## 1. 项目概览
 
 - **NNU Helper**（仓库名 `Nh`）——面向南京师范大学的 Android 校园助手，把课表、校园卡、宿舍电费与生活用水码收进一个 App。
-- 包名 `io.github.xinya28.nnuhelper`；`versionName 1.1.0` / `versionCode 2`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`。
+- 包名 `io.github.xinya28.Nh`；`versionName 1.1.0` / `versionCode 2`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`。
 - 图标为元素周期表 113 号元素 **Nh（Nihonium）** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
-- 单 Activity + Jetpack Compose，界面代码在 `app/src/main/kotlin/.../nnuhelper/`。
+- 单 Activity + Jetpack Compose，界面代码在 `app/src/main/kotlin/.../Nh/`。
 - 当前状态：业务功能已实现、可编译安装，虚拟屏冒烟验证通过（冷启动、4 Tab 切换、设置页、主题设置页、关于页、电费选宿舍下拉，`logcat -b crash` 无输出）；UI/交互框架已整体移植 XMillet；仍为 debug 签名包，无 R8 / Baseline Profile（见 TASKS）。
 
 ## 2. 技术栈
@@ -33,7 +33,7 @@
 ## 3. 构建与安装
 
 ```sh
-cd nnuhelper
+cd Nh
 . ./toolchain.env          # 本机才有：JAVA_HOME / ANDROID_HOME / GRADLE_USER_HOME
 ./gradlew --no-daemon :app:assembleDebug
 ```
@@ -43,7 +43,7 @@ cd nnuhelper
 ```sh
 cp app/build/outputs/apk/debug/app-debug.apk /data/local/tmp/nnuhelper-debug.apk
 pm install -r /data/local/tmp/nnuhelper-debug.apk
-am force-stop io.github.xinya28.nnuhelper
+am force-stop io.github.xinya28.Nh
 ```
 
 注意事项：
@@ -58,7 +58,7 @@ am force-stop io.github.xinya28.nnuhelper
 ## 4. 代码地图
 
 ```
-io/github/xinya28/nnuhelper/
+io/github/xinya28/Nh/
 ├─ MainActivity.kt          单 Activity，创建 AppState / 各 Controller，绑定生命周期
 ├─ AppState.kt              全局轻量状态（onboarded、themeState、学号 / 昵称…）持久化到
 │                           campus_helper_prefs；appearance 由 themeState 单向派生
@@ -193,14 +193,14 @@ io/github/xinya28/nnuhelper/
 
 ```sh
 # 安装后启动（虚拟屏由工具 launch_app(display="virtual") 完成）
-am force-stop io.github.xinya28.nnuhelper
+am force-stop io.github.xinya28.Nh
 # 崩溃与异常
 logcat -d -b crash | tail -30
 logcat -d | grep -E "FATAL|AndroidRuntime" | tail
 # 帧率
-dumpsys gfxinfo io.github.xinya28.nnuhelper | grep -E "Janky|Missed|Slow"
+dumpsys gfxinfo io.github.xinya28.Nh | grep -E "Janky|Missed|Slow"
 # 应用数据目录（验证持久化）
-ls /data_mirror/data_ce/null/0/io.github.xinya28.nnuhelper/shared_prefs/
+ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 ```
 
 - 虚拟屏截图 / UI 树：`observe_screen(include_screenshot=true)`；界面操作优先 `tap_element`，坐标看截图用 normalized 坐标。

@@ -22,7 +22,7 @@ fun secretField(name: String, envName: String = name): String {
 }
 
 android {
-    namespace = "io.github.xinya28.nnuhelper"
+    namespace = "io.github.xinya28.Nh"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -30,7 +30,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.xinya28.nnuhelper"
+        applicationId = "io.github.xinya28.Nh"
         minSdk = 26
         targetSdk = 37
         versionCode = 2

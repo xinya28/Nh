@@ -1,0 +1,752 @@
+package io.github.xinya28.Nh.feature.auth
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Message
+import io.github.xinya28.Nh.debug.AppLogger as Log
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.net.http.SslError
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import io.github.xinya28.Nh.ui.icons.AppSymbol
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import org.json.JSONTokener
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton as IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton as TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+enum class AuthWebMode { Card, Schedule }
+
+data class AuthWebResult(
+    val etToken: String = "",
+    val accNum: String = "",
+    val epid: String = "",
+    val cookies: String = "",
+)
+
+private const val TAG = "AuthWebView"
+
+/** 日志脱敏：去掉 URL 的 query 与 fragment，避免把 ticket / token / 学号等写进 logcat。 */
+private fun sanitizeUrl(url: String?): String {
+    val raw = url.orEmpty()
+    val cut = raw.indexOfFirst { it == '?' || it == '#' }
+    return if (cut >= 0) raw.substring(0, cut) + "?…" else raw
+}
+
+/**
+ * 修复多因子认证页 CSS：页面根节点高度塌陷（html/body 仅 44px、主容器高度 0 导致白屏），
+ * 通过 <style> + 内联 style 强制撑开容器并显示。可重复执行（幂等）。
+ */
+private const val LAYOUT_FIX_JS = """
+(function(){try{
+/* 仅针对多因子认证页（含 .mobile-page-content-box）；普通登录页依赖 html/body height:100%，绝不能改 */
+window.__layoutFixOk=(window.__layoutFixOk||0)+1;
+window.__layoutFixStart=Date.now();
+var css='.mobile-page-center-box{height:auto!important;min-height:430px!important;max-height:none!important;overflow:visible!important}'+
+'.mobile-page-content-box{height:430px!important;min-height:430px!important;max-height:none!important;overflow:visible!important}';
+function force(el,props){if(!el)return;for(var k in props){el.style.setProperty(k,props[k],'important');}}
+function apply(){
+  var cbs=document.querySelectorAll('.mobile-page-content-box');
+  if(!cbs.length){window.__layoutFixState='no-target';return -1;}
+  var s=document.getElementById('__layout_fix');
+  if(!s){s=document.createElement('style');s.id='__layout_fix';(document.documentElement||document).appendChild(s);}
+  if(s.textContent!==css){s.textContent=css;}
+  force(document.documentElement,{height:'auto','min-height':'100%','max-height':'none',overflow:'visible',visibility:'visible',opacity:'1'});
+  force(document.body,{height:'auto','min-height':'100%','max-height':'none',overflow:'visible',visibility:'visible',opacity:'1'});
+  var c=document.querySelector('.mobile-page-center-box');
+  force(c,{height:'auto','min-height':'430px','max-height':'none',overflow:'visible'});
+  for(var i=0;i<cbs.length;i++){
+    var e=cbs[i];
+    e.style.cssText='height:430px !important;min-height:430px !important;max-height:none !important;overflow:visible !important;';
+    force(e,{height:'430px','min-height':'430px','max-height':'none',overflow:'visible'});
+  }
+  return cbs[0].offsetHeight;
+}
+function tick(){
+  var h=apply();
+  window.__layoutFixLastH=h;
+  if(h>=400){window.__layoutFixState='ok';if(window.__layoutFixTimer){clearInterval(window.__layoutFixTimer);window.__layoutFixTimer=0;}return;}
+  if(Date.now()-window.__layoutFixStart>12000){
+    window.__layoutFixState='timeout';
+    if(window.__layoutFixTimer){clearInterval(window.__layoutFixTimer);window.__layoutFixTimer=0;}
+  }
+}
+window.__layoutFixApply=apply;
+tick();
+if(window.__layoutFixLastH<400 && !window.__layoutFixTimer){
+  window.__layoutFixTimer=setInterval(tick,400);
+}
+}catch(e){window.__layoutFixErr=(e&&e.message)||(''+e);}})()
+""".trimIndent()
+
+/** 在系统浏览器（默认浏览器 / Chrome Custom Tabs）打开统一身份认证登录页。 */
+private fun openInBrowser(context: Context, url: String): Boolean = runCatching {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        addCategory(Intent.CATEGORY_BROWSABLE)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
+    true
+}.getOrDefault(false)
+
+/** 去除 WebView 默认 UA 中的 "; wv" 标记，避免登录页误判为内嵌浏览器而拒绝人机验证。 */
+private fun standardUserAgent(context: Context, configured: String): String {
+    val raw = configured.trim().ifBlank {
+        runCatching { WebSettings.getDefaultUserAgent(context) }.getOrDefault("").ifBlank {
+            "Mozilla/5.0 (Linux; Android ${Build.VERSION.RELEASE}; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        }
+    }
+    val ua = raw.replace(Regex(";\\s*wv\\b"), "").replace(Regex("Version/\\d+(\\.\\d+)*\\s*"), "")
+    return ua
+}
+
+private fun hostOf(url: String): String = runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
+
+/**
+ * 统一身份认证登录入口（加载学校真实身份认证页，不提供自绘账号密码表单）。
+ *
+ * - Schedule：用系统浏览器 / Custom Tabs 打开统一身份认证地址，本机回环回调接收 CAS ticket。
+ * - Card：全屏 Miuix 弹窗内 WebView 加载学校真实认证页（含多因子认证：短信 / APP 确认），
+ *   进入校园卡业务域后从 localStorage / Cookie 抓取 etToken + AccNum，回调 loginWithWebToken。
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun UnifiedAuthWebViewDialog(
+    mode: AuthWebMode,
+    onResult: (AuthWebResult) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val endpoints = remember { AuthConfig.resolve(context) }
+    val configured = endpoints.authLoginUrl.isNotBlank()
+    val scope = rememberCoroutineScope()
+
+    var status by remember {
+        mutableStateOf(
+            if (!configured) UnifiedAuth.MSG_NOT_CONFIGURED
+            else "正在加载学校统一身份认证页面…"
+        )
+    }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var completed by remember { mutableStateOf(false) }
+    var pageTitle by remember { mutableStateOf("") }
+    var currentUrl by remember { mutableStateOf("") }
+    var progress by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var showInput by remember { mutableStateOf(false) }
+
+    // 校园卡完成判定域：SSO2H5 入口域（如 202.119.107.126）与一卡通业务域（apppay.njnu.edu.cn）都接受。
+    val cardHosts = remember {
+        listOf(
+            endpoints.cardServiceUrl,
+            endpoints.cardBaseUrl,
+            "http://202.119.107.126/",
+            "http://apppay.njnu.edu.cn:81/",
+        ).map { hostOf(it).lowercase().removePrefix("www.") }
+            .filter { it.isNotBlank() && !it.contains("authserver") }
+            .distinct()
+    }
+    val cardServiceHost = remember {
+        hostOf(endpoints.cardServiceUrl).lowercase().removePrefix("www.")
+    }
+    // SSO 回跳 SSO2H5 后，若当前页面拿不到 etToken，再导航一次一卡通 H5 首页尝试 cookie 免登。
+    val cardFollowUrl = remember {
+        val base = endpoints.cardBaseUrl.trim()
+        when {
+            base.contains("easytong_app") ->
+                base.replace("easytong_app", "easytong_webapp").let { if (it.endsWith("/")) it else "$it/" }
+            else -> "http://apppay.njnu.edu.cn:81/easytong_webapp/"
+        }
+    }
+    val cardFollowTried = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val initialUrl = remember(mode) {
+        when {
+            !configured -> ""
+            mode == AuthWebMode.Card -> UnifiedAuth.cardLoginUrl(context)
+            else -> UnifiedAuth.scheduleLoginUrl(context)
+        }
+    }
+    val scheduleHost = remember {
+        hostOf(endpoints.scheduleServiceUrl).ifBlank { hostOf(initialUrl) }.lowercase().removePrefix("www.")
+    }
+    val scheduleCookieUrl = remember {
+        val u = endpoints.scheduleServiceUrl.trim().ifBlank { initialUrl }
+        val scheme = if (u.startsWith("https://")) "https" else "http"
+        "$scheme://$scheduleHost"
+    }
+
+    val probeScript = remember(mode) {
+        """
+        (function(){
+          try{
+            var out={href:location.href,host:location.hostname,title:document.title,ready:document.readyState,
+              bodyText:(document.body?document.body.innerText:'').slice(0,300),
+              bodyChildren:(document.body?document.body.children.length:0),
+              vue:(typeof Vue),ls:{}};
+            var keys=['etToken','AccNum','Epid'];
+            for(var i=0;i<keys.length;i++){
+              try{ var k=keys[i]; out.ls[k]=(localStorage.getItem(k)||sessionStorage.getItem(k)||''); }catch(e){}
+            }
+            var c=document.cookie||'';
+            var m=c.match(/(?:^|;\s*)etToken=([^;]*)/);
+            out.cookieToken=m?decodeURIComponent(m[1]):'';
+            try{
+              var html=document.documentElement,body=document.body;
+              var ch=html?getComputedStyle(html):null, cb=body?getComputedStyle(body):null;
+              out.htmlStyle=html?{h:html.offsetHeight,disp:ch.display,vis:ch.visibility,op:ch.opacity}:null;
+              out.bodyStyle=body?{h:body.offsetHeight,disp:cb.display,vis:cb.visibility,op:cb.opacity}:null;
+              var c=document.querySelector('.mobile-page-center-box');out.centerH=c?c.offsetHeight:0;
+              var wb=document.querySelector('.mobile-page-white-box');out.white=wb?{w:wb.offsetWidth,h:wb.offsetHeight,r:wb.getBoundingClientRect().top,pos:getComputedStyle(wb).position,disp:getComputedStyle(wb).display,vis:getComputedStyle(wb).visibility}:null;
+              var cbx=document.querySelector('.mobile-page-content-box');
+              out.layout={cbH:cbx?cbx.offsetHeight:0,cbOv:cbx?getComputedStyle(cbx).overflow:'',hasBox:document.querySelectorAll('.mobile-page-content-box').length,state:window.__layoutFixState||'',ok:window.__layoutFixOk||0,err:window.__layoutFixErr||''};
+            }catch(e){}
+            return JSON.stringify(out);
+          }catch(e){return '';}
+        })()
+        """.trimIndent()
+    }
+
+    fun logDiag(wv: WebView) {
+        wv.evaluateJavascript(probeScript) { raw ->
+            val text = runCatching { JSONTokener(raw).nextValue() as? String ?: "" }.getOrDefault("")
+            Log.i(TAG, "diag ${text.take(300)}")
+        }
+    }
+
+    fun applyLayoutFix(wv: WebView) {
+        wv.evaluateJavascript(LAYOUT_FIX_JS, null)
+    }
+
+    fun cardCookie(): String {
+        val cm = CookieManager.getInstance()
+        return cardHosts.joinToString("; ") { h ->
+            val c = runCatching { cm.getCookie("http://$h/") }.getOrNull().orEmpty()
+            val secure = runCatching { cm.getCookie("https://$h/") }.getOrNull().orEmpty()
+            listOf(c, secure).filter { it.isNotBlank() }.joinToString("; ")
+        }.split("; ").map { it.trim() }.filter { it.contains("=") }.distinct().joinToString("; ")
+    }
+
+    fun makeWebViewResult(href: String, token: String, acc: String, ep: String): AuthWebResult? {
+        val host = hostOf(href).lowercase().removePrefix("www.")
+        if (host.isBlank() || host.contains("authserver") || href.contains("authserver")) return null
+        val inBusiness = cardHosts.any { h -> h.isNotBlank() && (host == h || host.endsWith(".$h")) }
+        if (!inBusiness) return null
+        val cookie = cardCookie()
+        val cookieToken = Regex("(?:^|;\\s*)etToken=([^;]+)", RegexOption.IGNORE_CASE)
+            .find(cookie)?.groupValues?.getOrNull(1).orEmpty()
+        val cookieAcc = Regex("(?:^|;\\s*)AccNum=([^;]+)", RegexOption.IGNORE_CASE)
+            .find(cookie)?.groupValues?.getOrNull(1).orEmpty()
+        val finalToken = token.ifBlank { cookieToken }
+        val finalAcc = acc.ifBlank { cookieAcc }
+        if (finalToken.isBlank()) return null
+        return AuthWebResult(
+            etToken = finalToken,
+            accNum = finalAcc,
+            epid = ep,
+            cookies = cookie,
+        )
+    }
+
+    fun maybeFollowCardH5(v: WebView, url: String) {
+        if (mode != AuthWebMode.Card || completed) return
+        val host = hostOf(url).lowercase().removePrefix("www.")
+        if (host.isBlank() || host.contains("authserver") || url.contains("authserver")) return
+        // 仅在 SSO 回跳到 SSO2H5 入口域（非一卡通业务域）时，补跳一次一卡通 H5 首页。
+        if (cardServiceHost.isBlank() || host != cardServiceHost) return
+        val alreadyBiz = cardHosts.any { h -> h != cardServiceHost && (host == h || host.endsWith(".$h")) }
+        if (alreadyBiz) return
+        v.postDelayed({
+            if (completed) return@postDelayed
+            if (currentUrl.contains("authserver")) return@postDelayed
+            if (cardFollowTried.compareAndSet(false, true)) {
+                Log.i(TAG, "card sso landed on ${sanitizeUrl(url)}, follow ${sanitizeUrl(cardFollowUrl)}")
+                v.loadUrl(cardFollowUrl)
+            }
+        }, 2000L)
+    }
+
+    fun finishScheduleIfReady(href: String, wv: WebView) {
+        if (completed || mode != AuthWebMode.Schedule) return
+        val host = hostOf(href).lowercase().removePrefix("www.")
+        if (scheduleHost.isBlank() || host != scheduleHost) return
+        if (host.contains("authserver") || href.contains("authserver")) return
+        val cm = CookieManager.getInstance()
+        val cookie = runCatching { cm.getCookie(scheduleCookieUrl) }.getOrNull().orEmpty()
+            .ifBlank { runCatching { cm.getCookie("https://$scheduleHost") }.getOrNull().orEmpty() }
+        if (cookie.isBlank() || !cookie.contains("=")) return
+        completed = true
+        status = "已获取课表登录会话"
+        onResult(AuthWebResult(cookies = cookie))
+    }
+
+    fun runProbe(wv: WebView) {
+        if (completed) return
+        wv.evaluateJavascript(probeScript) { raw ->
+            val text = runCatching { JSONTokener(raw).nextValue() as? String ?: "" }.getOrDefault("")
+            if (text.isBlank()) return@evaluateJavascript
+            runCatching {
+                val o = JSONObject(text)
+                val href = o.optString("href")
+                val ls = o.optJSONObject("ls")
+                val token = o.optString("cookieToken").ifBlank {
+                    ls?.optString("etToken").orEmpty()
+                }
+                val acc = ls?.optString("AccNum").orEmpty()
+                val ep = ls?.optString("Epid").orEmpty()
+                val result = makeWebViewResult(href, token, acc, ep) ?: return@runCatching
+                completed = true
+                status = "已获取校园卡会话"
+                onResult(result)
+            }
+        }
+    }
+
+    fun showError(message: String) {
+        loadError = message
+        status = message
+        loading = false
+    }
+
+    DisposableEffect(mode) {
+        onDispose {
+            webView?.destroy()
+            webView = null
+        }
+    }
+
+    // Card：轮询抓取 etToken / AccNum / Epid；Schedule：轮询确认已回到 ehallapp 域并抓 Cookie
+    LaunchedEffect(webView, mode, configured) {
+        if (!configured) return@LaunchedEffect
+        while (!completed) {
+            delay(if (mode == AuthWebMode.Card) 1200 else 800)
+            webView?.let { wv ->
+                withContext(Dispatchers.Main) {
+                    if (mode == AuthWebMode.Card) runProbe(wv)
+                    else finishScheduleIfReady(currentUrl, wv)
+                }
+            }
+        }
+    }
+
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose {}
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 极简顶栏：关闭 + 标题 + 刷新 + 外部浏览器
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = AppSymbol.Back,
+                            contentDescription = "关闭",
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Text(
+                        text = if (pageTitle.isNotBlank() && pageTitle != "about:blank") pageTitle else "统一身份认证",
+                        fontSize = 17.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    )
+                    IconButton(onClick = {
+                        if (!configured) return@IconButton
+                        loadError = null
+                        val wv = webView ?: return@IconButton
+                        if (currentUrl.startsWith("http")) wv.reload() else wv.loadUrl(initialUrl)
+                    }) {
+                        Icon(
+                            imageVector = AppSymbol.Refresh,
+                            contentDescription = "刷新",
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    TextButton(
+                        text = "浏览器",
+                        onClick = {
+                            val u = currentUrl.ifBlank { initialUrl }
+                            if (u.isNotBlank()) openInBrowser(context, u)
+                        },
+                    )
+                }
+
+                if (configured) {
+                    // 顶部进度条
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(MiuixTheme.colorScheme.surfaceVariant),
+                    ) {
+                        val p = (progress.coerceIn(0, 100)) / 100f
+                        if (p > 0f && p < 1f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(p)
+                                    .fillMaxHeight()
+                                    .background(MiuixTheme.colorScheme.primary),
+                            )
+                        }
+                    }
+                }
+
+                if (!configured) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = UnifiedAuth.MSG_NOT_CONFIGURED,
+                            fontSize = 15.sp,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                } else {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                val appCtx = ctx.applicationContext
+                                WebView.setWebContentsDebuggingEnabled(true)
+                                WebView(appCtx).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.databaseEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    settings.setSupportMultipleWindows(true)
+                                    settings.javaScriptCanOpenWindowsAutomatically = true
+                                    settings.useWideViewPort = true
+                                    settings.loadWithOverviewMode = true
+                                    settings.builtInZoomControls = true
+                                    settings.displayZoomControls = false
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    settings.userAgentString = standardUserAgent(appCtx, endpoints.userAgent)
+                                    CookieManager.getInstance().setAcceptCookie(true)
+                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                    setBackgroundColor(android.graphics.Color.WHITE)
+                                    requestFocus()
+
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            v: WebView,
+                                            request: WebResourceRequest,
+                                        ): Boolean {
+                                            val u = request.url.toString()
+                                            return handleUrl(u)
+                                        }
+
+                                        @Deprecated("Deprecated in Java")
+                                        override fun shouldOverrideUrlLoading(v: WebView, url: String): Boolean {
+                                            return handleUrl(url)
+                                        }
+
+                                        fun handleUrl(u: String): Boolean {
+                                            val scheme = runCatching { Uri.parse(u).scheme }.getOrNull()?.lowercase()
+                                            if (scheme == "http" || scheme == "https" || scheme == "about") {
+                                                return false
+                                            }
+                                            // intent:// / alipays:// 等交给外部应用
+                                            return openInBrowser(appCtx, u)
+                                        }
+
+                                        override fun onPageStarted(v: WebView, url: String?, favicon: Bitmap?) {
+                                            super.onPageStarted(v, url, favicon)
+                                            currentUrl = url.orEmpty()
+                                            loading = true
+                                            loadError = null
+                                            status = when {
+                                                url?.contains("authserver") == true -> "请在页面中完成学校统一身份认证"
+                                                else -> "正在加载…"
+                                            }
+                                            Log.i(TAG, "onPageStarted ${sanitizeUrl(url)}")
+                                            applyLayoutFix(v)
+                                        }
+
+                                        override fun onPageCommitVisible(v: WebView, url: String?) {
+                                            super.onPageCommitVisible(v, url)
+                                            Log.i(TAG, "onPageCommitVisible ${sanitizeUrl(url)}")
+                                            applyLayoutFix(v)
+                                        }
+
+                                        override fun onPageFinished(v: WebView, url: String?) {
+                                            super.onPageFinished(v, url)
+                                            currentUrl = url.orEmpty()
+                                            loading = false
+                                            progress = 100
+                                            Log.i(TAG, "onPageFinished ${sanitizeUrl(url)}")
+                                            applyLayoutFix(v)
+                                            logDiag(v)
+                                            for (delayMs in longArrayOf(300L, 1000L, 2500L)) {
+                                                v.postDelayed({ applyLayoutFix(v) }, delayMs)
+                                            }
+                                            v.postDelayed({ logDiag(v) }, 3000)
+                                            if (mode == AuthWebMode.Schedule) {
+                                                finishScheduleIfReady(url.orEmpty(), v)
+                                            } else {
+                                                runProbe(v)
+                                                maybeFollowCardH5(v, url.orEmpty())
+                                            }
+                                        }
+
+                                        override fun onReceivedError(
+                                            v: WebView,
+                                            request: WebResourceRequest,
+                                            error: WebResourceError,
+                                        ) {
+                                            super.onReceivedError(v, request, error)
+                                            if (request.isForMainFrame) {
+                                                val desc = error.description?.toString().orEmpty()
+                                                Log.w(TAG, "onReceivedError ${request.url} $desc")
+                                                showError("页面加载失败：${desc.ifBlank { "网络错误" }}")
+                                            }
+                                        }
+
+                                        override fun onReceivedSslError(
+                                            v: WebView,
+                                            handler: SslErrorHandler,
+                                            error: SslError,
+                                        ) {
+                                            Log.w(TAG, "onReceivedSslError ${error.url} ${error.primaryError}")
+                                            handler.cancel()
+                                            showError("证书校验失败，已阻止加载")
+                                        }
+                                    }
+
+                                    webChromeClient = object : WebChromeClient() {
+                                        override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
+                                            Log.w(
+                                                TAG,
+                                                "console[${msg.messageLevel()}] ${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})",
+                                            )
+                                            return true
+                                        }
+
+                                        override fun onProgressChanged(v: WebView?, newProgress: Int) {
+                                            super.onProgressChanged(v, newProgress)
+                                            progress = newProgress
+                                        }
+
+                                        override fun onReceivedTitle(v: WebView?, title: String?) {
+                                            super.onReceivedTitle(v, title)
+                                            pageTitle = title.orEmpty()
+                                        }
+
+                                        override fun onJsAlert(
+                                            v: WebView?,
+                                            url: String?,
+                                            message: String?,
+                                            result: android.webkit.JsResult?,
+                                        ): Boolean {
+                                            Log.i(TAG, "jsAlert $message")
+                                            return false
+                                        }
+
+                                        override fun onJsConfirm(
+                                            v: WebView?,
+                                            url: String?,
+                                            message: String?,
+                                            result: android.webkit.JsResult?,
+                                        ): Boolean {
+                                            Log.i(TAG, "jsConfirm $message")
+                                            return false
+                                        }
+
+                                        override fun onCreateWindow(
+                                            v: WebView?,
+                                            isDialog: Boolean,
+                                            isUserGesture: Boolean,
+                                            resultMsg: Message?,
+                                        ): Boolean {
+                                            val main = v ?: return false
+                                            val popup = WebView(main.context)
+                                            popup.webViewClient = object : WebViewClient() {
+                                                override fun shouldOverrideUrlLoading(
+                                                    pv: WebView,
+                                                    request: WebResourceRequest,
+                                                ): Boolean {
+                                                    main.loadUrl(request.url.toString())
+                                                    pv.destroy()
+                                                    return true
+                                                }
+
+                                                @Deprecated("Deprecated in Java")
+                                                override fun shouldOverrideUrlLoading(pv: WebView, url: String): Boolean {
+                                                    main.loadUrl(url)
+                                                    pv.destroy()
+                                                    return true
+                                                }
+                                            }
+                                            val transport = resultMsg?.obj as? WebView.WebViewTransport
+                                            if (transport != null) {
+                                                transport.webView = popup
+                                                resultMsg.sendToTarget()
+                                                return true
+                                            }
+                                            return false
+                                        }
+                                    }
+
+                                    loadUrl(initialUrl)
+                                    webView = this
+                                }
+                            },
+                        )
+
+                        if (loading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xCCFFFFFF)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = status.ifBlank { "正在加载…" },
+                                    fontSize = 14.sp,
+                                    color = Color(0xFF333333),
+                                )
+                            }
+                        }
+
+                        loadError?.let { err ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MiuixTheme.colorScheme.surface),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.padding(24.dp),
+                                ) {
+                                    Text(
+                                        text = err,
+                                        fontSize = 15.sp,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                    TextButton(
+                                        text = "重试",
+                                        onClick = {
+                                            loadError = null
+                                            loading = true
+                                            status = "正在重新加载…"
+                                            val wv = webView
+                                            if (wv == null) {
+                                                // WebView 尚未创建完成，交给后续重试
+                                            } else if (currentUrl.startsWith("http")) {
+                                                wv.reload()
+                                            } else {
+                                                wv.loadUrl(initialUrl)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (completed) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (mode == AuthWebMode.Card) "已获取校园卡会话，正在登录…" else "已获取课表登录会话…",
+                                fontSize = 13.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MiuixTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
