@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
@@ -45,12 +47,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -88,6 +92,10 @@ import io.github.xinya28.nnuhelper.ui.theme.LocalPopupMaterial
 import io.github.xinya28.nnuhelper.ui.theme.PopupMaterial
 import io.github.xinya28.nnuhelper.ui.theme.UiThemeState
 import io.github.xinya28.nnuhelper.ui.util.BlurredBar
+import io.github.xinya28.nnuhelper.ui.util.DualPaneDividerWidth
+import io.github.xinya28.nnuhelper.ui.util.LocalBarExtraTopInset
+import io.github.xinya28.nnuhelper.ui.util.SettingsDualPaneMinWidth
+import io.github.xinya28.nnuhelper.ui.util.calculateDualPaneMasterWidth
 import io.github.xinya28.nnuhelper.ui.util.LocalBarCollapsedRailObstruction
 import io.github.xinya28.nnuhelper.ui.util.LocalPopupMenuBackdrop
 import io.github.xinya28.nnuhelper.ui.util.LocalRailTitleAlpha
@@ -104,6 +112,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationRailDefaults
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -181,6 +190,29 @@ private val HomeBackStackSaver = listSaver<SnapshotStateList<NavKey>, String>(
     restore = { keys -> keys.map { homeRouteOf(it) as NavKey }.toMutableStateList() },
 )
 
+/** 设置分栏详情栈的保存器（路由键与主页路由共用映射）。 */
+private val SettingsDetailStackSaver = listSaver<SnapshotStateList<NavKey>, String>(
+    save = { stack -> stack.map { (it as HomeRoute).key() } },
+    restore = { keys -> keys.map { homeRouteOf(it) as NavKey }.toMutableStateList() },
+)
+
+/** 属于设置分栏详情区的子路由。 */
+private val settingsPaneRoutes: Set<HomeRoute> = setOf(
+    HomeRoute.Account,
+    HomeRoute.Notifications,
+    HomeRoute.Privacy,
+    HomeRoute.Other,
+    HomeRoute.Appearance,
+    HomeRoute.Debug,
+    HomeRoute.About,
+    HomeRoute.AboutLicenses,
+    HomeRoute.AboutRepo,
+    HomeRoute.AboutPrivacy,
+    HomeRoute.Api,
+    HomeRoute.Vpn,
+    HomeRoute.Water,
+)
+
 /**
  * 首页外壳（移植自 XMillet MainPage + AppNavigation + MainActivity 接线）：
  * - 主 Tab 4 页 HorizontalPager（主页 / 课表 / 校园卡 / 电费）
@@ -199,6 +231,14 @@ fun HomeScreen(
         mutableStateListOf<NavKey>(HomeRoute.Home)
     }
 
+    val settingsDetailStack = rememberSaveable(saver = SettingsDetailStackSaver) {
+        mutableStateListOf<NavKey>()
+    }
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    // 设置页宽屏 master-detail：与 XMillet SettingsDualPaneMinWidth 同口径（settings 页为全屏 route，不扣侧栏宽度）。
+    val isSettingsDualPane = themeState.enableWideScreenRail && screenWidth >= SettingsDualPaneMinWidth
+    val settingsMasterWidth = calculateDualPaneMasterWidth(screenWidth)
+
     fun push(route: HomeRoute) {
         if (route !in backStack) backStack.add(route)
     }
@@ -208,7 +248,45 @@ fun HomeScreen(
     }
 
     fun popToHome() {
+        settingsDetailStack.clear()
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
+
+    fun pushSettings(route: HomeRoute) {
+        if (isSettingsDualPane && backStack.lastOrNull() == HomeRoute.Settings) {
+            if (route !in settingsDetailStack) settingsDetailStack.add(route)
+        } else {
+            push(route)
+        }
+    }
+
+    fun popSettings() {
+        if (isSettingsDualPane && backStack.lastOrNull() == HomeRoute.Settings) {
+            if (settingsDetailStack.isNotEmpty()) {
+                settingsDetailStack.removeAt(settingsDetailStack.lastIndex)
+            } else {
+                pop()
+            }
+        } else {
+            pop()
+        }
+    }
+
+    LaunchedEffect(isSettingsDualPane) {
+        if (isSettingsDualPane) {
+            val settingsIndex = backStack.indexOf(HomeRoute.Settings)
+            if (settingsIndex >= 0 && backStack.size > settingsIndex + 1) {
+                val suffix = backStack.drop(settingsIndex + 1).filterIsInstance<HomeRoute>()
+                if (suffix.isNotEmpty() && suffix.all { it in settingsPaneRoutes }) {
+                    settingsDetailStack.clear()
+                    settingsDetailStack.addAll(suffix)
+                    while (backStack.size > settingsIndex + 1) backStack.removeAt(backStack.lastIndex)
+                }
+            }
+        } else if (settingsDetailStack.isNotEmpty()) {
+            settingsDetailStack.forEach { if (it !in backStack) backStack.add(it) }
+            settingsDetailStack.clear()
+        }
     }
 
     var tabRequest by remember { mutableStateOf<Int?>(null) }
@@ -252,6 +330,11 @@ fun HomeScreen(
         LocalTopLayer provides topLayer,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (popupBackdropNeeded) Modifier.layerBackdrop(popupBackdrop) else Modifier),
+            ) {
             NavDisplay(
                 backStack = backStack,
                 modifier = Modifier.fillMaxSize(),
@@ -260,7 +343,13 @@ fun HomeScreen(
                     cornerClipMode = cornerClipMode,
                 ),
                 transition = navTransition,
-                onBack = { pop() },
+                onBack = {
+                    if (isSettingsDualPane && backStack.lastOrNull() == HomeRoute.Settings && settingsDetailStack.isNotEmpty()) {
+                        popSettings()
+                    } else {
+                        pop()
+                    }
+                },
             ) {
                 entry<HomeRoute.Home>(swipeDismiss = NavSwipeDirection.None) {
                     HomeShell(
@@ -275,21 +364,148 @@ fun HomeScreen(
                 }
 
                 entry<HomeRoute.Settings>(swipeDismiss = swipeDismiss) {
-                    SettingsScreen(
-                        state = state,
-                        onBack = { pop() },
-                        onOpenAccount = { push(HomeRoute.Account) },
-                        onOpenAppearance = { push(HomeRoute.Appearance) },
-                        onOpenNotifications = { push(HomeRoute.Notifications) },
-                        onOpenPrivacy = { push(HomeRoute.Privacy) },
-                        onOpenOther = { push(HomeRoute.Other) },
-                        onOpenAbout = { push(HomeRoute.About) },
-                        onOpenDebug = { push(HomeRoute.Debug) },
-                        onReplayOnboarding = {
-                            popToHome()
-                            onReplayOnboarding()
-                        },
-                    )
+                    val replayFromSettings = {
+                        popToHome()
+                        onReplayOnboarding()
+                    }
+                    if (isSettingsDualPane) {
+                        val railObstructionNow = LocalBarCollapsedRailObstruction.current
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .width(settingsMasterWidth)
+                                    .fillMaxHeight()
+                                    .clipToBounds(),
+                            ) {
+                                SettingsScreen(
+                                    state = state,
+                                    onBack = { pop() },
+                                    onOpenAccount = { pushSettings(HomeRoute.Account) },
+                                    onOpenAppearance = { pushSettings(HomeRoute.Appearance) },
+                                    onOpenNotifications = { pushSettings(HomeRoute.Notifications) },
+                                    onOpenPrivacy = { pushSettings(HomeRoute.Privacy) },
+                                    onOpenOther = { pushSettings(HomeRoute.Other) },
+                                    onOpenAbout = { pushSettings(HomeRoute.About) },
+                                    onOpenDebug = { pushSettings(HomeRoute.Debug) },
+                                    onReplayOnboarding = replayFromSettings,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(DualPaneDividerWidth)
+                                    .fillMaxHeight()
+                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clipToBounds(),
+                            ) {
+                                if (settingsDetailStack.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = "从左侧选择设置项",
+                                            fontSize = 15.sp,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                } else {
+                                    CompositionLocalProvider(
+                                        LocalBarExtraTopInset provides railObstructionNow,
+                                        LocalRailTitleAlpha provides { 1f },
+                                    ) {
+                                        NavDisplay(
+                                            backStack = settingsDetailStack,
+                                            modifier = Modifier.fillMaxSize(),
+                                            effects = NavDisplayEffects(
+                                                cornerClipRadius = navCornerRadius,
+                                                cornerClipMode = cornerClipMode,
+                                            ),
+                                            transition = navTransition,
+                                            onBack = { popSettings() },
+                                        ) {
+                                            entry<HomeRoute.Account>(swipeDismiss = swipeDismiss) {
+                                                AccountScreen(
+                                                    state = state,
+                                                    onBack = { popSettings() },
+                                                    onReplayOnboarding = replayFromSettings,
+                                                )
+                                            }
+                                            entry<HomeRoute.Notifications>(swipeDismiss = swipeDismiss) {
+                                                NotificationSettingsScreen(state = state, onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.Privacy>(swipeDismiss = swipeDismiss) {
+                                                PrivacyPermissionsScreen(onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.Other>(swipeDismiss = swipeDismiss) {
+                                                OtherSettingsScreen(
+                                                    onBack = { popSettings() },
+                                                    onOpenApi = { pushSettings(HomeRoute.Api) },
+                                                    onOpenVpn = { pushSettings(HomeRoute.Vpn) },
+                                                    onReplayOnboarding = replayFromSettings,
+                                                )
+                                            }
+                                            entry<HomeRoute.About>(swipeDismiss = swipeDismiss) {
+                                                AboutScreen(
+                                                    onBack = { popSettings() },
+                                                    onOpenLicenses = { pushSettings(HomeRoute.AboutLicenses) },
+                                                    onOpenRepo = { pushSettings(HomeRoute.AboutRepo) },
+                                                    onOpenPrivacy = { pushSettings(HomeRoute.AboutPrivacy) },
+                                                )
+                                            }
+                                            entry<HomeRoute.AboutLicenses>(swipeDismiss = swipeDismiss) {
+                                                AboutLicensesPage(onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.AboutRepo>(swipeDismiss = swipeDismiss) {
+                                                AboutRepoPage(onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.AboutPrivacy>(swipeDismiss = swipeDismiss) {
+                                                AboutPrivacyPage(onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.Debug>(swipeDismiss = swipeDismiss) {
+                                                DebugScreen(onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.Appearance>(swipeDismiss = swipeDismiss) {
+                                                AppearanceScreen(state = state, onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.Vpn>(swipeDismiss = swipeDismiss) {
+                                                VpnScreen(onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.Api>(swipeDismiss = swipeDismiss) {
+                                                ApiSettingsScreen(onBack = { popSettings() })
+                                            }
+                                            entry<HomeRoute.Water>(swipeDismiss = swipeDismiss) {
+                                                WaterCodeScreen(
+                                                    onBack = { popSettings() },
+                                                    onOpenCampusCard = {
+                                                        tabRequest = 2
+                                                        popToHome()
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        SettingsScreen(
+                            state = state,
+                            onBack = { pop() },
+                            onOpenAccount = { push(HomeRoute.Account) },
+                            onOpenAppearance = { push(HomeRoute.Appearance) },
+                            onOpenNotifications = { push(HomeRoute.Notifications) },
+                            onOpenPrivacy = { push(HomeRoute.Privacy) },
+                            onOpenOther = { push(HomeRoute.Other) },
+                            onOpenAbout = { push(HomeRoute.About) },
+                            onOpenDebug = { push(HomeRoute.Debug) },
+                            onReplayOnboarding = replayFromSettings,
+                        )
+                    }
                 }
 
                 entry<HomeRoute.Account>(swipeDismiss = swipeDismiss) {
@@ -369,6 +585,7 @@ fun HomeScreen(
                         },
                     )
                 }
+            }
             }
             TopLayerHost(topLayer)
         }
@@ -582,7 +799,8 @@ private fun HomeShell(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .clipToBounds(),
+                            .clipToBounds()
+                            .then(liveRailInsetModifier),
                     ) {
                         val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
                         MiuixTabTopBarSlot(
@@ -591,8 +809,8 @@ private fun HomeShell(
                             barColor = barColor, scrollBehavior = homeScrollBehavior,
                             onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
                         )
-                        // rail inset 由页面让位处理：顶栏容器跟随 pager 当前页的让位进度绘制位移
-                        // 为简化实现，在需要时由页面层自身容纳顶栏偏移（见 liveRailInsetModifier）。
+                        // 顶栏覆盖层与页面共用 liveRailInsetModifier：侧栏展开时整体右让，
+                        // 标题由 MilletTopAppBar 消费 LocalRailTitleAlpha 淡出，收起态胶囊遮挡由 GlassBars 处理。
                         MiuixTabTopBarSlot(
                             page = 2, pagerState = pagerState, title = "校园卡",
                             pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
