@@ -34,6 +34,7 @@ import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
+import io.github.xinya28.Nh.ui.util.ShortcutPermission
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -58,7 +59,11 @@ private fun settingsPendingPermissionCount(context: Context): Int {
         pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
     }.getOrNull() ?: return 0
     return info.requestedPermissions?.count { perm ->
-        context.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED
+        when (perm) {
+            // MIUI / HyperOS 的「桌面快捷方式」以 AppOps 10017 为准，而非安装授权位。
+            ShortcutPermission.PERMISSION_INSTALL_SHORTCUT -> !ShortcutPermission.isGranted(context)
+            else -> context.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED
+        }
     } ?: 0
 }
 

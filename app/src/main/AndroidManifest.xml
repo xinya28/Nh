@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- MIUI / HyperOS 桌面快捷方式（桌面小组件）权限：声明后系统才会在权限流程中提供「桌面快捷方式」授权 -->
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <!-- 兼容 MIUI / HyperOS 桌面安装小组件 -->
     <uses-permission android:name="com.miui.home.launcher.permission.INSTALL_WIDGET" />
 

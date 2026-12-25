@@ -4,11 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +37,7 @@ import io.github.xinya28.Nh.ui.util.AnimatedItem
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
+import io.github.xinya28.Nh.ui.util.ShortcutPermission
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
@@ -61,11 +59,16 @@ private fun grantedPermissionsLocal(context: Context): List<Pair<String, Boolean
     }.getOrNull() ?: return emptyList()
     val requested = info.requestedPermissions?.toList().orEmpty()
     return requested.map { perm ->
-        val granted = context.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+        val granted = when (perm) {
+            // MIUI / HyperOS 的「桌面快捷方式」以 AppOps 10017 为准，而非安装授权位。
+            ShortcutPermission.PERMISSION_INSTALL_SHORTCUT -> ShortcutPermission.isGranted(context)
+            else -> context.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+        }
         val label = when (perm) {
             Manifest.permission.INTERNET -> "网络访问（INTERNET）"
             Manifest.permission.ACCESS_NETWORK_STATE -> "读取网络状态（ACCESS_NETWORK_STATE）"
             Manifest.permission.POST_NOTIFICATIONS -> "发送通知（POST_NOTIFICATIONS）"
+            ShortcutPermission.PERMISSION_INSTALL_SHORTCUT -> "桌面快捷方式（MIUI/HyperOS）"
             "com.miui.home.launcher.permission.INSTALL_WIDGET" -> "桌面小组件安装（MIUI/HyperOS）"
             else -> perm.substringAfterLast('.')
         }
@@ -78,16 +81,8 @@ private fun grantedPermissionsLocal(context: Context): List<Pair<String, Boolean
 fun PrivacyPermissionsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var permissions by remember { mutableStateOf(grantedPermissionsLocal(context)) }
-    // 主动向系统申请尚未授予的运行时权限（如通知）；已全部授予时打开系统应用设置。
-    val openAppDetailsSettings: () -> Unit = {
-        runCatching {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.parse("package:${context.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-    }
+    // 主动向系统申请尚未授予的运行时权限（如通知、桌面快捷方式）；已全部授予时打开系统应用设置。
+    val openAppDetailsSettings: () -> Unit = { ShortcutPermission.openAppDetails(context) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -103,13 +98,28 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
             }
         }
     }
+    val shortcutLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { result ->
+        permissions = grantedPermissionsLocal(context)
+        if (!result && !ShortcutPermission.isGranted(context)) {
+            ShortcutPermission.openPermissionEditor(context)
+        }
+    }
     val requestPendingPermissions: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            openAppDetailsSettings()
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            !ShortcutPermission.isGranted(context) -> {
+                if (ShortcutPermission.canRequestRuntime(context)) {
+                    shortcutLauncher.launch(ShortcutPermission.PERMISSION_INSTALL_SHORTCUT)
+                } else {
+                    // MIUI / HyperOS 的「桌面快捷方式」由 AppOps 管控，打开权限编辑页由用户开启。
+                    ShortcutPermission.openPermissionEditor(context)
+                }
+            }
+            else -> openAppDetailsSettings()
         }
     }
     // 从系统设置或授权弹窗返回时刷新授权状态。
@@ -216,7 +226,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                         val lines = listOf(
                             "• 个人数据仅保存在本机：学号、昵称、课表、校园卡与电费数据均存储在本机应用私有目录，不会上传到任何第三方服务器。",
                             "• 敏感信息使用 Android Keystore 加密：校园卡 Token、统一认证会话 Cookie 等通过 Keystore AES/GCM 加密后保存，不明文落盘。",
-                            "• 权限仅用于对应功能：网络访问用于查询课表、校园卡与电费；通知权限用于上课、余额与低电量提醒；桌面小组件权限用于电费小组件。",
+                            "• 权限仅用于对应功能：网络访问用于查询课表、校园卡与电费；通知权限用于上课、余额与低电量提醒；桌面快捷方式权限用于在桌面显示电费小组件。",
                             "• 可随时关闭：可在「通知」中关闭通知提醒，或在本页进入系统应用设置撤销已授权限。",
                             "• 退出登录会清除本机保存的会话与密码，账号与设置不受影响。",
                         )

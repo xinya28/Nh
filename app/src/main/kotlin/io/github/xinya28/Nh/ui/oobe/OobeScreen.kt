@@ -4,10 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,6 +100,7 @@ import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
+import io.github.xinya28.Nh.ui.util.ShortcutPermission
 import io.github.xinya28.Nh.ui.component.StatusTagMiuix
 import io.github.xinya28.Nh.ui.component.effect.BgEffectBackground
 import io.github.xinya28.Nh.ui.component.effect.BgEffectConfig
@@ -679,10 +677,11 @@ private fun OobeGuidePage(
     val layoutDirection = LocalLayoutDirection.current
     val header = headerOf(step)
 
-    // 权限获取步骤：通知权限（运行时）与桌面小组件权限（MIUI / HyperOS）状态。
+    // 权限获取步骤：通知权限（运行时）与桌面快捷方式权限（MIUI / HyperOS 的「桌面快捷方式」）。
     // 状态提升到页面级，列表卡片与底部按钮共用同一份，授权返回后即时刷新。
+    // 不在进入步骤时自动弹窗：用户点击对应权限项（或底部按钮）后才向系统申请。
     var notificationGranted by remember { mutableStateOf(isNotificationGranted(context)) }
-    var widgetGranted by remember { mutableStateOf(isWidgetPermissionGranted(context)) }
+    var shortcutGranted by remember { mutableStateOf(ShortcutPermission.isGranted(context)) }
     // 用户拒绝且系统不再允许弹窗（shouldShowRequestPermissionRationale == false）后，改为引导去系统设置。
     var notificationPermanentlyDenied by remember { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -700,15 +699,17 @@ private fun OobeGuidePage(
             }
         }
     }
-    val openAppDetailsSettings: () -> Unit = {
-        runCatching {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.parse("package:${context.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+    val shortcutLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { result ->
+        val granted = result || ShortcutPermission.isGranted(context)
+        shortcutGranted = granted
+        if (!granted) {
+            // 系统未弹窗或用户未允许：打开权限页（MIUI 为权限编辑页，其余为应用详情页）手动开启。
+            ShortcutPermission.openPermissionEditor(context)
         }
     }
+    val openAppDetailsSettings: () -> Unit = { ShortcutPermission.openAppDetails(context) }
     val requestNotificationPermission: () -> Unit = {
         if (!notificationGranted) {
             when {
@@ -719,21 +720,20 @@ private fun OobeGuidePage(
             }
         }
     }
-    LaunchedEffect(step) {
-        notificationGranted = isNotificationGranted(context)
-        widgetGranted = isWidgetPermissionGranted(context)
-        // 进入权限获取步骤时主动向系统申请可能用到的运行时权限：
-        // 等 Startup→引导页 的 600ms 转场结束后再弹出系统授权弹窗，避免打断入场动画。
-        if (step == OobeStep.Permissions && !notificationGranted) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                delay(700)
-                if (!isNotificationGranted(context)) {
-                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+    val requestShortcutPermission: () -> Unit = {
+        if (!shortcutGranted) {
+            if (ShortcutPermission.canRequestRuntime(context)) {
+                shortcutLauncher.launch(ShortcutPermission.PERMISSION_INSTALL_SHORTCUT)
             } else {
-                notificationGranted = true
+                // MIUI / HyperOS 的「桌面快捷方式」由 AppOps 10017 管控，没有系统运行时弹窗，
+                // 直接跳到权限编辑页由用户开启。
+                ShortcutPermission.openPermissionEditor(context)
             }
         }
+    }
+    LaunchedEffect(step) {
+        notificationGranted = isNotificationGranted(context)
+        shortcutGranted = ShortcutPermission.isGranted(context)
     }
     // 从系统设置 / 授权弹窗返回时刷新权限状态（在系统设置里授权后回到本页即时生效）。
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -742,7 +742,7 @@ private fun OobeGuidePage(
             if (event == Lifecycle.Event.ON_RESUME) {
                 val granted = isNotificationGranted(context)
                 notificationGranted = granted
-                widgetGranted = isWidgetPermissionGranted(context)
+                shortcutGranted = ShortcutPermission.isGranted(context)
                 if (granted) notificationPermanentlyDenied = false
             }
         }
@@ -965,10 +965,10 @@ private fun OobeGuidePage(
                             when (step) {
                                 OobeStep.Permissions -> permissionsContent(
                                     notificationGranted = notificationGranted,
-                                    widgetGranted = widgetGranted,
+                                    shortcutGranted = shortcutGranted,
                                     notificationPermanentlyDenied = notificationPermanentlyDenied,
                                     onRequestNotification = requestNotificationPermission,
-                                    onOpenAppDetails = openAppDetailsSettings,
+                                    onRequestShortcut = requestShortcutPermission,
                                 )
                                 OobeStep.Privacy -> privacyContent()
                                 OobeStep.Auth -> authContent(state)
@@ -1087,10 +1087,10 @@ private fun PrivacyBottom(
 
 private fun LazyListScope.permissionsContent(
     notificationGranted: Boolean,
-    widgetGranted: Boolean,
+    shortcutGranted: Boolean,
     notificationPermanentlyDenied: Boolean,
     onRequestNotification: () -> Unit,
-    onOpenAppDetails: () -> Unit,
+    onRequestShortcut: () -> Unit,
 ) {
     item(key = "permissions_required") {
         SmallTitle(text = "系统权限", modifier = Modifier.fillMaxWidth())
@@ -1116,16 +1116,16 @@ private fun LazyListScope.permissionsContent(
                 onClick = onRequestNotification,
             )
             BasicComponent(
-                title = "桌面小组件权限",
-                summary = "用于在桌面显示宿舍电费小组件（MIUI / HyperOS）",
+                title = "桌面快捷方式",
+                summary = "用于在桌面显示宿舍电费小组件与快捷方式（MIUI / HyperOS）",
                 endActions = {
-                    if (widgetGranted) GrantedCheckIndicator() else StatusTagMiuix(
-                        label = "去授权",
+                    if (shortcutGranted) GrantedCheckIndicator() else StatusTagMiuix(
+                        label = "点击授权",
                         backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
                         contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
                     )
                 },
-                onClick = onOpenAppDetails,
+                onClick = onRequestShortcut,
             )
         }
         SmallTitle(text = "已随安装授予", modifier = Modifier.fillMaxWidth())
@@ -1262,7 +1262,6 @@ private fun LazyListScope.doneContent(state: AppState) {
     item(key = "done_summary") {
         val context = LocalContext.current
         val notificationGranted = isNotificationGranted(context)
-        val widgetGranted = isWidgetPermissionGranted(context)
         SmallTitle(text = "设置摘要", modifier = Modifier.fillMaxWidth())
         OobeCard(
             modifier = Modifier
@@ -1275,7 +1274,7 @@ private fun LazyListScope.doneContent(state: AppState) {
             )
             BasicComponent(
                 title = "权限",
-                summary = "通知${if (notificationGranted) "已开启" else "未开启"} · 小组件${if (widgetGranted) "已授权" else "未授权"}",
+                summary = "通知${if (notificationGranted) "已开启" else "未开启"} · 桌面快捷方式${if (ShortcutPermission.isGranted(context)) "已授权" else "未授权"}",
             )
         }
     }
@@ -1416,12 +1415,6 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
-
-private const val MIUI_INSTALL_WIDGET_PERMISSION = "com.miui.home.launcher.permission.INSTALL_WIDGET"
-
-private fun isWidgetPermissionGranted(context: Context): Boolean =
-    context.checkSelfPermission(MIUI_INSTALL_WIDGET_PERMISSION) ==
-        android.content.pm.PackageManager.PERMISSION_GRANTED
 
 private fun isNotificationGranted(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
