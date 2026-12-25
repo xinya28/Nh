@@ -39,7 +39,8 @@ jobs:
 
       - name: Use official Gradle distribution
         run: |
-          sed -i 's#file:///opt/downloads/gradle-9.9.4-bin.zip#https://services.gradle.org/distributions/gradle-9.9.4-bin.zip#' gradle/wrapper/gradle-wrapper.properties
+          sed -i 's#^distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip#' gradle/wrapper/gradle-wrapper.properties
+          grep distributionUrl gradle/wrapper/gradle-wrapper.properties
           chmod +x gradlew
 
       - name: Build release APK
