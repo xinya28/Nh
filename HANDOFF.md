@@ -117,7 +117,7 @@ io/github/xinya28/Nh/
    │                        Account / NotificationSettings / PrivacyPermissions / OtherSettings /
    │                        Debug / About（含开源许可、开源地址、隐私说明子页）/ Appearance（入口转发）/
    │                        ApiSettings / Vpn
-   ├─ oobe/OobeScreen.kt    引导页（Startup → 隐私 → 通知 → 统一认证 → 完成，不含外观选择）
+   ├─ oobe/OobeScreen.kt    引导页（Startup → 权限获取 → 协议与隐私 → 统一认证 → 完成，不含外观选择）
    ├─ page/                 （空目录，主壳逻辑仍在 ui/HomeScreen.kt，未抽出 MainPage.kt）
    └─ icons/AppSymbol.kt    应用内矢量图标
 ```
@@ -146,7 +146,7 @@ io/github/xinya28/Nh/
   - 「更多」分组：其他、调试、关于。
   - `summary` 读取 `themeState`；`AppState.appearance` 由 `themeState` 单向派生。账号信息页（`AccountScreen`）是独立页面，**不得复用 OOBE**。
 - **主题设置页（`ui/screen/ThemeSettingsScreen.kt`）**：分三组——「导航栏与外观」（悬浮底栏样式、宽屏使用侧栏、背景模糊、弹出菜单材质）、「颜色与深色模式」（深色模式、取色定制、AMOLED 纯黑、动态取色、调色板风格、色彩规范、强调色）、「返回与手势」（预测性返回、横移返回手势、返回动画、退出方向）。`AppearanceScreen` 仅作为旧入口转发到 `ThemeSettingsScreen`。
-- **OOBE（`OobeScreen`）**：保留 Nh 完整引导流程（Startup → 隐私 5 秒倒计时 → 通知 → 统一认证 WebView 登录 / 跳过 → 完成，可退出；OOBE 不含外观选择，外观统一在「设置 → 个性化与主题」中调整），使用 `GlowBackground` / `BgEffectBackground` / `GlassCard` / `MilletSmallTopAppBar`。首次启动不播放 Splash（直接进入 OOBE），已 onboarded 的冷启动才播放 `SplashScreen`。
+- **OOBE（`OobeScreen`）**：保留 Nh 完整引导流程（Startup → 权限获取 → 协议与隐私 5 秒倒计时 → 统一认证 WebView 登录 \/ 跳过 → 完成，可退出；OOBE 不含外观选择，外观统一在「设置 → 个性化与主题」中调整）。权限获取步骤列出通知权限（可点击申请）、桌面小组件权限（MIUI / HyperOS，可跳系统应用详情）与随安装授予的网络访问；协议与隐私步骤含 5 秒阅读倒计时与勾选同意；使用 `GlowBackground` \/ `BgEffectBackground` \/ `GlassCard` \/ `MilletSmallTopAppBar`。首次启动不播放 Splash（直接进入 OOBE），已 onboarded 的冷启动才播放 `SplashScreen`。
 - **关于页（`AboutScreen`）**：使用 `BgEffectBackground` / `GlassCard` / `MilletSmallTopAppBar` / `contentScrolledSignal`，含系统与环境、内容与许可、开源地址与隐私说明子页（独立 `HomeRoute`）。
 - **首页（`DashboardScreen`）**：XMillet `HomeScreenMiuix` 风格卡片布局——StatusHeroCard → 两张并排 DataSummaryCard（今日课程 / 校园卡余额）→ Card + ArrowPreference（电费 / 用水码）→ Card + BasicComponent（统一认证状态 / 接口配置 / 今日课程 / 版本），支持 Miuix `PullToRefresh` 下拉刷新与前台自动刷新。`CardController` / `ScheduleController` 为进程级单例（`shared()`），首页与对应 Tab 实时同步；电费经 `ElectricRepository.refreshIfStale`，用水码由 `WaterCodeController` 循环查询。
 - **课表（`ScheduleScreen`）**：保留自绘 7 列周视图网格、课程卡片与周次切换（Nexio 风格），不使用通用组件替代。

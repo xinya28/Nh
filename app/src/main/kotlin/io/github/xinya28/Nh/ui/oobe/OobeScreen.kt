@@ -2,7 +2,10 @@ package io.github.xinya28.Nh.ui.oobe
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -139,15 +142,15 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 /** OOBE 导航步骤（照搬 millet OobeStep + nnuhelper 实际流程）。 */
 enum class OobeStep {
     Startup,
+    Permissions,
     Privacy,
-    Notifications,
     Auth,
     Done,
 }
 
 private val guideSteps = listOf(
+    OobeStep.Permissions,
     OobeStep.Privacy,
-    OobeStep.Notifications,
     OobeStep.Auth,
     OobeStep.Done,
 )
@@ -155,8 +158,8 @@ private val guideSteps = listOf(
 /** 步骤顺序索引：用于判断转场方向（前进 / 后退）。 */
 private fun stepIndex(step: OobeStep): Int = when (step) {
     OobeStep.Startup -> 0
-    OobeStep.Privacy -> 1
-    OobeStep.Notifications -> 2
+    OobeStep.Permissions -> 1
+    OobeStep.Privacy -> 2
     OobeStep.Auth -> 3
     OobeStep.Done -> 4
 }
@@ -241,11 +244,11 @@ fun OobeScreen(
     fun goBack() {
         when (currentStep) {
             OobeStep.Startup -> Unit
-            OobeStep.Privacy -> handleBackToStartup()
+            OobeStep.Permissions -> handleBackToStartup()
             OobeStep.Auth -> if (startAtAccount) {
                 if (onCancel != null) onCancel() else onFinish()
             } else {
-                currentStep = OobeStep.Notifications
+                currentStep = OobeStep.Privacy
             }
             else -> {
                 val idx = guideSteps.indexOf(currentStep)
@@ -640,8 +643,8 @@ private data class GuideHeader(
 )
 
 private fun headerOf(step: OobeStep): GuideHeader = when (step) {
-    OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "隐私与数据", "我们重视你的数据安全，请先了解以下说明")
-    OobeStep.Notifications -> GuideHeader(AppSymbol.Notifications, "开启通知", "及时收到上课提醒、校园卡余额变动与电费不足提醒")
+    OobeStep.Permissions -> GuideHeader(AppSymbol.Notifications, "权限获取", "授予必要的系统权限，用于通知提醒与桌面小组件")
+    OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "协议与隐私", "请阅读以下数据说明与隐私协议")
     OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证说明", "登录由南京师范大学统一身份认证页面完成，可稍后在各功能页登录")
     OobeStep.Done -> GuideHeader(AppSymbol.Check, "设置完成", "已完成全部设置，开始使用 NNU Helper")
     OobeStep.Startup -> GuideHeader(AppSymbol.Check, "", "")
@@ -669,6 +672,36 @@ private fun OobeGuidePage(
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
     val header = headerOf(step)
+
+    // 权限获取步骤：通知权限（运行时）与桌面小组件权限（MIUI / HyperOS）状态。
+    // 状态提升到页面级，列表卡片与底部按钮共用同一份，授权返回后即时刷新。
+    var notificationGranted by remember { mutableStateOf(isNotificationGranted(context)) }
+    var widgetGranted by remember { mutableStateOf(isWidgetPermissionGranted(context)) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { result -> notificationGranted = result || isNotificationGranted(context) }
+    val requestNotificationPermission: () -> Unit = {
+        if (!notificationGranted) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                notificationGranted = true
+            }
+        }
+    }
+    val openAppDetailsSettings: () -> Unit = {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+    LaunchedEffect(step) {
+        notificationGranted = isNotificationGranted(context)
+        widgetGranted = isWidgetPermissionGranted(context)
+    }
 
     // Privacy / Auth 步骤需要先阅读 5 秒说明才允许继续
     val readingSeconds = if (step == OobeStep.Privacy || step == OobeStep.Auth) 5 else 0
@@ -883,8 +916,13 @@ private fun OobeGuidePage(
                                 )
                             }
                             when (step) {
+                                OobeStep.Permissions -> permissionsContent(
+                                    notificationGranted = notificationGranted,
+                                    widgetGranted = widgetGranted,
+                                    onRequestNotification = requestNotificationPermission,
+                                    onOpenAppDetails = openAppDetailsSettings,
+                                )
                                 OobeStep.Privacy -> privacyContent()
-                                OobeStep.Notifications -> notificationsContent()
                                 OobeStep.Auth -> authContent(state)
                                 OobeStep.Done -> doneContent(state)
                                 OobeStep.Startup -> Unit
@@ -914,13 +952,14 @@ private fun OobeGuidePage(
                                 )
                             }
                             when (step) {
-                                OobeStep.Privacy -> PrivacyBottom(
-                                    countdown = countdown,
-                                    onNext = { onNext(OobeStep.Notifications) },
+                                OobeStep.Permissions -> PermissionsBottom(
+                                    notificationGranted = notificationGranted,
+                                    onRequestNotification = requestNotificationPermission,
+                                    onNext = { onNext(OobeStep.Privacy) },
                                     onBack = onBack,
                                 )
-                                OobeStep.Notifications -> NotificationsBottom(
-                                    context = context,
+                                OobeStep.Privacy -> PrivacyBottom(
+                                    countdown = countdown,
                                     onNext = { onNext(OobeStep.Auth) },
                                     onBack = onBack,
                                 )
@@ -951,7 +990,7 @@ private fun OobeGuidePage(
 
 private fun LazyListScope.privacyContent() {
     item(key = "privacy_info") {
-        SmallTitle(text = "数据说明", modifier = Modifier.fillMaxWidth())
+        SmallTitle(text = "隐私与协议", modifier = Modifier.fillMaxWidth())
         OobeCard(
             modifier = Modifier
                 .fillMaxWidth()
@@ -997,59 +1036,69 @@ private fun PrivacyBottom(
     }
 }
 
-private fun LazyListScope.notificationsContent() {
-    item(key = "notify_usage") {
-        SmallTitle(text = "通知用途", modifier = Modifier.fillMaxWidth())
+private fun LazyListScope.permissionsContent(
+    notificationGranted: Boolean,
+    widgetGranted: Boolean,
+    onRequestNotification: () -> Unit,
+    onOpenAppDetails: () -> Unit,
+) {
+    item(key = "permissions_required") {
+        SmallTitle(text = "系统权限", modifier = Modifier.fillMaxWidth())
         OobeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
         ) {
-            Text(
-                text = "• 上课前提醒：下一节课的教室与时间\n" +
-                    "• 校园卡消费与余额提醒\n" +
-                    "• 宿舍电费不足提醒\n\n" +
-                    "通知权限可以随时在系统设置中关闭，不影响其他功能使用。",
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-                modifier = Modifier.padding(16.dp),
+            BasicComponent(
+                title = "通知权限",
+                summary = "用于上课提醒、校园卡余额变动与电费不足提醒",
+                endActions = {
+                    if (notificationGranted) GrantedCheckIndicator() else StatusTagMiuix(
+                        label = "点击授权",
+                        backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+                        contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
+                    )
+                },
+                onClick = onRequestNotification,
+            )
+            BasicComponent(
+                title = "桌面小组件权限",
+                summary = "用于在桌面显示宿舍电费小组件（MIUI / HyperOS）",
+                endActions = {
+                    if (widgetGranted) GrantedCheckIndicator() else StatusTagMiuix(
+                        label = "去授权",
+                        backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+                        contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
+                    )
+                },
+                onClick = onOpenAppDetails,
+            )
+        }
+        SmallTitle(text = "已随安装授予", modifier = Modifier.fillMaxWidth())
+        OobeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            BasicComponent(
+                title = "网络访问",
+                summary = "用于查询课表、校园卡、电费与用水码",
+                endActions = { GrantedCheckIndicator() },
             )
         }
     }
 }
 
 @Composable
-private fun NotificationsBottom(
-    context: Context,
+private fun PermissionsBottom(
+    notificationGranted: Boolean,
+    onRequestNotification: () -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var granted by remember { mutableStateOf(isNotificationGranted(context)) }
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { result -> granted = result }
-    OobeCard(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-        BasicComponent(
-            title = "系统通知权限",
-            summary = if (granted) "已授予，可及时收到提醒" else "尚未授予，点击或下方按钮申请",
-            endActions = {
-                if (granted) GrantedCheckIndicator() else StatusTagMiuix(
-                    label = "未授权",
-                    backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
-                    contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
-                )
-            },
-            onClick = {
-                if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            },
-        )
-    }
     OobeBottomRow(
         onBack = onBack,
-        topAction = if (!granted) {
+        topAction = if (!notificationGranted) {
             {
                 TextButton(
                     text = "暂不开启，稍后再说",
@@ -1060,15 +1109,9 @@ private fun NotificationsBottom(
         } else null,
     ) {
         PrimaryButton(
-            text = if (granted) "下一步" else "允许通知",
+            text = if (notificationGranted) "下一步" else "允许通知",
             onClick = {
-                if (granted) {
-                    onNext()
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    onNext()
-                }
+                if (notificationGranted) onNext() else onRequestNotification()
             },
         )
     }
@@ -1158,6 +1201,9 @@ private fun AuthBottom(
 
 private fun LazyListScope.doneContent(state: AppState) {
     item(key = "done_summary") {
+        val context = LocalContext.current
+        val notificationGranted = isNotificationGranted(context)
+        val widgetGranted = isWidgetPermissionGranted(context)
         SmallTitle(text = "设置摘要", modifier = Modifier.fillMaxWidth())
         OobeCard(
             modifier = Modifier
@@ -1169,8 +1215,8 @@ private fun LazyListScope.doneContent(state: AppState) {
                 summary = if (state.studentId.isBlank()) "统一认证登录后自动获取" else state.studentId,
             )
             BasicComponent(
-                title = "通知",
-                summary = if (state.notificationsEnabled) "已开启" else "未开启",
+                title = "权限",
+                summary = "通知${if (notificationGranted) "已开启" else "未开启"} · 小组件${if (widgetGranted) "已授权" else "未授权"}",
             )
         }
     }
@@ -1305,6 +1351,12 @@ private fun Modifier.revealOnTransition(progress: () -> Float, startFraction: Fl
         transformOrigin = TransformOrigin(0.5f, 1f)
         translationY = (1f - eased) * 20f
     }
+
+private const val MIUI_INSTALL_WIDGET_PERMISSION = "com.miui.home.launcher.permission.INSTALL_WIDGET"
+
+private fun isWidgetPermissionGranted(context: Context): Boolean =
+    context.checkSelfPermission(MIUI_INSTALL_WIDGET_PERMISSION) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
 
 private fun isNotificationGranted(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
