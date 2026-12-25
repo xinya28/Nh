@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 默认禁止明文流量，只信任系统 CA；已安装的用户 CA 不参与校验，降低中间人风险。 -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <!-- 南师大 apppay 接口与 ehallapp 课表域名为明文 HTTP，仅对 njnu.edu.cn / nnu.edu.cn 放行明文流量。 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">njnu.edu.cn</domain>
+        <domain includeSubdomains="true">nnu.edu.cn</domain>
+        <!-- 校园卡统一认证 SSO2H5 入口（明文 HTTP） -->
+        <domain>202.119.107.126</domain>
+    </domain-config>
+</network-security-config>

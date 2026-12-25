@@ -1,0 +1,135 @@
+<!--markdownlint-disable MD033 MD041 -->
+
+<div align="center">
+
+# NNU Helper
+
+### 南京师范大学校园助手 · Android / Jetpack Compose
+
+![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)
+![platform](https://img.shields.io/badge/platform-Android_8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
+![language](https://img.shields.io/badge/language-Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
+![ui](https://img.shields.io/badge/UI-Miuix_%26_Material_3-blue?style=flat-square)
+![license](https://img.shields.io/badge/license-GPL--3.0--only-orange?style=flat-square&logo=gnu&logoColor=white)
+
+NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课表、校园卡、宿舍电费与生活用水码收进一个 App。<br>
+应用图标采用元素周期表 113 号元素 **Nh（Nihonium）** 的方块样式，对应仓库名 `Nh`。
+
+</div>
+
+> [!WARNING]
+> **免责声明**
+>
+> 本项目为个人学习与非官方校园辅助工具，与南京师范大学官方无关。接口协议来自公开页面与客户端行为分析，可能随学校系统更新而失效。<br>
+> 使用中涉及的账号、Cookie 等仅保存在本机应用私有目录，请勿在公共设备上保持登录状态。
+
+> **AI 声明**：本项目在 AI 智能体辅助下开发，代码与文档可能包含错误、过时或未经复核的内容。涉及账号登录、接口调用等操作请自行核对，据此操作的后果由使用者自行承担。
+
+## 功能
+
+### 课表
+
+- [x] 周视图课表：7 列网格、节次时间、午休 / 晚休分隔、课程卡片与当前节次高亮
+- [x] 左右滑动或点箭头切换周次，点击课程查看时间、地点、教师与周次
+- [x] 统一身份认证 WebView 登录，本地缓存课表，退出登录清理会话
+
+### 校园卡
+
+- [x] 显示主钱包余额、卡片信息与最近交易记录
+- [x] 登录走统一身份认证 SSO，从一卡通 H5 会话获取令牌
+- [x] 支持多钱包与交易记录查看
+
+### 宿舍电费
+
+- [x] 当前宿舍剩余电量、多宿舍管理与手动刷新
+- [x] 按校区 → 园区 → 片区 → 楼栋 → 楼层 → 房间逐级下拉选择（按拼音排序）
+- [x] 桌面小组件：显示剩余电量，支持点击刷新与低电量提示
+
+### 生活用水码
+
+- [x] 查询当前生活用水码与剩余有效期、今日剩余获取次数
+- [x] 获取新码前二次确认（会消耗当日次数，自动路径从不调用）
+
+### 外观与体验
+
+- [x] 两套界面样式：Miuix（玻璃顶栏 / 底栏）与 Material 3（纯 M3 组件）
+- [x] 浅色 / 深色 / 跟随系统 / 莫奈取色
+- [x] 启动动画：`Nh` 展开为 `NNU Helper` 字标
+- [x] 二级化设置页（账号信息 / 个性化 / 通知 / 隐私与权限 / 其他 / 关于）
+- [x] 关于页：系统与环境、开源代码许可、开源地址与隐私说明
+
+### 数据与隐私
+
+- [x] 账号、课表、电费房间等数据仅保存在本机应用私有目录
+- [x] 敏感配置使用 Android Keystore AES/GCM 加密存储，禁备份
+- [x] 用水码与校园卡页防截屏，复制敏感内容不显示预览
+- [x] 仅对校园内网域名放行明文 HTTP，其余默认禁止明文
+
+## 开始使用
+
+- 系统要求：Android 8.0（API 26）及以上，compileSdk / targetSdk 37
+- 当前仅提供 debug 签名构建，安装包由本地构建生成
+
+> [!NOTE]
+> 应用内不内置签名盐值与接口固定口令。克隆仓库后直接构建，预设中的签名密钥为空，电费与用水码等功能需要先在本地配置 `secrets.properties` 才能使用。见[构建](#构建)。
+
+## 构建
+
+需要 JDK 21 与 Android SDK（compileSdk 37）：
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+产物：`app/build/outputs/apk/debug/app-debug.apk`
+
+部分环境使用 `toolchain.env` 设置 `JAVA_HOME` / `ANDROID_HOME` / `GRADLE_USER_HOME`，该文件与 `local.properties`、`secrets.properties` 均不入库。
+
+签名盐值与协议固定口令通过仓库根目录的 `secrets.properties`（或同名环境变量）在构建期注入 `BuildConfig`，不要提交该文件：
+
+```properties
+NNU_SIGN_SECRET=<电费接口签名盐值>
+NNU_UWC_DES_KEY=<生活用水协议 3DES key>
+NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
+```
+
+## 目录
+
+| 路径 | 内容 |
+|---|---|
+| `app/src/main/kotlin/.../ui/` | 首页壳层、各功能页、设置 / 账号 / 通知 / 隐私 / 其他 / 关于页、启动动画、主题与组件（Miuix / Material 3 双样式） |
+| `app/src/main/kotlin/.../feature/` | 业务逻辑：`schedule` 课表、`card` 校园卡、`water` 用水码、`auth` 统一认证、`config` 接口配置 |
+| `app/src/main/kotlin/.../electric/` | 电费查询与本地存储 |
+| `app/src/main/kotlin/.../net/` | 直连校园网、电费接口与请求签名 |
+| `app/src/main/kotlin/.../security/` | 敏感配置加密存储、WebView 会话清理 |
+| `app/src/main/kotlin/.../widget/` | 电费桌面小组件 |
+| `app/src/main/res/drawable/` | 应用图标与 OOBE 标志（元素 Nh 周期表方块，矢量） |
+
+## 开发文档
+
+| 文档 | 内容 |
+|---|---|
+| [HANDOFF.md](HANDOFF.md) | 交接手册：代码地图、架构、构建安装、验证方法、踩过的坑 |
+| [TASKS.md](TASKS.md) | 任务清单：未完成事项与优先级 |
+| [AGENTS.md](AGENTS.md) | 给 AI 智能体 / 新协作者的入口与硬性约定 |
+
+## 相关仓库
+
+| 仓库 | 用途 |
+|---|---|
+| [njnu-app-api](https://github.com/xinya28/njnu-app-api) | 南师大 App 接口调研与电费小组件（GPL-3.0 脱敏归档） |
+
+## 开源许可
+
+本项目以 **GNU General Public License v3.0（GPL-3.0-only）** 发布，全文见 [LICENSE](LICENSE)。
+
+- 部分界面代码移植或改写自 [XMillet](https://github.com/univers629/XMillet) 与 [KernelSU](https://github.com/tiann/KernelSU)（均为 GPL-3.0），因此本项目按 GPL-3.0 分发并保留署名。
+- 第三方依赖保持各自许可证：[Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）、Jetpack Compose（Apache-2.0）等。
+- 图标字形来自 Roboto Flex（SIL Open Font License 1.1）。
+
+## 致谢
+
+- [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：Miuix Compose 组件、模糊与玻璃效果
+- [univers629/XMillet](https://github.com/univers629/XMillet)：界面布局、关于页与 OOBE 参考
+- [tiann/KernelSU](https://github.com/tiann/KernelSU)：Miuix 管理器界面与顶栏滚动参考
+- 元素 Nh 图标使用 Roboto Flex（OFL）字形轮廓生成

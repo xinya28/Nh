@@ -1,0 +1,17 @@
+# Gradle / build
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Local environment
+local.properties
+toolchain.env
+secrets.properties
+
+# IDE
+.idea/
+*.iml
+
+# Internal development notes
+*NOTES.md

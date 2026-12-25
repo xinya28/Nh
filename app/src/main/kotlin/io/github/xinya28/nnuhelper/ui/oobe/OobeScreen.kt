@@ -1,0 +1,1148 @@
+package io.github.xinya28.nnuhelper.ui.oobe
+
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.xinya28.nnuhelper.AppState
+import io.github.xinya28.nnuhelper.R
+import io.github.xinya28.nnuhelper.ui.Appearance
+import io.github.xinya28.nnuhelper.ui.components.BlurredBar
+import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
+import io.github.xinya28.nnuhelper.ui.components.MilletSmallTopAppBar
+import io.github.xinya28.nnuhelper.ui.components.StatusTagMiuix
+import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectBackground
+import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectConfig
+import io.github.xinya28.nnuhelper.ui.components.effect.DeviceType
+import io.github.xinya28.nnuhelper.ui.components.effect.GlowBackground
+import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
+import io.github.xinya28.nnuhelper.ui.components.StyleButton
+import io.github.xinya28.nnuhelper.ui.theme.StyledCard
+import io.github.xinya28.nnuhelper.ui.theme.isMaterialStyle
+import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
+import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
+import io.github.xinya28.nnuhelper.ui.theme.LocalEnableProgressiveBlur
+import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
+import io.github.xinya28.nnuhelper.ui.theme.UiStyle
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurBlendMode
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import io.github.xinya28.nnuhelper.ui.components.StyleCheckboxPreference as CheckboxPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+/** OOBE 导航步骤（照搬 millet OobeStep + nnuhelper 实际流程）。 */
+enum class OobeStep {
+    Startup,
+    Appearance,
+    Privacy,
+    Notifications,
+    Auth,
+    Done,
+}
+
+private val guideSteps = listOf(
+    OobeStep.Appearance,
+    OobeStep.Privacy,
+    OobeStep.Notifications,
+    OobeStep.Auth,
+    OobeStep.Done,
+)
+
+/**
+ * 照搬 millet screen/OobeScreenMiuix.kt 1:1：
+ * - Startup 欢迎页：GlowBackground 开场扩散光效 + Logo/标题/按钮 Logo Blend 毛玻璃 + 30:40:20 布局 + 延迟入场按钮；
+ * - 后续步骤沿用 millet Permissions 页：固定背景 BgEffectBackground + 钉住可折叠头部 + GlassCard + 底部操作区，
+ *   Startup→引导页走「从按钮位置 Scale-Up 展开」的同构转场，返回沿原路径收缩。
+ */
+@Composable
+fun OobeScreen(
+    state: AppState,
+    startAtAccount: Boolean = false,
+    onFinish: () -> Unit,
+) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val layoutDirection = LocalLayoutDirection.current
+    val reduceMotion = LocalReduceMotion.current
+
+    val startupBackdrop = rememberBlurBackdrop(enableBlur = true)
+
+    var currentStep by rememberSaveable {
+        mutableStateOf(if (startAtAccount) OobeStep.Auth else OobeStep.Startup)
+    }
+    var isTransitioning by remember { mutableStateOf(false) }
+    val transitionProgress = remember { Animatable(0f) }
+    val os3CubicEase = remember { CubicBezierEasing(0.42f, 0.0f, 0.58f, 1.0f) }
+
+    var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    val displayCutoutInsets = WindowInsets.displayCutout.asPaddingValues()
+    val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    fun handleBackToStartup() {
+        if (isTransitioning || currentStep != OobeStep.Appearance) return
+        if (reduceMotion) {
+            currentStep = OobeStep.Startup
+            return
+        }
+        coroutineScope.launch {
+            isTransitioning = true
+            transitionProgress.snapTo(1f)
+            transitionProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 600, easing = os3CubicEase),
+            )
+            currentStep = OobeStep.Startup
+            isTransitioning = false
+            transitionProgress.snapTo(0f)
+        }
+    }
+
+    fun handleNextFromStartup() {
+        if (isTransitioning) return
+        val target = if (startAtAccount) OobeStep.Auth else OobeStep.Appearance
+        if (reduceMotion) {
+            currentStep = target
+            return
+        }
+        coroutineScope.launch {
+            isTransitioning = true
+            transitionProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 600, easing = os3CubicEase),
+            )
+            currentStep = target
+            isTransitioning = false
+            transitionProgress.snapTo(0f)
+        }
+    }
+
+    fun goBack() {
+        when (currentStep) {
+            OobeStep.Startup -> Unit
+            OobeStep.Appearance -> handleBackToStartup()
+            OobeStep.Auth -> if (startAtAccount) {
+                onFinish()
+            } else {
+                currentStep = OobeStep.Notifications
+            }
+            else -> {
+                val idx = guideSteps.indexOf(currentStep)
+                if (idx > 0) currentStep = guideSteps[idx - 1]
+            }
+        }
+    }
+
+    BackHandler(enabled = currentStep != OobeStep.Startup && !isTransitioning) { goBack() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords -> rootCoordinates = coords },
+    ) {
+        if (currentStep == OobeStep.Startup || (isTransitioning && guideSteps.indexOf(currentStep) <= 0)) {
+            OobeStartupContent(
+                backdrop = startupBackdrop,
+                isTransitioning = isTransitioning,
+                transitionProgress = transitionProgress.value,
+                rootCoordinates = rootCoordinates,
+                onNext = { handleNextFromStartup() },
+            )
+        }
+
+        if (currentStep != OobeStep.Startup || isTransitioning) {
+            val revealProgress = if (isTransitioning) transitionProgress.value else 1f
+            val guideTarget = if (isTransitioning && currentStep == OobeStep.Startup) {
+                if (startAtAccount) OobeStep.Auth else OobeStep.Appearance
+            } else {
+                currentStep
+            }
+            AnimatedContent(
+                targetState = guideTarget,
+                transitionSpec = {
+                    if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap())
+                    else fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                },
+                label = "oobeStep",
+            ) { step ->
+                if (step != OobeStep.Startup) {
+                    OobeGuidePage(
+                        step = step,
+                        state = state,
+                        revealProgress = revealProgress,
+                        horizontalSafeInsetsStart = horizontalSafeInsets.calculateStartPadding(layoutDirection),
+                        horizontalSafeInsetsEnd = horizontalSafeInsets.calculateEndPadding(layoutDirection),
+                        displayCutoutLeft = displayCutoutInsets.calculateLeftPadding(layoutDirection),
+                        displayCutoutRight = displayCutoutInsets.calculateRightPadding(layoutDirection),
+                        navBarPadding = navBarPadding,
+                        onBack = { goBack() },
+                        onNext = { to ->
+                            if (to == OobeStep.Done) onFinish() else currentStep = to
+                        },
+                        onSkip = { currentStep = OobeStep.Done },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/* ------------------------------ Startup 欢迎页（照搬 millet OobeStartupContent） ------------------------------ */
+
+@Composable
+private fun OobeStartupContent(
+    backdrop: LayerBackdrop?,
+    isTransitioning: Boolean,
+    transitionProgress: Float,
+    rootCoordinates: LayoutCoordinates?,
+    onBtnPositioned: (center: Offset, radius: Float) -> Unit = { _, _ -> },
+    onNext: () -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    var circleYOffset by remember { mutableFloatStateOf(0.18f) }
+    val contentScale = remember { Animatable(if (reduceMotion) 1f else 0.5f) }
+    val contentAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val btnScale = remember { Animatable(if (reduceMotion) 1f else 0.9f) }
+    val btnAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    var isBtnClickable by remember { mutableStateOf(reduceMotion) }
+
+    val oobeGlassBlend = remember {
+        listOf(
+            BlendColorEntry(Color(0xCC4A4A4A), BlurBlendMode.ColorBurn),
+            BlendColorEntry(Color(0xFF4F4F4F), BlurBlendMode.LinearLight),
+            BlendColorEntry(Color(0xFF1AF200), BlurBlendMode.Lab),
+        )
+    }
+
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) return@LaunchedEffect
+        // 1. Logo 与标题入场：scale 0.5 -> 0.95 (440ms) -> 1.0 (700ms)，alpha 延时 60ms
+        launch {
+            contentScale.animateTo(0.95f, tween(440, easing = CubicBezierEasing(0.39f, 0.575f, 0.565f, 1f)))
+            contentScale.animateTo(1.0f, tween(700, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+        }
+        launch {
+            delay(60)
+            contentAlpha.animateTo(1.0f, tween(400, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+        }
+        // 2. 底部下一步按钮延时 1340ms 入场
+        launch {
+            delay(1340)
+            launch {
+                btnScale.animateTo(1.0f, tween(450, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+            }
+            launch {
+                btnAlpha.animateTo(1.0f, tween(450, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+                isBtnClickable = true
+            }
+        }
+    }
+
+    GlowBackground(
+        modifier = Modifier.fillMaxSize(),
+        bgModifier = backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
+        needAdmission = true,
+        circleYOffset = circleYOffset,
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(modifier = Modifier.weight(0.30f))
+
+                val currentAlpha = contentAlpha.value
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(90.dp)
+                        .graphicsLayer {
+                            scaleX = contentScale.value
+                            scaleY = contentScale.value
+                            alpha = currentAlpha
+                        }
+                        .onGloballyPositioned { coordinates ->
+                            val windowRoot = coordinates.findRootCoordinates()
+                            val bounds = coordinates.boundsInWindow()
+                            val screenH = windowRoot.size.height.toFloat()
+                            if (screenH > 0f) {
+                                val centerY = bounds.top + bounds.height / 2f
+                                circleYOffset = (screenH / 2f - centerY) / screenH
+                            }
+                        },
+                ) {
+                    if (backdrop != null) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_oobe_logo),
+                            contentDescription = "NNU Helper Logo",
+                            modifier = Modifier
+                                .size(90.dp)
+                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                .textureBlur(
+                                    backdrop = backdrop,
+                                    shape = RectangleShape,
+                                    blurRadius = BlurDefaults.BlurRadius,
+                                    noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                    colors = BlurDefaults.blurColors(blendColors = oobeGlassBlend),
+                                    contentBlendMode = BlendMode.DstIn,
+                                    enabled = true,
+                                ),
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_oobe_logo),
+                            contentDescription = "NNU Helper Logo",
+                            modifier = Modifier.size(90.dp),
+                            colorFilter = ColorFilter.tint(Color.White),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.40f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Text(
+                        text = "NNU Helper",
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Black,
+                        textAlign = TextAlign.Center,
+                        letterSpacing = (-1.2).sp,
+                        color = Color.White,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = contentScale.value
+                                scaleY = contentScale.value
+                                alpha = currentAlpha
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                            .then(
+                                if (backdrop != null) {
+                                    Modifier.textureBlur(
+                                        backdrop = backdrop,
+                                        shape = RoundedCornerShape(16.dp),
+                                        blurRadius = BlurDefaults.BlurRadius,
+                                        noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                        colors = BlurDefaults.blurColors(blendColors = oobeGlassBlend),
+                                        contentBlendMode = BlendMode.DstIn,
+                                        enabled = true,
+                                    )
+                                } else Modifier,
+                            ),
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "你的校园生活助手",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 0.5.sp,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = contentScale.value
+                                scaleY = contentScale.value
+                                alpha = currentAlpha
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                            .then(
+                                if (backdrop != null) {
+                                    Modifier.textureBlur(
+                                        backdrop = backdrop,
+                                        shape = RoundedCornerShape(8.dp),
+                                        blurRadius = BlurDefaults.BlurRadius,
+                                        noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                        colors = BlurDefaults.blurColors(blendColors = oobeGlassBlend),
+                                        contentBlendMode = BlendMode.DstIn,
+                                        enabled = true,
+                                    )
+                                } else Modifier,
+                            ),
+                    )
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 4.5.dp)
+                            .graphicsLayer {
+                                scaleX = btnScale.value
+                                scaleY = btnScale.value
+                                alpha = btnAlpha.value
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(70.dp)
+                                .onGloballyPositioned { coordinates ->
+                                    rootCoordinates?.let { root ->
+                                        if (root.isAttached && coordinates.isAttached) {
+                                            val posInRoot = root.localPositionOf(coordinates, Offset.Zero)
+                                            val center = Offset(
+                                                posInRoot.x + coordinates.size.width / 2f,
+                                                posInRoot.y + coordinates.size.height / 2f,
+                                            )
+                                            onBtnPositioned(center, coordinates.size.width / 2f)
+                                        }
+                                    }
+                                }
+                                .clip(CircleShape)
+                                .then(
+                                    if (backdrop != null) {
+                                        Modifier.textureBlur(
+                                            backdrop = backdrop,
+                                            shape = CircleShape,
+                                            blurRadius = BlurDefaults.BlurRadius,
+                                            noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                            colors = BlurDefaults.blurColors(blendColors = oobeGlassBlend),
+                                            enabled = true,
+                                        )
+                                    } else {
+                                        Modifier.background(Color(0xFF2E2E3E))
+                                    },
+                                )
+                                .clickable(enabled = isBtnClickable && !isTransitioning) { onNext() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (!isTransitioning) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_oobe_arrow),
+                                    contentDescription = "下一步",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(width = 30.dp, height = 21.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                Spacer(modifier = Modifier.weight(0.20f))
+            }
+        }
+    }
+}
+
+/* ------------------------------ 引导页（照搬 millet Permissions 页结构） ------------------------------ */
+
+private data class GuideHeader(
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+)
+
+private fun headerOf(step: OobeStep): GuideHeader = when (step) {
+    OobeStep.Appearance -> GuideHeader(AppSymbol.Theme, "选择外观", "选择你喜欢的样子，之后也可以在「设置 → 界面样式」中随时更改")
+    OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "隐私与数据", "我们重视你的数据安全，请先了解以下说明")
+    OobeStep.Notifications -> GuideHeader(AppSymbol.Notifications, "开启通知", "及时收到上课提醒、校园卡余额变动与电费不足提醒")
+    OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证说明", "登录由南京师范大学统一身份认证页面完成，可稍后在各功能页登录")
+    OobeStep.Done -> GuideHeader(AppSymbol.Check, "一切就绪", "设置完成，开始使用 NNU Helper")
+    OobeStep.Startup -> GuideHeader(AppSymbol.Check, "", "")
+}
+
+@Composable
+private fun OobeGuidePage(
+    step: OobeStep,
+    state: AppState,
+    revealProgress: Float,
+    horizontalSafeInsetsStart: androidx.compose.ui.unit.Dp,
+    horizontalSafeInsetsEnd: androidx.compose.ui.unit.Dp,
+    displayCutoutLeft: androidx.compose.ui.unit.Dp,
+    displayCutoutRight: androidx.compose.ui.unit.Dp,
+    navBarPadding: androidx.compose.ui.unit.Dp,
+    onBack: () -> Unit,
+    onNext: (OobeStep) -> Unit,
+    onSkip: () -> Unit,
+) {
+    val context = LocalContext.current
+    val layoutDirection = LocalLayoutDirection.current
+    val header = headerOf(step)
+    val permLightColors = remember { lightColorScheme() }
+    MiuixTheme(colors = permLightColors) {
+        val colorScheme = permLightColors
+        val permBackdrop = rememberBlurBackdrop(enableBlur = true)
+        val permScrollBehavior = MiuixScrollBehavior()
+        val permListState = rememberLazyListState()
+        val permContentScrolled = {
+            permListState.canScrollBackward || permListState.isScrollInProgress
+        }
+        var permHeaderHeightPx by remember { mutableFloatStateOf(0f) }
+        var permSpacerHeightPx by remember { mutableFloatStateOf(0f) }
+        var permOverscrollPx by remember { mutableFloatStateOf(0f) }
+        val permHeaderProgress = remember {
+            derivedStateOf {
+                val measured = permSpacerHeightPx
+                if (measured <= 0f) {
+                    0f
+                } else {
+                    val offset = if (permListState.firstVisibleItemIndex > 0) {
+                        measured
+                    } else {
+                        permListState.firstVisibleItemScrollOffset - permOverscrollPx
+                    }
+                    (offset / measured).coerceIn(0f, 1f)
+                }
+            }
+        }
+        fun permCollapse(start: Float): Float =
+            ((permHeaderProgress.value - start) / 0.15f).coerceIn(0f, 1f)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                val permCollapsed = permHeaderProgress.value >= 1f
+                CompositionLocalProvider(
+                    io.github.xinya28.nnuhelper.ui.components.LocalBarBackdrop provides permBackdrop,
+                    LocalEnableProgressiveBlur provides true,
+                    LocalEnableBlur provides true,
+                ) {
+                    BlurredBar(
+                        permBackdrop,
+                        blurActive = permBackdrop != null && permCollapsed,
+                    ) {
+                        val permScreenWidthDp = LocalConfiguration.current.screenWidthDp
+                        val permBarTint = remember(colorScheme.surface, permScreenWidthDp) {
+                            val deviceType = if (permScreenWidthDp >= 600) DeviceType.PAD else DeviceType.PHONE
+                            val isDark = colorScheme.surface.luminance() < 0.5f
+                            val preset = BgEffectConfig.get(deviceType, isDark, true)
+                            val centers = preset.colors1
+                            var r = 0f
+                            var g = 0f
+                            var b = 0f
+                            for (i in 0 until 4) {
+                                val base = i * 4
+                                val a = centers[base + 3]
+                                r += centers[base] * a + colorScheme.surface.red * (1f - a)
+                                g += centers[base + 1] * a + colorScheme.surface.green * (1f - a)
+                                b += centers[base + 2] * a + colorScheme.surface.blue * (1f - a)
+                            }
+                            Color(r / 4f, g / 4f, b / 4f)
+                        }
+                        MilletSmallTopAppBar(
+                            title = "",
+                            modifier = Modifier.revealOnTransition(revealProgress, 0f),
+                            color = when {
+                                !permCollapsed -> colorScheme.surface.copy(alpha = 0f)
+                                permBackdrop == null -> permBarTint.copy(alpha = 0.94f)
+                                else -> Color.Transparent
+                            },
+                            scrollBehavior = permScrollBehavior,
+                            contentScrolledSignal = permContentScrolled,
+                            navigationIcon = {
+                                MilletBarIconButton(
+                                    icon = AppSymbol.Back,
+                                    contentDescription = "返回",
+                                    onClick = onBack,
+                                )
+                            },
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            BgEffectBackground(
+                dynamicBackground = remember { isRuntimeShaderSupported() },
+                isOs3Effect = true,
+                isFullSize = true,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(permBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                effectBackground = true,
+                isDarkTheme = false,
+                alpha = { revealProgress },
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 640.dp),
+                    ) {
+                        val listContentPadding = PaddingValues(
+                            start = horizontalSafeInsetsStart + displayCutoutLeft + 12.dp,
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            end = horizontalSafeInsetsEnd + displayCutoutRight + 12.dp,
+                            bottom = navBarPadding + 96.dp + 126.dp,
+                        )
+                        val permTopPaddingPx = with(LocalDensity.current) {
+                            listContentPadding.calculateTopPadding().toPx()
+                        }
+                        val permHeaderBlockDp = with(LocalDensity.current) {
+                            (permHeaderHeightPx - permTopPaddingPx).coerceAtLeast(0f).toDp()
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .revealOnTransition(revealProgress, 0f)
+                                .onSizeChanged { permHeaderHeightPx = it.height.toFloat() }
+                                .padding(
+                                    start = listContentPadding.calculateStartPadding(layoutDirection),
+                                    end = listContentPadding.calculateEndPadding(layoutDirection),
+                                    top = listContentPadding.calculateTopPadding(),
+                                    bottom = 28.dp,
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                imageVector = header.icon,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .graphicsLayer {
+                                        val p = permCollapse(0.35f)
+                                        alpha = 1f - p
+                                        scaleX = 1f - p * 0.05f
+                                        scaleY = 1f - p * 0.05f
+                                    },
+                                tint = colorScheme.primary,
+                            )
+
+                            Spacer(Modifier.height(18.dp))
+
+                            Text(
+                                modifier = Modifier
+                                    .padding(bottom = 6.dp)
+                                    .graphicsLayer {
+                                        val p = permCollapse(0.20f)
+                                        alpha = 1f - p
+                                        scaleX = 1f - p * 0.05f
+                                        scaleY = 1f - p * 0.05f
+                                    },
+                                text = header.title,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 32.sp,
+                                color = colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+
+                            Text(
+                                modifier = Modifier.graphicsLayer {
+                                    val p = permCollapse(0.05f)
+                                    alpha = 1f - p
+                                    scaleX = 1f - p * 0.05f
+                                    scaleY = 1f - p * 0.05f
+                                },
+                                text = header.subtitle,
+                                fontSize = 14.sp,
+                                color = colorScheme.onSurfaceVariantSummary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        val onPermOverscroll: (Float) -> Unit = remember(permScrollBehavior) {
+                            { offset ->
+                                permOverscrollPx = offset
+                                permScrollBehavior.state.overscrollOffset = offset
+                            }
+                        }
+                        LazyColumn(
+                            state = permListState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .revealOnTransition(revealProgress, 0.10f)
+                                .scrollEndHaptic()
+                                .overScrollVertical(onOffsetChanged = onPermOverscroll)
+                                .nestedScroll(permScrollBehavior.nestedScrollConnection),
+                            contentPadding = listContentPadding,
+                            overscrollEffect = null,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            item(key = "headerSpacer") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(permHeaderBlockDp)
+                                        .onSizeChanged { permSpacerHeightPx = it.height.toFloat() },
+                                )
+                            }
+                            when (step) {
+                                OobeStep.Appearance -> appearanceContent(
+                                    state = state,
+                                )
+                                OobeStep.Privacy -> privacyContent()
+                                OobeStep.Notifications -> notificationsContent()
+                                OobeStep.Auth -> authContent(state)
+                                OobeStep.Done -> doneContent(state)
+                                OobeStep.Startup -> Unit
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .revealOnTransition(revealProgress, 0.22f)
+                                .fillMaxWidth()
+                                .padding(
+                                    start = horizontalSafeInsetsStart + displayCutoutLeft + 16.dp,
+                                    end = horizontalSafeInsetsEnd + displayCutoutRight + 16.dp,
+                                    bottom = navBarPadding + 16.dp,
+                                ),
+                        ) {
+                            when (step) {
+                                OobeStep.Appearance -> PrimaryButton("继续") { onNext(OobeStep.Privacy) }
+                                OobeStep.Privacy -> PrivacyBottom(onNext = { onNext(OobeStep.Notifications) })
+                                OobeStep.Notifications -> NotificationsBottom(
+                                    context = context,
+                                    onNext = { onNext(OobeStep.Auth) },
+                                )
+                                OobeStep.Auth -> AuthBottom(onNext = { onNext(OobeStep.Done) }, onSkip = onSkip)
+                                OobeStep.Done -> PrimaryButton("开始使用") { onNext(OobeStep.Done) }
+                                OobeStep.Startup -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* ------------------------------ 各步骤内容 ------------------------------ */
+
+private fun LazyListScope.appearanceContent(state: AppState) {
+    item(key = "appearance_mode") {
+        SmallTitle(text = "明暗模式", modifier = Modifier.fillMaxWidth())
+        OobeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            Appearance.entries.forEach { option ->
+                BasicComponent(
+                    title = option.label,
+                    summary = when (option) {
+                        Appearance.Light -> "始终使用浅色界面"
+                        Appearance.Dark -> "始终使用深色界面"
+                        Appearance.System -> "跟随系统深浅色设置"
+                        Appearance.Monet -> "跟随系统壁纸动态取色（Android 12+）"
+                    },
+                    endActions = {
+                        if (state.appearance == option) GrantedCheckIndicator() else StatusTagMiuix(
+                            label = "选择",
+                            backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+                            contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
+                        )
+                    },
+                    onClick = { state.updateAppearance(option) },
+                )
+            }
+        }
+    }
+    item(key = "appearance_style") {
+        SmallTitle(text = "界面样式", modifier = Modifier.fillMaxWidth())
+        OobeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            UiStyle.entries.forEach { style ->
+                BasicComponent(
+                    title = style.label,
+                    summary = style.summary,
+                    endActions = {
+                        if (state.uiStyle == style) GrantedCheckIndicator() else StatusTagMiuix(
+                            label = "选择",
+                            backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+                            contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
+                        )
+                    },
+                    onClick = { state.setUiStyle(style) },
+                )
+            }
+        }
+    }
+}
+
+private fun LazyListScope.privacyContent() {
+    item(key = "privacy_info") {
+        SmallTitle(text = "数据说明", modifier = Modifier.fillMaxWidth())
+        OobeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text = "• 课表、校园卡、电费等信息仅用于在本机展示，全部保存在你的设备上。\n" +
+                    "• 账号信息仅存储于本机应用私有目录，不会上传到第三方服务器。\n" +
+                    "• 查询校园卡余额、电费等功能会在你主动操作时向学校官方服务发起请求。\n" +
+                    "• 我们不会收集通讯录、位置等与功能无关的个人信息，也不会用于广告用途。",
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrivacyBottom(onNext: () -> Unit) {
+    var agreed by remember { mutableStateOf(false) }
+    // 勾选项作为底部按钮上方的 Miuix 确认组件（与 millet 权限完成按钮同宽同高）
+    OobeCard(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        CheckboxPreference(
+            title = "我已阅读并同意上述隐私与数据说明",
+            checked = agreed,
+            onCheckedChange = { agreed = it },
+        )
+    }
+    PrimaryButton(text = "同意并继续", enabled = agreed, onClick = onNext)
+}
+
+private fun LazyListScope.notificationsContent() {
+    item(key = "notify_usage") {
+        SmallTitle(text = "通知用途", modifier = Modifier.fillMaxWidth())
+        OobeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text = "• 上课前提醒：下一节课的教室与时间\n" +
+                    "• 校园卡消费与余额提醒\n" +
+                    "• 宿舍电费不足提醒\n\n" +
+                    "通知权限可以随时在系统设置中关闭，不影响其他功能使用。",
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationsBottom(
+    context: Context,
+    onNext: () -> Unit,
+) {
+    var granted by remember { mutableStateOf(isNotificationGranted(context)) }
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { result -> granted = result }
+    OobeCard(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        BasicComponent(
+            title = "系统通知权限",
+            summary = if (granted) "已授予，可及时收到提醒" else "尚未授予，点击或下方按钮申请",
+            endActions = {
+                if (granted) GrantedCheckIndicator() else StatusTagMiuix(
+                    label = "未授权",
+                    backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+                    contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
+                )
+            },
+            onClick = {
+                if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+        )
+    }
+    PrimaryButton(
+        text = if (granted) "继续" else "允许通知",
+        onClick = {
+            if (granted) {
+                onNext()
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                onNext()
+            }
+        },
+    )
+    if (!granted) {
+        Spacer(Modifier.height(6.dp))
+        TextButton(
+            text = "暂不开启，稍后再说",
+            onClick = onNext,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun LazyListScope.authContent(state: AppState) {
+    item(key = "auth_info") {
+        SmallTitle(text = "登录说明", modifier = Modifier.fillMaxWidth())
+        OobeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text = "• 课表、校园卡、电费与用水码使用南师大统一身份认证登录。\n" +
+                    "• 登录入口在各功能页，点击后会跳转到南师大统一身份认证界面。\n" +
+                    "• 登录完成后自动获取相关登录信息，无需在此填写学号或密码。\n" +
+                    "• 启动引导中可以直接跳过，之后随时在功能页登录。",
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        if (state.studentId.isNotBlank()) {
+            OobeCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+            ) {
+                BasicComponent(
+                    title = "当前学号",
+                    summary = state.studentId,
+                    endActions = { GrantedCheckIndicator() },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthBottom(
+    onNext: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    PrimaryButton(text = "继续", onClick = onNext)
+    Spacer(Modifier.height(6.dp))
+    TextButton(
+        text = "跳过，稍后再说",
+        onClick = onSkip,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+private fun LazyListScope.doneContent(state: AppState) {
+    item(key = "done_summary") {
+        SmallTitle(text = "设置摘要", modifier = Modifier.fillMaxWidth())
+        OobeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+        ) {
+            BasicComponent(
+                title = "外观",
+                summary = "${state.uiStyle.label} · ${state.appearance.label}",
+            )
+            BasicComponent(
+                title = "账号",
+                summary = if (state.studentId.isBlank()) "统一认证登录后自动获取" else state.studentId,
+            )
+            BasicComponent(
+                title = "通知",
+                summary = if (state.notificationsEnabled) "已开启" else "未开启",
+            )
+        }
+    }
+}
+
+/* ------------------------------ 通用组件 ------------------------------ */
+
+@Composable
+private fun PrimaryButton(
+    text: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colorScheme = MiuixTheme.colorScheme
+    if (isMaterialStyle) {
+        StyleButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text(
+                text = text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        return
+    }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        cornerRadius = 16.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = colorScheme.primary,
+            contentColor = colorScheme.onPrimary,
+        ),
+    ) {
+        Text(
+            text = text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** OOBE 卡片：Material 样式走 M3 Card，Miuix 样式保留玻璃卡片。 */
+@Composable
+private fun OobeCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (isMaterialStyle) {
+        StyledCard(modifier = modifier, content = content)
+    } else {
+        GlassCard(modifier = modifier, content = content)
+    }
+}
+
+/** 权限/就绪状态小圆底对勾（照搬 millet GrantedCheckIndicator）。 */
+@Composable
+private fun GrantedCheckIndicator() {
+    val colorScheme = MiuixTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .padding(2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+            contentDescription = "已选择",
+            tint = colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** 照搬 millet revealOnTransition：引导页前景元素的「长出来」入场。 */
+private fun Modifier.revealOnTransition(progress: Float, startFraction: Float): Modifier {
+    val local = ((progress - startFraction) / (1f - startFraction)).coerceIn(0f, 1f)
+    val eased = 1f - (1f - local) * (1f - local) * (1f - local)
+    return graphicsLayer {
+        alpha = eased
+        scaleX = 0.9f + 0.1f * eased
+        scaleY = 0.9f + 0.1f * eased
+        transformOrigin = TransformOrigin(0.5f, 1f)
+        translationY = (1f - eased) * 20f
+    }
+}
+
+private fun isNotificationGranted(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
