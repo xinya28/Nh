@@ -8,7 +8,7 @@
 
 ![powered by dsh](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-Android_8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
-![language](https://img.shields.io/badge/language-Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
+![language](https://img.shields.io/badge/language-Kotlin%20%26%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![ui](https://img.shields.io/badge/UI-Miuix_%26_Material_3-blue?style=flat-square)
 ![license](https://img.shields.io/badge/license-GPL--3.0--only-orange?style=flat-square&logo=gnu&logoColor=white)
 
@@ -113,11 +113,18 @@ NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
 | [TASKS.md](TASKS.md) | 任务清单：未完成事项与优先级 |
 | [AGENTS.md](AGENTS.md) | 给 AI 智能体 / 新协作者的入口与硬性约定 |
 
-## 相关仓库
+## 引用
 
-| 仓库 | 用途 |
-|---|---|
-| [njnu-app-api](https://github.com/xinya28/njnu-app-api) | 南师大 App 接口调研与电费小组件（GPL-3.0 脱敏归档） |
+| 项目 / 仓库 | 链接 | 用途 |
+|---|---|---|
+| NNU Helper 接口资料（相关仓库） | [xinya28/njnu-app-api](https://github.com/xinya28/njnu-app-api) | 南师大 App 接口调研、脱敏接口资料与电费小组件 |
+| XMillet | [univers629/XMillet](https://github.com/univers629/XMillet) | Miuix 风格界面、玻璃顶栏 / 底栏、设置与关于页、OOBE、主题与模糊实现参考 |
+| KernelSU | [tiann/KernelSU](https://github.com/tiann/KernelSU) | Miuix 管理器界面、主题设置、主页卡片与滚动折叠参考 |
+| Miuix | [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) | HyperOS 风格 Compose 组件库、模糊与玻璃效果依赖 |
+| Nexio 课程表 | [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule) | 课表页周视图网格、课程卡片与周次切换样式参考 |
+| ClassIsland | [ClassIsland/ClassIsland](https://github.com/ClassIsland/ClassIsland) | README 文档结构与版式参考 |
+| HyperCeiler | [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler) | OS3 OOBE 光效背景与设备 / 系统信息读取逻辑参考 |
+| InstallerX-Revived | [wxxsfxyzm/InstallerX-Revived](https://github.com/wxxsfxyzm/InstallerX-Revived) | 关于页滚动折叠与 Miuix 关于页规范参考 |
 
 ## 开源许可
 
@@ -129,7 +136,13 @@ NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
 
 ## 致谢
 
-- [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：Miuix Compose 组件、模糊与玻璃效果
-- [univers629/XMillet](https://github.com/univers629/XMillet)：界面布局、关于页与 OOBE 参考
-- [tiann/KernelSU](https://github.com/tiann/KernelSU)：Miuix 管理器界面与顶栏滚动参考
-- 元素 Nh 图标使用 Roboto Flex（OFL）字形轮廓生成
+- **XMillet**：提供 Miuix 风格界面布局、玻璃顶栏 / 底栏、设置 / 关于页、OOBE 与主题模糊实现。
+- **KernelSU**：提供 Miuix 管理器界面与主题设置、滚动折叠等交互参考。
+- **Miuix**：提供 HyperOS 风格 Compose 组件与模糊、玻璃效果。
+- **Nexio 课程表**：提供课表页周视图与课程卡片样式参考。
+- **ClassIsland**：提供 README 文档结构与版式参考。
+- **HyperCeiler**：提供 OS3 OOBE 光效背景与设备信息读取逻辑参考。
+- **InstallerX-Revived**：提供关于页滚动折叠与 Miuix 关于页规范参考。
+- **Roboto Flex**：提供元素 Nh 图标使用的字形轮廓（OFL-1.1）。
+
+> 提交信息（commit message）统一使用中文，详见 [AGENTS.md](AGENTS.md)。

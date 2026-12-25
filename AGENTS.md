@@ -18,3 +18,4 @@
 - 应用以 **GPL-3.0-only** 发布（见 `LICENSE`）；新增代码/资源须保持 GPL-3.0 兼容，移植第三方代码要确认许可证并保留署名。
 - 文档（README / HANDOFF / TASKS 等）保持简洁、脱敏，只描述校园助手核心功能；不要出现与核心功能无关的内容。新结论写进 HANDOFF.md / TASKS.md，不要只留在 `*NOTES.md`。
 - 不要在文档或提交信息中写入真实学号、姓名、Cookie、token、设备型号等个人或设备信息。
+- **提交信息统一使用中文**（`git commit -m "中文说明"`），不要用英文 commit message。

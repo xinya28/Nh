@@ -58,3 +58,7 @@
 - [x] 从设置重新进入的 OOBE 可随时退出（「退出引导」按钮 / 返回键），退出后保持已引导状态
 - [x] Miuix 浅色可读性：Miuix 样式直接使用 Miuix 默认浅色/深色色板（照 XMillet），不再覆盖自定义色板；次要按钮与标签改用 secondaryVariant/onSecondaryVariant
 - [x] GitHub Release：`.github/workflows/release.yml`（tag v* 或手动触发，JDK 21 + Android SDK + Gradle 官方分发，读取仓库 Secrets 注入固定口令，发布签名为 debug 签名）
+
+- [x] 仓库说明：提交信息统一使用中文（AGENTS.md / HANDOFF.md / README.md）；README 新增「引用」表（XMillet / KernelSU / Miuix / Nexio 课程表 / ClassIsland / HyperCeiler / InstallerX-Revived / njnu-app-api），「致谢」仅保留仓库名与贡献；关于页「参考项目」同步补充
+- [x] 修复 README 顶部 language 徽章（原 Jetpack_Compose 写法被 shields.io 判为 404），改为 `Kotlin & Compose`
+- [x] 关于页动画：主界面 Logo / 标题 / 卡片 / 页脚错峰淡入上移，关于子页切换改为方向感知滑动 + 淡入淡出（遵守减弱动效）

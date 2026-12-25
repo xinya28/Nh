@@ -5,6 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +41,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -68,6 +78,7 @@ import io.github.xinya28.nnuhelper.ui.components.StatusTagMiuix
 import io.github.xinya28.nnuhelper.ui.components.effect.BgEffectBackground
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
+import io.github.xinya28.nnuhelper.ui.theme.LocalReduceMotion
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.util.AboutPhoneUtils
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -166,8 +177,36 @@ private val LICENSE_SECTIONS = listOf(
                 name = "KernelSU",
                 license = "GPL-3.0",
                 author = "tiann",
-                description = "Miuix 管理器界面参考",
+                description = "Miuix 管理器界面与主题设置参考",
                 url = "https://github.com/tiann/KernelSU",
+            ),
+            LicenseProject(
+                name = "Nexio 课程表",
+                license = "AGPL-3.0",
+                author = "HaoZai000",
+                description = "课表页周视图与课程卡片样式参考",
+                url = "https://github.com/HaoZai000/NexioSchedule",
+            ),
+            LicenseProject(
+                name = "ClassIsland",
+                license = "GPL-3.0",
+                author = "ClassIsland",
+                description = "README 文档结构与版式参考",
+                url = "https://github.com/ClassIsland/ClassIsland",
+            ),
+            LicenseProject(
+                name = "HyperCeiler",
+                license = "AGPL-3.0",
+                author = "ReChronoRain",
+                description = "OS3 OOBE 光效背景与设备信息读取逻辑参考",
+                url = "https://github.com/ReChronoRain/HyperCeiler",
+            ),
+            LicenseProject(
+                name = "InstallerX-Revived",
+                license = "GPL-3.0",
+                author = "wxxsfxyzm",
+                description = "关于页滚动折叠与 Miuix 关于页规范参考",
+                url = "https://github.com/wxxsfxyzm/InstallerX-Revived",
             ),
         ),
     ),
@@ -184,23 +223,42 @@ private val PRIVACY_ITEMS = listOf(
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     var page by remember { mutableStateOf(AboutPage.Main) }
+    val reduceMotion = LocalReduceMotion.current
     BackHandler(enabled = page != AboutPage.Main) { page = AboutPage.Main }
-    when (page) {
-        AboutPage.Main -> AboutMainPage(
-            onBack = onBack,
-            onOpenLicenses = { page = AboutPage.Licenses },
-            onOpenRepo = { page = AboutPage.Repo },
-            onOpenPrivacy = { page = AboutPage.Privacy },
-        )
-        AboutPage.Licenses -> AboutLicensesPage(
-            onBack = { page = AboutPage.Main },
-        )
-        AboutPage.Repo -> AboutRepoPage(
-            onBack = { page = AboutPage.Main },
-        )
-        AboutPage.Privacy -> AboutPrivacyPage(
-            onBack = { page = AboutPage.Main },
-        )
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = {
+            if (reduceMotion) {
+                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+            } else {
+                // 进入子页从右侧轻滑入、返回主界面反向滑出，与 OOBE 转场风格一致
+                val forward = targetState.ordinal > initialState.ordinal
+                val dir = if (forward) 1 else -1
+                val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(260, easing = FastOutSlowInEasing)
+                val fadeSpec = tween<Float>(220, easing = FastOutSlowInEasing)
+                (slideInHorizontally(slideSpec) { fullWidth -> fullWidth / 8 * dir } + fadeIn(fadeSpec)) togetherWith
+                    (slideOutHorizontally(slideSpec) { fullWidth -> -fullWidth / 8 * dir } + fadeOut(fadeSpec))
+            }
+        },
+        label = "aboutPage",
+    ) { target ->
+        when (target) {
+            AboutPage.Main -> AboutMainPage(
+                onBack = onBack,
+                onOpenLicenses = { page = AboutPage.Licenses },
+                onOpenRepo = { page = AboutPage.Repo },
+                onOpenPrivacy = { page = AboutPage.Privacy },
+            )
+            AboutPage.Licenses -> AboutLicensesPage(
+                onBack = { page = AboutPage.Main },
+            )
+            AboutPage.Repo -> AboutRepoPage(
+                onBack = { page = AboutPage.Main },
+            )
+            AboutPage.Privacy -> AboutPrivacyPage(
+                onBack = { page = AboutPage.Main },
+            )
+        }
     }
 }
 
@@ -276,6 +334,23 @@ private fun AboutMainPage(
 
     val displayCutoutInsets = WindowInsets.displayCutout.asPaddingValues()
     val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+
+    // 入场动画：Logo / 标题 / 卡片错峰淡入并轻微上移（与设置页 AnimatedItem 风格一致）
+    val reduceMotion = LocalReduceMotion.current
+    val enter = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            enter.snapTo(1f)
+        } else {
+            enter.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        }
+    }
+    fun aboutReveal(startFraction: Float): Modifier = Modifier.graphicsLayer {
+        val p = ((enter.value - startFraction) / (1f - startFraction)).coerceIn(0f, 1f)
+        val eased = 1f - (1f - p) * (1f - p)
+        alpha = eased
+        translationY = (1f - eased) * 24.dp.toPx()
+    }
 
     val logoBlend = remember(isDark) {
         if (isDark) {
@@ -360,6 +435,7 @@ private fun AboutMainPage(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .aboutReveal(0f)
                     .padding(
                         top = logoPadding.calculateTopPadding() + 52.dp,
                         start = logoPadding.calculateStartPadding(layoutDirection),
@@ -502,6 +578,7 @@ private fun AboutMainPage(
 
                 // 系统与环境卡片
                 item {
+                    Column(modifier = Modifier.fillMaxWidth().aboutReveal(0.18f)) {
                     SmallTitle(text = "系统与环境")
                     GlassCard(
                         modifier = Modifier
@@ -552,10 +629,12 @@ private fun AboutMainPage(
                             summary = osVersion,
                         )
                     }
+                    }
                 }
 
                 // 核心功能子页入口
                 item {
+                    Column(modifier = Modifier.fillMaxWidth().aboutReveal(0.32f)) {
                     SmallTitle(text = "内容与许可")
                     GlassCard(
                         modifier = Modifier
@@ -609,6 +688,7 @@ private fun AboutMainPage(
                             onClick = onOpenPrivacy,
                         )
                     }
+                    }
                 }
 
                 // 页脚版权
@@ -621,6 +701,7 @@ private fun AboutMainPage(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .aboutReveal(0.45f)
                             .padding(horizontal = 24.dp),
                     )
                 }

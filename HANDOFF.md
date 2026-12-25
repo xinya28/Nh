@@ -89,7 +89,7 @@ io/github/xinya28/nnuhelper/
 - **状态**：`AppState` 管全局配置；各功能用 Controller（`ScheduleController`、`CardController`、`WaterCodeController` 等）+ Store（SharedPreferences 封装），在 `MainActivity` 创建并随生命周期 `start()/stop()`。
 - **敏感存储**：`SecurePrefs` 用 Android Keystore AES/GCM（别名 `nnuhelper_secure_prefs_key`）透明加密字符串（密文前缀 `enc1:`），带 SecretKey 缓存与 64 条明文 LRU。
 - **主界面**：`HomeScreen` 用 `NavDisplay` 管理二级页，`HomeTabs` 内是 `HorizontalPager` 4 个主 Tab（主页 / 课表 / 校园卡 / 电费），`beyondViewportPageCount = 4` 全预组合。
-- **设置结构**：顶页只保留六个入口：账号信息、个性化、通知、隐私与权限、其他、关于；各自进入独立二级页。账号信息页（`AccountScreen`）是独立页面，**不得复用 OOBE**。关于页为 XMillet 风格（渐变背景 + 系统与环境 + 内容与许可 + 子页）。
+- **设置结构**：顶页只保留六个入口：账号信息、个性化、通知、隐私与权限、其他、关于；各自进入独立二级页。账号信息页（`AccountScreen`）是独立页面，**不得复用 OOBE**。关于页直接照搬 XMillet AboutScreenMiuix（动态背景 + Logo Blend + 折叠头部 + 入门错峰动画 + 子页滑动转场 + 系统与环境 / 内容与许可 / 子页）。
 - **OOBE**：首次启动不播放 Splash（直接进入 OOBE 欢迎页动画）；已 onboarded 的冷启动才播放 `SplashScreen`。引导步骤为 外观（仅明暗模式，**不提供界面样式选择**）→ 隐私（5 秒阅读倒计时后可勾选/继续）→ 通知 → 统一认证（5 秒倒计时后「登录」/「跳过，暂不登录」，登录在 OOBE 内嵌 WebView 完成）→ 设置完成（「开始体验」）；每步有「上一步」「下一步」，步骤切换为方向感知的滑动淡入淡出。
 - **主题设置（个性化）**：仿 KernelSU（顶部浅色/深色预览卡、跟随系统 / 启用 Monet 开关、界面样式 Miuix/Material），无常驻长说明；右上角 `?` 打开说明卡，各功能行尾小问号为行内展开说明。
 - **电费选宿舍**：`ElectricityScreen` 的 `PickerScreen` 使用 Miuix `OverlayDropdownPreference` 逐级下拉：校区 → 园区（电费项目）→ 片区 → 楼栋 → 楼层 → 房间；选项用 `Collator(Locale.CHINA)` 按拼音排序，选定最终房间后点「添加并查询电量」保存。
@@ -159,11 +159,17 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.nnuhelper/shared_prefs/
 
 - [njnu-app-api](https://github.com/xinya28/njnu-app-api)：南师大 App 接口调研与电费小组件（GPL-3.0 脱敏归档）。
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：UI 组件（Apache-2.0）。
-- [univers629/XMillet](https://github.com/univers629/XMillet)、[tiann/KernelSU](https://github.com/tiann/KernelSU)：界面布局与 Miuix 管理器实现参考（均为 GPL-3.0，部分界面代码移植自它们）。
+- [univers629/XMillet](https://github.com/univers629/XMillet)：界面布局、玻璃顶底栏、设置 / 关于页、OOBE 与主题模糊实现（GPL-3.0，部分界面代码移植自它）。
+- [tiann/KernelSU](https://github.com/tiann/KernelSU)：Miuix 管理器界面、主题设置与滚动折叠参考（GPL-3.0）。
+- [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule)：课表页样式参考。
+- [ClassIsland/ClassIsland](https://github.com/ClassIsland/ClassIsland)：README 版式参考。
+- [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler)：OS3 OOBE 光效背景与设备信息读取逻辑参考。
+- [wxxsfxyzm/InstallerX-Revived](https://github.com/wxxsfxyzm/InstallerX-Revived)：关于页滚动折叠规范参考。
+- [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：HyperOS 风格 Compose 组件库（Apache-2.0）。
 
 ## 11. 协作约定
 
-- 提交信息用简短英文（如 `docs: ...`、`ui: ...`、`fix: ...`）。
+- 提交信息统一使用中文（如 `修复：...`、`文档：...`、`界面：...`）。
 - `*NOTES.md` 是开发过程笔记，已被 `.gitignore` 排除；对外长期有效的内容请写入本文件或 `TASKS.md`。
 - 不要把 token / 密码 / 凭据提交到仓库、remote URL、文档或记忆；推送时不要将 token 写进 `.git/config`。
 - 许可：项目以 **GPL-3.0-only** 发布（见 `LICENSE`）。新增代码需保持 GPL-3.0 兼容，不要引入不兼容许可证的代码或资源。
