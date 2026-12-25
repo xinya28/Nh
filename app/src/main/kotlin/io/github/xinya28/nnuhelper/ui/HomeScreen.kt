@@ -55,6 +55,9 @@ import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.components.MilletPagerState
 import io.github.xinya28.nnuhelper.ui.components.rememberMilletPagerState
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
+import io.github.xinya28.nnuhelper.ui.screens.AboutLicensesPage
+import io.github.xinya28.nnuhelper.ui.screens.AboutPrivacyPage
+import io.github.xinya28.nnuhelper.ui.screens.AboutRepoPage
 import io.github.xinya28.nnuhelper.ui.screens.AboutScreen
 import io.github.xinya28.nnuhelper.ui.screens.AccountScreen
 import io.github.xinya28.nnuhelper.ui.screens.ApiSettingsScreen
@@ -102,6 +105,9 @@ private sealed interface HomeRoute : NavKey {
     data object Vpn : HomeRoute
     data object Api : HomeRoute
     data object About : HomeRoute
+    data object AboutLicenses : HomeRoute
+    data object AboutRepo : HomeRoute
+    data object AboutPrivacy : HomeRoute
     data object Debug : HomeRoute
 }
 
@@ -117,6 +123,9 @@ private fun HomeRoute.key(): String = when (this) {
     HomeRoute.Vpn -> "vpn"
     HomeRoute.Api -> "api"
     HomeRoute.About -> "about"
+    HomeRoute.AboutLicenses -> "about_licenses"
+    HomeRoute.AboutRepo -> "about_repo"
+    HomeRoute.AboutPrivacy -> "about_privacy"
     HomeRoute.Debug -> "debug"
 }
 
@@ -131,6 +140,9 @@ private fun homeRouteOf(key: String): HomeRoute = when (key) {
     "vpn" -> HomeRoute.Vpn
     "api" -> HomeRoute.Api
     "about" -> HomeRoute.About
+    "about_licenses" -> HomeRoute.AboutLicenses
+    "about_repo" -> HomeRoute.AboutRepo
+    "about_privacy" -> HomeRoute.AboutPrivacy
     "debug" -> HomeRoute.Debug
     else -> HomeRoute.Home
 }
@@ -238,7 +250,24 @@ fun HomeScreen(
         }
 
         entry<HomeRoute.About>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            AboutScreen(onBack = { pop() })
+            AboutScreen(
+                onBack = { pop() },
+                onOpenLicenses = { push(HomeRoute.AboutLicenses) },
+                onOpenRepo = { push(HomeRoute.AboutRepo) },
+                onOpenPrivacy = { push(HomeRoute.AboutPrivacy) },
+            )
+        }
+
+        entry<HomeRoute.AboutLicenses>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            AboutLicensesPage(onBack = { pop() })
+        }
+
+        entry<HomeRoute.AboutRepo>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            AboutRepoPage(onBack = { pop() })
+        }
+
+        entry<HomeRoute.AboutPrivacy>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            AboutPrivacyPage(onBack = { pop() })
         }
 
         entry<HomeRoute.Debug>(swipeDismiss = NavSwipeDirection.LeftToRight) {

@@ -108,8 +108,6 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-private enum class AboutPage { Main, Licenses, Repo, Privacy }
-
 private const val REPO_URL = "https://github.com/xinya28/Nh"
 private const val API_REPO_URL = "https://github.com/xinya28/njnu-app-api"
 
@@ -221,45 +219,18 @@ private val PRIVACY_ITEMS = listOf(
 )
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
-    var page by remember { mutableStateOf(AboutPage.Main) }
-    val reduceMotion = LocalReduceMotion.current
-    BackHandler(enabled = page != AboutPage.Main) { page = AboutPage.Main }
-    AnimatedContent(
-        targetState = page,
-        transitionSpec = {
-            if (reduceMotion) {
-                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-            } else {
-                // 进入子页从右侧轻滑入、返回主界面反向滑出，与 OOBE 转场风格一致
-                val forward = targetState.ordinal > initialState.ordinal
-                val dir = if (forward) 1 else -1
-                val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(260, easing = FastOutSlowInEasing)
-                val fadeSpec = tween<Float>(220, easing = FastOutSlowInEasing)
-                (slideInHorizontally(slideSpec) { fullWidth -> fullWidth / 8 * dir } + fadeIn(fadeSpec)) togetherWith
-                    (slideOutHorizontally(slideSpec) { fullWidth -> -fullWidth / 8 * dir } + fadeOut(fadeSpec))
-            }
-        },
-        label = "aboutPage",
-    ) { target ->
-        when (target) {
-            AboutPage.Main -> AboutMainPage(
-                onBack = onBack,
-                onOpenLicenses = { page = AboutPage.Licenses },
-                onOpenRepo = { page = AboutPage.Repo },
-                onOpenPrivacy = { page = AboutPage.Privacy },
-            )
-            AboutPage.Licenses -> AboutLicensesPage(
-                onBack = { page = AboutPage.Main },
-            )
-            AboutPage.Repo -> AboutRepoPage(
-                onBack = { page = AboutPage.Main },
-            )
-            AboutPage.Privacy -> AboutPrivacyPage(
-                onBack = { page = AboutPage.Main },
-            )
-        }
-    }
+fun AboutScreen(
+    onBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    onOpenRepo: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+) {
+    AboutMainPage(
+        onBack = onBack,
+        onOpenLicenses = onOpenLicenses,
+        onOpenRepo = onOpenRepo,
+        onOpenPrivacy = onOpenPrivacy,
+    )
 }
 
 /**
@@ -718,7 +689,7 @@ private fun AboutMainPage(
  * - 标准 Miuix 卡片，无行间分割线与外边框。
  */
 @Composable
-private fun AboutLicensesPage(
+internal fun AboutLicensesPage(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -863,7 +834,7 @@ private fun AboutLicensesPage(
  * - 标准 Miuix 卡片，无行间分割线与外边框。
  */
 @Composable
-private fun AboutRepoPage(
+internal fun AboutRepoPage(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -971,7 +942,7 @@ private fun AboutRepoPage(
  * 子页三：隐私说明（沿用本应用隐私说明文字，套用 XMillet 风格子页壳）。
  */
 @Composable
-private fun AboutPrivacyPage(
+internal fun AboutPrivacyPage(
     onBack: () -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
