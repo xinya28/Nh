@@ -43,7 +43,6 @@ import io.github.xinya28.nnuhelper.feature.config.ApiConfigStore
 import io.github.xinya28.nnuhelper.feature.config.ApiFeature
 import io.github.xinya28.nnuhelper.feature.schedule.ScheduleStore
 import io.github.xinya28.nnuhelper.feature.water.WaterCodeController
-import io.github.xinya28.nnuhelper.net.NetworkMode
 import io.github.xinya28.nnuhelper.ui.components.HeroStatus
 import io.github.xinya28.nnuhelper.ui.components.InfoGroupCard
 import io.github.xinya28.nnuhelper.ui.components.InfoRow
@@ -82,7 +81,6 @@ private data class DashData(
     val electricText: String = "--",
     val electricSummary: String = "",
     val casUser: String = "",
-    val networkMode: String = "",
     val version: String = "",
     val configuredCount: Int = 0,
 )
@@ -210,7 +208,6 @@ private fun readDashData(context: Context): DashData {
         electricText = electricText,
         electricSummary = electricSummary,
         casUser = casUser,
-        networkMode = NetworkMode.load(app).label,
         version = version,
         configuredCount = configuredCount,
     ).copy()
@@ -402,11 +399,6 @@ fun DashboardScreen(
                     icon = AppSymbol.Info,
                     title = "接口配置",
                     value = if (data.configured) "已配置（NNU）" else "未配置",
-                )
-                InfoRow(
-                    icon = AppSymbol.Settings,
-                    title = "网络模式",
-                    value = data.networkMode,
                 )
                 InfoRow(
                     icon = AppSymbol.Info,

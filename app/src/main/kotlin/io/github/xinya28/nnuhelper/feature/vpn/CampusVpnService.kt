@@ -25,7 +25,7 @@ import java.util.Locale
 
 enum class VpnPhase { DISCONNECTED, CONNECTING, CONNECTED, STOPPING, ERROR }
 
-/** 跨页面共享的 VPN 运行状态（VpnScreen / SelfVpnScreen 订阅）。 */
+/** 跨页面共享的 VPN 运行状态（VpnScreen 订阅）。 */
 object VpnRuntime {
     val phase = MutableStateFlow(VpnPhase.DISCONNECTED)
     val clientIp = MutableStateFlow<String?>(null)
@@ -47,7 +47,7 @@ object VpnRuntime {
 }
 
 /**
- * 自建校园 VPN 服务：深信服 L3IP over 自实现 TLS 1.2（见 L3ipTlsClient / REPORT / PROTOCOL.md）。
+ * 校园 VPN 服务：深信服 L3IP over 自实现 TLS 1.2（见 L3ipTlsClient / REPORT / PROTOCOL.md）。
  *
  * 协议依据 EasierConnect core/protocol.go：
  * - 同 443 端口开三条 TLS 连接（ClientHello SessionId = "L3IP"+0x00*27）：
@@ -192,7 +192,7 @@ class CampusVpnService : VpnService() {
         val m = ByteArray(64)
         m[0] = cmd.toByte()
         token.copyInto(m, 4)
-        ipRev.copyInto(m, 56)
+        ipRev.copyInto(m, 60)
         return m
     }
 
@@ -293,7 +293,7 @@ class CampusVpnService : VpnService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
             val ch = NotificationChannel(NOTIF_CHANNEL, "校园 VPN", NotificationManager.IMPORTANCE_LOW)
-            ch.description = "自建校园 VPN 连接状态"
+            ch.description = "校园 VPN 连接状态"
             nm.createNotificationChannel(ch)
         }
     }

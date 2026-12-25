@@ -16,7 +16,6 @@ import io.github.xinya28.nnuhelper.feature.auth.AuthSessionStore
 import io.github.xinya28.nnuhelper.feature.config.ScheduleEndpoint
 import io.github.xinya28.nnuhelper.net.DirectHttpClient
 import io.github.xinya28.nnuhelper.net.DirectNetwork
-import io.github.xinya28.nnuhelper.net.NetworkMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,7 +31,7 @@ class ScheduleFetchException(
 /**
  * ehallapp wdkbMobile 课表接口客户端。
  *
- * 优先直连 GET（带已保存 Cookie，经 [DirectNetwork] 按网络模式选择直连/VPN）；
+ * 优先直连 GET（带已保存 Cookie，经 [DirectNetwork] 选择直连网络，无直连且 VPN 接管时走默认网络）；
  * 若直连返回不可解析（可能被网关参数校验拦截），退回到 WebView 内同源 fetch 取数。
  */
 class ScheduleApi(context: Context) {
@@ -64,9 +63,9 @@ class ScheduleApi(context: Context) {
     /** 直连（经 DirectNetwork 模式）GET 文本；失败返回 null。 */
     private suspend fun requestDirect(ep: ScheduleEndpoint, url: String, timeoutMs: Int): String? {
         val headers = headers(ep)
-        // 1) 按网络模式（AUTO 优先非 VPN 直连，失败且 VPN 活跃则回退默认网络）
+        // 1) 优先非 VPN 直连，失败且 VPN 活跃则回退默认网络
         runCatching {
-            val client = DirectNetwork(appContext).awaitHttpClient(4000, NetworkMode.load(appContext))
+            val client = DirectNetwork(appContext).awaitHttpClient(4000)
             val resp = withContext(Dispatchers.IO) { client.get(url, headers) }
             if (resp.code in 200..299) return resp.body
         }

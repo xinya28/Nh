@@ -62,3 +62,4 @@
 - [x] 仓库说明：提交信息统一使用中文（AGENTS.md / HANDOFF.md / README.md）；README 新增「引用」表（XMillet / KernelSU / Miuix / Nexio 课程表 / ClassIsland / HyperCeiler / InstallerX-Revived / njnu-app-api），「致谢」仅保留仓库名与贡献；关于页「参考项目」同步补充
 - [x] 修复 README 顶部 language 徽章（原 Jetpack_Compose 写法被 shields.io 判为 404），改为 `Kotlin & Compose`
 - [x] 关于页动画：主界面 Logo / 标题 / 卡片 / 页脚错峰淡入上移，关于子页切换改为方向感知滑动 + 淡入淡出（遵守减弱动效）
+- [x] 移除「网络模式」与「网络诊断」功能（设置「其他」页、主页信息行、调试入口与相关代码）；删除旧校园 VPN 引导页，将「自建校园 VPN」更名「校园 VPN」并按 Miuix 范式重排界面；修复门户 HTTPS 自签证书 TrustAnchor 报错（与隧道共用 TOFU 证书固定）、L3IP 帧 ipRev 偏移、登录失败提示被验证码刷新覆盖与密码明文显示

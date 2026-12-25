@@ -2,15 +2,23 @@ package io.github.xinya28.nnuhelper.feature.vpn
 
 import android.content.Context
 import io.github.xinya28.nnuhelper.net.DirectNetwork
-import io.github.xinya28.nnuhelper.net.NetworkMode
 import java.math.BigInteger
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.KeyFactory
 import java.security.MessageDigest
+import java.security.SecureRandom
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
 import java.security.spec.RSAPublicKeySpec
 import javax.crypto.Cipher
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 
 /**
  * 深信服 SSL VPN 门户（EasyConnect 7.6.x）网页登录客户端。
@@ -29,8 +37,10 @@ import javax.crypto.Cipher
  *      实测 vpn.nnu.edu.cn 在普通 ClientHello（随机 32 字节 SessionId）下会回一个非空 32 字节
  *      ServerHello SessionId（见 vpn_recon/REPORT 测试），与 EasierConnect 的假设一致。
  *
- * 注意：HTTPS 走自实现 TLS（不校验证书，与 EasierConnect InsecureSkipVerify 一致）；
- * 门户在公网，HTTP 请求默认走 DirectNetwork（非 VPN 网络优先，失败退回系统默认连接）。
+ * 注意：门户 https://vpn.nnu.edu.cn 使用深信服自签名证书（CN=sslvpn），无法用系统 CA 校验；
+ * 门户 HTTPS 与 [L3ipTlsClient] 共用 [VpnCertPinning] 的 TOFU 指纹固定（首次连接记录叶证书
+ * SHA-256 指纹，之后必须一致）。门户在公网，HTTP 请求经 DirectNetwork（非 VPN 直连优先，
+ * 无直连且 VPN 接管时退回默认连接）。
  */
 class VpnLoginClient(
     private val context: Context,
@@ -41,6 +51,33 @@ class VpnLoginClient(
         private set
     @Volatile var config: PswConfig? = null
         private set
+
+    /** 门户 HTTPS 的 TLS 工厂：自定义信任管理器按 [VpnCertPinning] 做 TOFU 校验，绕过系统 CA 校验。 */
+    private val sslSocketFactory: SSLSocketFactory by lazy {
+        val trust = object : X509TrustManager {
+            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+                if (chain.isEmpty()) throw CertificateException("服务器未提供证书")
+                val leaf = chain[0]
+                val fp = VpnCertPinning.fingerprint(leaf)
+                val pinned = VpnCertPinning.pinned(host)
+                if (pinned == null) {
+                    VpnCertPinning.pin(host, fp)
+                } else if (!pinned.equals(fp, ignoreCase = true)) {
+                    throw CertificateException(
+                        "服务器证书指纹与已信任的不一致（可能存在中间人攻击）；" +
+                            "如学校确实更换了 VPN 证书，请到校园 VPN 页重置证书信任",
+                    )
+                }
+            }
+
+            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = Unit
+
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        SSLContext.getInstance("TLS").apply {
+            init(null, arrayOf<TrustManager>(trust), SecureRandom())
+        }.socketFactory
+    }
 
     data class Captcha(
         val gif: ByteArray,
@@ -76,9 +113,13 @@ class VpnLoginClient(
 
     private fun openConnection(url: String, method: String, cookie: String? = null): HttpURLConnection {
         val conn = runCatching {
-            DirectNetwork(context).createHttpClient(timeoutMs = 12000, mode = NetworkMode.AUTO)
+            DirectNetwork(context).createHttpClient(timeoutMs = 12000)
                 .newUrlConnection(URL(url))
         }.getOrElse { URL(url).openConnection() as HttpURLConnection }
+        if (conn is HttpsURLConnection) {
+            conn.sslSocketFactory = sslSocketFactory
+            conn.hostnameVerifier = HostnameVerifier { _, _ -> true }
+        }
         conn.requestMethod = method
         conn.connectTimeout = 12000
         conn.readTimeout = 15000

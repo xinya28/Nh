@@ -26,17 +26,20 @@ object VpnCertPinning {
         MessageDigest.getInstance("SHA-256").digest(cert.encoded)
             .joinToString(":") { "%02X".format(it) }
 
+    @Synchronized
     fun pinned(host: String): String? {
         val v = prefs?.getString("pin_$host", null)?.takeIf { it.isNotBlank() } ?: memory[host]
         return v?.takeIf { it.isNotBlank() }
     }
 
+    @Synchronized
     fun pin(host: String, fingerprint: String) {
         memory[host] = fingerprint
         prefs?.edit()?.putString("pin_$host", fingerprint)?.apply()
     }
 
     /** 学校更换 VPN 证书后，由用户手动重置信任。 */
+    @Synchronized
     fun reset(host: String) {
         memory.remove(host)
         prefs?.edit()?.remove("pin_$host")?.apply()

@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +73,7 @@ fun StyleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    primary: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     if (isMaterialStyle) {
@@ -96,7 +98,13 @@ fun StyleButton(
             }
         }
     } else {
-        MiuixButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        MiuixButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = if (primary) MiuixButtonDefaults.buttonColorsPrimary() else MiuixButtonDefaults.buttonColors(),
+            content = content,
+        )
     }
 }
 
@@ -146,6 +154,7 @@ fun StyleTextField(
     enabled: Boolean = true,
     useLabelAsPlaceholder: Boolean = true,
     lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     if (isMaterialStyle) {
         M3OutlinedTextField(
@@ -158,6 +167,7 @@ fun StyleTextField(
             placeholder = if (useLabelAsPlaceholder) {
                 { M3Text(label, style = M3MaterialTheme.typography.bodyLarge) }
             } else null,
+            trailingIcon = trailingIcon,
             lineLimits = lineLimits,
             shape = M3MaterialTheme.shapes.extraSmall,
         )
@@ -168,7 +178,42 @@ fun StyleTextField(
             label = label,
             useLabelAsPlaceholder = useLabelAsPlaceholder,
             enabled = enabled,
+            trailingIcon = trailingIcon,
             lineLimits = lineLimits,
+        )
+    }
+}
+
+/** 密码输入框（明文只在内存中，不回显）：Miuix TextField / Material OutlinedTextField。 */
+@Composable
+fun StylePasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    if (isMaterialStyle) {
+        M3OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            enabled = enabled,
+            placeholder = { M3Text(label, style = M3MaterialTheme.typography.bodyLarge) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            shape = M3MaterialTheme.shapes.extraSmall,
+        )
+    } else {
+        MiuixTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            label = label,
+            useLabelAsPlaceholder = true,
+            enabled = enabled,
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
         )
     }
 }

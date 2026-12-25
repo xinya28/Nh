@@ -254,7 +254,7 @@ fun HomeScreen(
         }
 
         entry<HomeRoute.Vpn>(swipeDismiss = NavSwipeDirection.LeftToRight) {
-            VpnScreen(state = state, onBack = { pop() })
+            VpnScreen(onBack = { pop() })
         }
 
         entry<HomeRoute.Api>(swipeDismiss = NavSwipeDirection.LeftToRight) {

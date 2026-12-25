@@ -23,8 +23,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.xinya28.nnuhelper.net.NetworkDiagCard
-import io.github.xinya28.nnuhelper.net.NetworkMode
 import io.github.xinya28.nnuhelper.ui.components.AnimatedExpand
 import io.github.xinya28.nnuhelper.ui.components.AnimatedItem
 import io.github.xinya28.nnuhelper.ui.components.AnimatedNotice
@@ -33,8 +31,6 @@ import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
 import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
 import io.github.xinya28.nnuhelper.ui.components.MiuixSettingsGroup
 import io.github.xinya28.nnuhelper.ui.components.StyleArrowPreference as ArrowPreference
-import io.github.xinya28.nnuhelper.ui.components.StyleRadioButtonPreference as RadioButtonPreference
-import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
 import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
 import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
@@ -86,7 +82,7 @@ private fun requestPinElectricWidgetLocal(context: Context): String = try {
     "请在桌面长按空白处 → 添加小部件 → 找到「电费」"
 }
 
-/** 其他设置二级页：接口、校园 VPN、网络模式/诊断、电费小组件、存储与启动引导。 */
+/** 其他设置二级页：接口、校园 VPN、电费小组件、存储与启动引导。 */
 @Composable
 fun OtherSettingsScreen(
     onBack: () -> Unit,
@@ -95,7 +91,6 @@ fun OtherSettingsScreen(
     onReplayOnboarding: () -> Unit,
 ) {
     val context = LocalContext.current
-    var networkMode by remember { mutableStateOf(NetworkMode.load(context)) }
     var widgetHint by remember { mutableStateOf<String?>(null) }
     var showWidgetHelp by remember { mutableStateOf(false) }
     var cacheFeedback by remember { mutableStateOf<String?>(null) }
@@ -170,41 +165,14 @@ fun OtherSettingsScreen(
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "连接前检测与内网可达性",
+                        summary = "门户登录与加密隧道连接",
                         onClick = onOpenVpn,
                     )
                 }
             }
 
-            AnimatedItem(index = 1) {
-                MiuixSettingsGroup(title = "网络模式") {
-                    NetworkMode.entries.forEach { mode ->
-                        RadioButtonPreference(
-                            title = mode.label,
-                            summary = mode.summary,
-                            selected = networkMode == mode,
-                            onClick = {
-                                networkMode = mode
-                                NetworkMode.save(context, mode)
-                            },
-                        )
-                    }
-                }
-            }
-
-            AnimatedItem(index = 2) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SmallTitle("网络诊断")
-                    NetworkDiagCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    )
-                }
-            }
-
             // ---------- 小组件 ----------
-            AnimatedItem(index = 3) {
+            AnimatedItem(index = 1) {
                 MiuixSettingsGroup(title = "小组件") {
                     ArrowPreference(
                         title = "添加电费小组件到桌面",
@@ -255,7 +223,7 @@ fun OtherSettingsScreen(
             }
 
             // ---------- 存储 ----------
-            AnimatedItem(index = 4) {
+            AnimatedItem(index = 2) {
                 MiuixSettingsGroup(title = "存储") {
                     ArrowPreference(
                         title = "清除缓存",
@@ -295,7 +263,7 @@ fun OtherSettingsScreen(
             }
 
             // ---------- 启动引导 ----------
-            AnimatedItem(index = 5) {
+            AnimatedItem(index = 3) {
                 MiuixSettingsGroup(title = "启动引导") {
                     ArrowPreference(
                         title = "重新体验启动引导",

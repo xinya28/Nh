@@ -1,35 +1,36 @@
 package io.github.xinya28.nnuhelper.ui.screens
 
-import android.content.Context
+import android.app.Activity
 import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import android.graphics.BitmapFactory
+import android.net.VpnService
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,26 +38,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import io.github.xinya28.nnuhelper.AppState
-import io.github.xinya28.nnuhelper.net.DirectCheckResult
-import io.github.xinya28.nnuhelper.net.DirectNetwork
-import io.github.xinya28.nnuhelper.net.NetworkDiagnostics
-import io.github.xinya28.nnuhelper.net.NetworkMode
-import io.github.xinya28.nnuhelper.net.VpnCheckResult
-import io.github.xinya28.nnuhelper.ui.components.AnimatedNotice
+import androidx.core.content.ContextCompat
+import io.github.xinya28.nnuhelper.feature.vpn.CampusVpnService
+import io.github.xinya28.nnuhelper.feature.vpn.VpnCertPinning
+import io.github.xinya28.nnuhelper.feature.vpn.VpnLoginClient
+import io.github.xinya28.nnuhelper.feature.vpn.VpnPhase
+import io.github.xinya28.nnuhelper.feature.vpn.VpnRuntime
 import io.github.xinya28.nnuhelper.ui.components.BlurredBar
 import io.github.xinya28.nnuhelper.ui.components.MilletBarIconButton
 import io.github.xinya28.nnuhelper.ui.components.MilletTopAppBar
-import io.github.xinya28.nnuhelper.ui.components.RotatingRefreshIcon
 import io.github.xinya28.nnuhelper.ui.components.WarningCard
 import io.github.xinya28.nnuhelper.ui.components.WarningLevel
 import io.github.xinya28.nnuhelper.ui.components.overScrollTopAppBar
@@ -64,117 +64,212 @@ import io.github.xinya28.nnuhelper.ui.components.rememberBlurBackdrop
 import io.github.xinya28.nnuhelper.ui.icons.AppSymbol
 import io.github.xinya28.nnuhelper.ui.theme.LocalEnableBlur
 import io.github.xinya28.nnuhelper.ui.theme.PageStyleBackdrop
-import io.github.xinya28.nnuhelper.ui.theme.StyledCard
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import io.github.xinya28.nnuhelper.ui.components.StyleArrowPreference as ArrowPreference
 import io.github.xinya28.nnuhelper.ui.components.StyleBasicComponent as BasicComponent
 import io.github.xinya28.nnuhelper.ui.components.StyleButton as Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import io.github.xinya28.nnuhelper.ui.components.StylePasswordField as PasswordField
+import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
+import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
+import io.github.xinya28.nnuhelper.ui.components.StyleTextField as TextField
 import io.github.xinya28.nnuhelper.ui.theme.StyledCard as Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import io.github.xinya28.nnuhelper.ui.components.StyleSectionTitle as SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import io.github.xinya28.nnuhelper.ui.components.StyleTextButton as TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import io.github.xinya28.nnuhelper.ui.components.StyleArrowPreference as ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-private const val EASYCONNECT_PKG = "com.sangfor.vpn.client.phone"
-private const val VPN_PORTAL = "https://vpn.nnu.edu.cn"
-private const val VPN_DEEPLINK = "sangfor://easyconnect/https://vpn.nnu.edu.cn"
-
-private fun isEasyConnectInstalled(context: Context): Boolean = runCatching {
-    context.packageManager.getPackageInfo(EASYCONNECT_PKG, 0)
-    true
-}.getOrDefault(false)
-
-private fun launchVpn(context: Context): String {
-    val deep = Intent(Intent.ACTION_VIEW, Uri.parse(VPN_DEEPLINK)).apply {
-        setPackage(EASYCONNECT_PKG)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(deep) }.onSuccess { return "OK" }
-    val launch = context.packageManager.getLaunchIntentForPackage(EASYCONNECT_PKG)
-    if (launch != null) {
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(launch) }.onSuccess { return "OK" }
-    }
-    return "FAILED"
-}
-
-private fun openStore(context: Context) {
-    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$EASYCONNECT_PKG"))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(market) }.onFailure {
-        val web = Intent(Intent.ACTION_VIEW, Uri.parse("$VPN_PORTAL/portal/"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(web) }
-    }
-}
-
-/** 校园 VPN 二级页：SmallTitle + Card / BasicComponent / ArrowPreference 行，millet 排版。 */
+/**
+ * 校园 VPN：深信服门户登录 + 自实现 L3IP TLS 客户端 + 本应用 VpnService。
+ * 界面排版沿用 Miuix 组件范式（SmallTitle + TextField + Card + 底部 TextButton/Button 行）。
+ * 账号密码只保存在当前 Compose 内存状态，不落盘、不写日志。
+ */
 @Composable
-fun VpnScreen(
-    state: AppState,
-    onBack: () -> Unit,
-) {
+fun VpnScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
-    val lifecycleOwner = LocalLifecycleOwner.current
 
-    var overview by remember { mutableStateOf(runCatching { DirectNetwork(context).overview() }.getOrNull()) }
-    var installed by remember { mutableStateOf(isEasyConnectInstalled(context)) }
-    var directResult by remember { mutableStateOf<DirectCheckResult?>(null) }
-    var vpnResult by remember { mutableStateOf<VpnCheckResult?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    var launchedVpn by remember { mutableStateOf(false) }
-    var hint by remember { mutableStateOf<String?>(null) }
-    var mode by remember { mutableStateOf(NetworkMode.load(context)) }
-    var showVpnConfirm by remember { mutableStateOf(false) }
-    var showSelfVpn by remember { mutableStateOf(false) }
-    if (showSelfVpn) {
-        SelfVpnScreen(onBack = { showSelfVpn = false })
-        return
-    }
+    val userState = rememberTextFieldState()
+    val codeState = rememberTextFieldState()
+    var password by remember { mutableStateOf("") }
+    var radiusPassword by remember { mutableStateOf("") }
 
-    fun refreshOverview() {
-        overview = runCatching { DirectNetwork(context).overview() }.getOrNull()
-        installed = isEasyConnectInstalled(context)
-        mode = NetworkMode.load(context)
-    }
+    val loginClient = remember(appContext) { VpnLoginClient(appContext) }
 
-    fun runChecks() {
-        if (checking) return
-        checking = true
-        refreshOverview()
-        scope.launch {
-            directResult = runCatching { NetworkDiagnostics.checkDirect(context) }.getOrNull()
-            vpnResult = runCatching { NetworkDiagnostics.checkVpn(context) }.getOrNull()
-            refreshOverview()
-            checking = false
+    var captchaBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var needRadius by remember { mutableStateOf(false) }
+    var twfid by remember { mutableStateOf("") }
+    var pendingStart by remember { mutableStateOf<Intent?>(null) }
+
+    val host = VpnLoginClient.DEFAULT_HOST
+    var pinnedFp by remember { mutableStateOf(VpnCertPinning.pinned(host)) }
+
+    val phase by VpnRuntime.phase.collectAsState()
+    val clientIp by VpnRuntime.clientIp.collectAsState()
+    val lastError by VpnRuntime.lastError.collectAsState()
+    val logs by VpnRuntime.logs.collectAsState()
+
+    val prepareLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        val intent = pendingStart
+        pendingStart = null
+        if (res.resultCode == Activity.RESULT_OK && intent != null) {
+            runCatching { ContextCompat.startForegroundService(context, intent) }
+                .onSuccess { message = "已获得系统 VPN 授权，正在连接…" }
+                .onFailure { message = "启动 VPN 服务失败：${it.message}" }
+        } else {
+            message = "未授予系统 VPN 授权，连接取消"
         }
     }
 
-    LaunchedEffect(Unit) { runChecks() }
+    fun refreshCaptcha(prompt: Boolean = true) {
+        if (busy) return
+        scope.launch {
+            busy = true
+            if (prompt) message = "获取图形验证码…"
+            val r = withContext(Dispatchers.IO) { runCatching { loginClient.fetchCaptcha() } }
+            r.onSuccess { c ->
+                val bmp = withContext(Dispatchers.Default) {
+                    runCatching {
+                        BitmapFactory.decodeByteArray(c.gif, 0, c.gif.size)?.asImageBitmap()
+                    }.getOrNull()
+                }
+                captchaBitmap = bmp
+                twfid = c.twfid
+                pinnedFp = VpnCertPinning.pinned(host)
+                if (bmp == null) {
+                    message = "图形验证码解码失败，请点击换一张"
+                } else if (prompt) {
+                    message = "请输入图形验证码后登录"
+                }
+            }.onFailure { message = "获取验证码失败：${it.message}" }
+            busy = false
+        }
+    }
 
-    DisposableEffect(lifecycleOwner, launchedVpn) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && launchedVpn) {
-                launchedVpn = false
-                hint = "已返回 NNU Helper，正在自动检测校园 VPN 与校园内网可达性…"
-                scope.launch {
-                    delay(1200)
-                    runChecks()
+    LaunchedEffect(Unit) { refreshCaptcha() }
+
+    fun doLogin() {
+        if (busy) return
+        val user = userState.text.toString().trim()
+        val pwd = password
+        val code = codeState.text.toString().trim()
+        if (user.isEmpty() || pwd.isEmpty()) {
+            message = "请输入账号和密码"
+            return
+        }
+        if (code.isEmpty()) {
+            message = "请输入图形验证码"
+            return
+        }
+        scope.launch {
+            busy = true
+            message = "正在登录门户…"
+            var captchaAfter = false
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    loginClient.fetchPswConfig()
+                    loginClient.loginPsw(user, pwd, code)
                 }
             }
+            r.onSuccess { res ->
+                twfid = res.twfid
+                needRadius = res.needsRadius
+                if (res.ok) {
+                    needRadius = false
+                    message = "门户登录成功，可以连接校园 VPN 了"
+                } else if (res.needsRadius) {
+                    message = "需要二次认证，请输入二次认证密码"
+                } else if (res.needsSms) {
+                    message = res.summary + "（短信认证暂未实现）"
+                } else {
+                    message = res.summary
+                    captchaAfter = true
+                }
+            }.onFailure { message = "登录请求失败：${it.message}" }
+            busy = false
+            if (captchaAfter) refreshCaptcha(prompt = false)
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+
+    fun doRadius() {
+        if (busy) return
+        val pwd = radiusPassword.ifEmpty { password }
+        if (pwd.isEmpty()) {
+            message = "请输入二次认证密码"
+            return
+        }
+        scope.launch {
+            busy = true
+            message = "提交二次认证…"
+            val r = withContext(Dispatchers.IO) { runCatching { loginClient.loginRadius(pwd) } }
+            r.onSuccess { res ->
+                twfid = res.twfid
+                if (res.ok) {
+                    needRadius = false
+                    message = "二次认证成功，可以连接校园 VPN 了"
+                } else {
+                    message = res.summary
+                }
+            }.onFailure { message = "二次认证失败：${it.message}" }
+            busy = false
+        }
+    }
+
+    fun connect() {
+        if (busy) return
+        if (twfid.isEmpty()) {
+            message = "请先完成门户登录"
+            return
+        }
+        scope.launch {
+            busy = true
+            message = "获取 ECAgent token…"
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val agent = loginClient.fetchEagentToken()
+                    loginClient.buildL3ipToken(agent)
+                }
+            }
+            r.onSuccess { token ->
+                val startIntent = CampusVpnService.startIntent(
+                    context = appContext,
+                    twfid = twfid,
+                    token = token,
+                )
+                val prepared = VpnService.prepare(context)
+                if (prepared != null) {
+                    pendingStart = startIntent
+                    message = "需要系统 VPN 授权，请在弹窗中允许…"
+                    runCatching { prepareLauncher.launch(prepared) }.onFailure {
+                        pendingStart = null
+                        message = "无法打开系统授权页：${it.message}"
+                    }
+                } else {
+                    runCatching { ContextCompat.startForegroundService(context, startIntent) }
+                        .onSuccess { message = "正在连接校园 VPN…" }
+                        .onFailure { message = "启动 VPN 服务失败：${it.message}" }
+                }
+            }.onFailure { message = "获取 ECAgent token 失败：${it.message}" }
+            busy = false
+        }
+    }
+
+    fun disconnect() {
+        runCatching { context.startService(CampusVpnService.stopIntent(context)) }
+        message = "已请求断开"
+    }
+
+    BackHandler(enabled = true) { onBack() }
 
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
@@ -183,312 +278,302 @@ fun VpnScreen(
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else colorScheme.surface
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = MiuixTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
-            topBar = {
-                BlurredBar(backdrop, blurActive) {
-                    MilletTopAppBar(
-                        color = barColor,
-                        title = "校园 VPN",
-                        scrollBehavior = scrollBehavior,
-                        contentScrolledSignal = { listState.canScrollBackward },
-                        navigationIcon = {
-                            MilletBarIconButton(
-                                icon = AppSymbol.Back,
-                                contentDescription = "返回",
-                                onClick = onBack,
-                            )
-                        },
-                    )
-                }
-            },
-        ) { padding ->
-            Box(
+
+    val phaseText = when (phase) {
+        VpnPhase.DISCONNECTED -> "未连接"
+        VpnPhase.CONNECTING -> "连接中…"
+        VpnPhase.CONNECTED -> "已连接"
+        VpnPhase.STOPPING -> "断开中…"
+        VpnPhase.ERROR -> "出错"
+    }
+    val canConnect = !busy && twfid.isNotEmpty() &&
+        phase != VpnPhase.CONNECTED && phase != VpnPhase.CONNECTING
+    val canDisconnect = phase == VpnPhase.CONNECTED ||
+        phase == VpnPhase.CONNECTING || phase == VpnPhase.ERROR
+
+    Scaffold(
+        containerColor = MiuixTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
+        topBar = {
+            BlurredBar(backdrop, blurActive) {
+                MilletTopAppBar(
+                    color = barColor,
+                    title = "校园 VPN",
+                    scrollBehavior = scrollBehavior,
+                    contentScrolledSignal = { listState.canScrollBackward },
+                    navigationIcon = {
+                        MilletBarIconButton(
+                            icon = AppSymbol.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+        ) {
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                    .scrollEndHaptic()
+                    .overScrollTopAppBar(scrollBehavior)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(
+                    top = padding.calculateTopPadding(),
+                    bottom = 28.dp,
+                ),
+                overscrollEffect = null,
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scrollEndHaptic()
-                        .overScrollTopAppBar(scrollBehavior)
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        top = padding.calculateTopPadding(),
-                        bottom = 28.dp,
-                    ),
-                    overscrollEffect = null,
-                ) {
-                    // ---------- 当前状态 ----------
-                    item(key = "status") {
-                        val ov = overview
-                        SmallTitle(text = "当前状态", modifier = Modifier.padding(top = 6.dp))
-                        Card(
+                // ---------- 门户登录 ----------
+                item(key = "login") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(text = "门户登录", modifier = Modifier.padding(top = 6.dp))
+                        TextField(
+                            state = userState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
-                        ) {
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.Privacy) },
-                                title = "校园网直连（非 VPN）",
-                                summary = when {
-                                    ov == null -> "无法读取网络状态"
-                                    ov.directAvailable -> "可用 · ${ov.directStatus?.interfaceName ?: "?"}（${ov.directStatus?.transport ?: "?"}）"
-                                    else -> "不可用（未连接校园网 Wi-Fi / 蜂窝）"
-                                },
-                            )
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.Privacy) },
-                                title = "是否有非 VPN 网络",
-                                summary = if (ov?.directAvailable == true) "有" else "无",
-                            )
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.AuthCheck) },
-                                title = "系统 VPN（默认网络）",
-                                summary = when {
-                                    ov == null -> "未知"
-                                    ov.vpnActive -> "已接管 · ${ov.defaultStatus?.interfaceName ?: "?"}（${ov.defaultStatus?.transport ?: "?"}）"
-                                    else -> "未开启 · 默认 ${ov.defaultStatus?.interfaceName ?: "无"}"
-                                },
-                            )
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.Info) },
-                                title = "EasyConnect 客户端",
-                                summary = if (installed) "已安装（$EASYCONNECT_PKG）"
-                                else "未检测到（受系统包可见性限制；如已安装请直接尝试唤起）",
-                            )
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.Theme) },
-                                title = "当前网络模式",
-                                summary = "${mode.label}（${mode.summary}）",
-                            )
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.Check) },
-                                title = "校园网直连检测",
-                                summary = when {
-                                    checking && directResult == null -> "检测中…"
-                                    directResult?.reachable == true -> "可达 · ${directResult!!.summary}"
-                                    directResult != null -> "不可达 · ${directResult!!.summary}"
-                                    else -> "尚未检测"
-                                },
-                            )
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.AuthCheck) },
-                                title = "VPN 内网检测（getLevel）",
-                                summary = when {
-                                    checking && vpnResult == null -> "检测中…"
-                                    vpnResult?.reachable == true -> "可达 · ${vpnResult!!.summary}"
-                                    vpnResult != null -> "不可达 · ${vpnResult!!.summary}"
-                                    else -> "尚未检测"
-                                },
-                            )
-                        }
-                        Card(
+                            label = "学号 / 账号",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                        )
+                        PasswordField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = "密码（不保存）",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
-                        ) {
-                            Box(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                                Button(
-                                    onClick = { runChecks() },
-                                    enabled = !checking,
-                                    modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextField(
+                            state = codeState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                            label = "图形验证码",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            trailingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 12.dp)
+                                        .size(width = 104.dp, height = 38.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !busy) { refreshCaptcha() },
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    RotatingRefreshIcon(
-                                        refreshing = checking,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = colorScheme.onPrimary,
-                                    )
-                                    Spacer(Modifier.size(6.dp))
-                                    AnimatedContent(
-                                        targetState = checking,
-                                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                        label = "vpnCheckLabel",
-                                    ) { c ->
-                                        Text(text = if (c) "检测中…" else "重新检测状态")
+                                    val bmp = captchaBitmap
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp,
+                                            contentDescription = "图形验证码，点击刷新",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Fit,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = if (busy) "加载中…" else "未加载",
+                                            fontSize = 12.sp,
+                                            color = colorScheme.onSurfaceVariantSummary,
+                                        )
                                     }
                                 }
-                            }
-                        }
-                    }
-
-                    // ---------- 自建 VPN ----------
-                    item(key = "selfvpn") {
-                        SmallTitle(text = "自建 VPN")
-                        Card(
+                            },
+                        )
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            ArrowPreference(
-                                title = "自建校园 VPN",
-                                summary = "实验功能：门户登录 + 自实现 L3IP TLS 隧道",
-                                startAction = { RowIcon(AppSymbol.Privacy) },
-                                onClick = { showSelfVpn = true },
+                            TextButton(
+                                text = "换一张",
+                                onClick = { refreshCaptcha() },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                text = if (busy) "处理中…" else "登录门户",
+                                onClick = { doLogin() },
+                                enabled = !busy,
+                                primary = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (!message.isNullOrBlank()) {
+                            Text(
+                                text = message.orEmpty(),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp)
+                                    .padding(bottom = 12.dp),
                             )
                         }
                     }
+                }
 
-                    // ---------- 连接校园 VPN ----------
-                    item(key = "easyconnect") {
-                        SmallTitle(text = "连接校园 VPN")
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            WarningCard(
-                                message = "Android 同时只能有一个 VPN。连接校园 VPN（EasyConnect）会断开其它 VPN（如 yumebox），连接后如需上网请关闭校园 VPN 再开启原 VPN。",
-                                level = WarningLevel.Notice,
+                // ---------- 二次认证 ----------
+                if (needRadius) {
+                    item(key = "radius") {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SmallTitle(text = "二次认证")
+                            PasswordField(
+                                value = radiusPassword,
+                                onValueChange = { radiusPassword = it },
+                                label = "二次认证密码（留空沿用登录密码）",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
+                                    .padding(bottom = 12.dp),
                             )
-                        }
-                        Spacer(Modifier.size(8.dp))
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = "连接校园 VPN",
-                                summary = "唤起 EasyConnect，账号已记住，只需输入图形验证码",
-                                startAction = { RowIcon(AppSymbol.Privacy) },
-                                onClick = { showVpnConfirm = true },
-                            )
-                            ArrowPreference(
-                                title = if (installed) "打开 EasyConnect 应用商店页" else "获取 EasyConnect",
-                                summary = if (installed) "在应用商店查看 EasyConnect"
-                                else "也可在 EasyConnect 门户下载：$VPN_PORTAL",
-                                startAction = { RowIcon(AppSymbol.Info) },
-                                onClick = { openStore(context) },
-                            )
-                        }
-                        if (hint != null) {
-                            AnimatedNotice(visible = true) {
+                            Button(
+                                onClick = { doRadius() },
+                                enabled = !busy,
+                                primary = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
+                                    .padding(bottom = 12.dp)
+                                    .height(52.dp),
+                            ) {
                                 Text(
-                                    text = hint.orEmpty(),
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp)
-                                        .padding(bottom = 12.dp),
+                                    text = if (busy) "处理中…" else "提交二次认证",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                             }
                         }
                     }
+                }
 
-                    // ---------- 使用说明 ----------
-                    item(key = "help") {
-                        SmallTitle(text = "使用说明")
+                // ---------- 连接状态 ----------
+                item(key = "status") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(text = "连接状态")
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
                         ) {
-                            Text(
-                                text = "1. EasyConnect 已记住你的账号和密码，连接时只需输入 4 位图形验证码。\n" +
-                                    "2. 点击「连接校园 VPN」会打开 EasyConnect 并带上服务器地址 $VPN_PORTAL，点击「连接」即可。\n" +
-                                    "3. 连接成功后系统 VPN（tun0）接管全部流量，本应用的接口请求会走 VPN 通道访问校内服务。\n" +
-                                    "4. 网络模式保持「自动」即可：有非 VPN 直连时优先直连校园网，否则退回默认 VPN 网络；也可在设置 → 网络 中手动切换为「校园 VPN」。\n" +
-                                    "5. 断开校园 VPN 后，其它 VPN（如 yumebox）需要手动重新连接。",
-                                fontSize = 14.sp,
-                                lineHeight = 21.sp,
-                                color = colorScheme.onSurfaceContainerVariant,
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            BasicComponent(
+                                startAction = { RowIcon(AppSymbol.Privacy) },
+                                title = "连接状态",
+                                summary = phaseText + (clientIp?.let { " · 内网 IP $it" } ?: ""),
+                            )
+                            BasicComponent(
+                                startAction = { RowIcon(AppSymbol.Info) },
+                                title = "门户登录",
+                                summary = if (twfid.isEmpty()) "未登录" else "已登录",
+                            )
+                        }
+                        WarningCard(
+                            message = "连接校园 VPN 会调用系统 VPN 授权，并断开当前正在使用的其它 VPN。",
+                            level = WarningLevel.Notice,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        )
+                        if (!lastError.isNullOrBlank()) {
+                            WarningCard(
+                                message = "连接错误：${lastError.orEmpty()}",
+                                level = WarningLevel.Error,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
+                                    .padding(bottom = 12.dp),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            TextButton(
+                                text = "断开",
+                                onClick = { disconnect() },
+                                enabled = canDisconnect,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Button(
+                                onClick = { connect() },
+                                enabled = canConnect,
+                                primary = true,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = if (phase == VpnPhase.CONNECTING) "连接中…" else "连接",
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ---------- 服务器证书 ----------
+                item(key = "cert") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(text = "服务器证书")
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            BasicComponent(
+                                startAction = { RowIcon(AppSymbol.AuthCheck) },
+                                title = "证书指纹（SHA-256）",
+                                summary = pinnedFp ?: "首次连接时自动固定",
                             )
                             ArrowPreference(
-                                title = "打开系统 VPN 设置",
-                                summary = "在系统设置中查看与管理 VPN 配置",
-                                startAction = { RowIcon(AppSymbol.Settings) },
+                                title = "重置证书信任",
+                                summary = "学校更换服务器证书后重新固定指纹",
+                                startAction = { RowIcon(AppSymbol.Refresh) },
                                 onClick = {
-                                    runCatching {
-                                        val i = Intent(Settings.ACTION_VPN_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        context.startActivity(i)
-                                    }
+                                    VpnCertPinning.reset(host)
+                                    pinnedFp = null
                                 },
                             )
                         }
                     }
                 }
-            }
-        }
 
-        if (showVpnConfirm) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { showVpnConfirm = false },
-                contentAlignment = Alignment.Center,
-            ) {
-                StyledCard(
-                    modifier = Modifier
-                        .padding(24.dp)
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { },
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = "连接前请确认",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "连接校园 VPN 会顶掉当前正在使用的 VPN（如 yumebox），依赖它上网的应用（包括本应用访问 GitHub 等）在校园 VPN 连接期间将无法联网。连接完成后如需恢复，请先断开校园 VPN 再重新开启原 VPN。",
-                            fontSize = 13.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            TextButton(
-                                text = "取消",
-                                onClick = { showVpnConfirm = false },
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                text = "继续连接",
-                                onClick = {
-                                    showVpnConfirm = false
-                                    val result = launchVpn(context)
-                                    when (result) {
-                                        "OK" -> {
-                                            launchedVpn = true
-                                            hint = "已唤起 EasyConnect：账号已记住，只需输入图形验证码并点击「连接」。连接完成后返回本页会自动检测。"
-                                        }
-                                        "NOT_INSTALLED" -> {
-                                            hint = "未安装 EasyConnect。请先安装深信服 EasyConnect（vpn.nnu.edu.cn 门户或应用商店）。"
-                                        }
-                                        else -> {
-                                            hint = "无法唤起 EasyConnect，请手动打开 EasyConnect 并连接 $VPN_PORTAL。"
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                primary = true,
-                            )
+                // ---------- 运行日志 ----------
+                if (logs.isNotEmpty()) {
+                    item(key = "logs") {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SmallTitle(text = "运行日志")
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
+                                    .padding(bottom = 12.dp),
+                            ) {
+                                Text(
+                                    text = logs.takeLast(12).joinToString("\n"),
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                )
+                            }
                         }
                     }
                 }

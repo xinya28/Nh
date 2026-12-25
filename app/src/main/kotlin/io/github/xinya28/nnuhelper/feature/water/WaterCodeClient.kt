@@ -11,7 +11,6 @@ import io.github.xinya28.nnuhelper.net.DirectHttpClient
 import io.github.xinya28.nnuhelper.net.DirectNetwork
 import io.github.xinya28.nnuhelper.net.DirectNetworkError
 import io.github.xinya28.nnuhelper.net.DirectNetworkException
-import io.github.xinya28.nnuhelper.net.NetworkMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -181,9 +180,9 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
         )
     }
 
-    /** 走持久化的网络模式（默认 AUTO：优先非 VPN 直连，VPN 处于活动状态时回退默认网络）。 */
+    /** 优先非 VPN 直连，VPN 处于活动状态且无直连时回退默认网络。 */
     private suspend fun awaitClient(): DirectHttpClient = try {
-        direct.awaitHttpClient(4000, NetworkMode.load(appContext)).let {
+        direct.awaitHttpClient(4000).let {
             DirectHttpClient(it.network, timeoutMs, timeoutMs)
         }
     } catch (e: DirectNetworkException) {
