@@ -1,7 +1,9 @@
 package io.github.xinya28.Nh.ui.oobe
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -53,6 +55,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -110,6 +113,9 @@ import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalEnableProgressiveBlur
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -677,15 +683,20 @@ private fun OobeGuidePage(
     // 状态提升到页面级，列表卡片与底部按钮共用同一份，授权返回后即时刷新。
     var notificationGranted by remember { mutableStateOf(isNotificationGranted(context)) }
     var widgetGranted by remember { mutableStateOf(isWidgetPermissionGranted(context)) }
+    // 用户拒绝且系统不再允许弹窗（shouldShowRequestPermissionRationale == false）后，改为引导去系统设置。
+    var notificationPermanentlyDenied by remember { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { result -> notificationGranted = result || isNotificationGranted(context) }
-    val requestNotificationPermission: () -> Unit = {
-        if (!notificationGranted) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                notificationGranted = true
+    ) { result ->
+        val granted = result || isNotificationGranted(context)
+        notificationGranted = granted
+        if (!granted) {
+            val activity = context.findActivity()
+            if (activity != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+            ) {
+                notificationPermanentlyDenied = true
             }
         }
     }
@@ -698,9 +709,45 @@ private fun OobeGuidePage(
             )
         }
     }
+    val requestNotificationPermission: () -> Unit = {
+        if (!notificationGranted) {
+            when {
+                notificationPermanentlyDenied -> openAppDetailsSettings()
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> notificationGranted = true
+            }
+        }
+    }
     LaunchedEffect(step) {
         notificationGranted = isNotificationGranted(context)
         widgetGranted = isWidgetPermissionGranted(context)
+        // 进入权限获取步骤时主动向系统申请可能用到的运行时权限：
+        // 等 Startup→引导页 的 600ms 转场结束后再弹出系统授权弹窗，避免打断入场动画。
+        if (step == OobeStep.Permissions && !notificationGranted) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                delay(700)
+                if (!isNotificationGranted(context)) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            } else {
+                notificationGranted = true
+            }
+        }
+    }
+    // 从系统设置 / 授权弹窗返回时刷新权限状态（在系统设置里授权后回到本页即时生效）。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = isNotificationGranted(context)
+                notificationGranted = granted
+                widgetGranted = isWidgetPermissionGranted(context)
+                if (granted) notificationPermanentlyDenied = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Privacy / Auth 步骤需要先阅读 5 秒说明才允许继续
@@ -919,6 +966,7 @@ private fun OobeGuidePage(
                                 OobeStep.Permissions -> permissionsContent(
                                     notificationGranted = notificationGranted,
                                     widgetGranted = widgetGranted,
+                                    notificationPermanentlyDenied = notificationPermanentlyDenied,
                                     onRequestNotification = requestNotificationPermission,
                                     onOpenAppDetails = openAppDetailsSettings,
                                 )
@@ -954,6 +1002,7 @@ private fun OobeGuidePage(
                             when (step) {
                                 OobeStep.Permissions -> PermissionsBottom(
                                     notificationGranted = notificationGranted,
+                                    notificationPermanentlyDenied = notificationPermanentlyDenied,
                                     onRequestNotification = requestNotificationPermission,
                                     onNext = { onNext(OobeStep.Privacy) },
                                     onBack = onBack,
@@ -1039,6 +1088,7 @@ private fun PrivacyBottom(
 private fun LazyListScope.permissionsContent(
     notificationGranted: Boolean,
     widgetGranted: Boolean,
+    notificationPermanentlyDenied: Boolean,
     onRequestNotification: () -> Unit,
     onOpenAppDetails: () -> Unit,
 ) {
@@ -1053,11 +1103,15 @@ private fun LazyListScope.permissionsContent(
                 title = "通知权限",
                 summary = "用于上课提醒、校园卡余额变动与电费不足提醒",
                 endActions = {
-                    if (notificationGranted) GrantedCheckIndicator() else StatusTagMiuix(
-                        label = "点击授权",
-                        backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
-                        contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
-                    )
+                    if (notificationGranted) {
+                        GrantedCheckIndicator()
+                    } else {
+                        StatusTagMiuix(
+                            label = if (notificationPermanentlyDenied) "去设置" else "点击授权",
+                            backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
+                            contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
+                        )
+                    }
                 },
                 onClick = onRequestNotification,
             )
@@ -1092,6 +1146,7 @@ private fun LazyListScope.permissionsContent(
 @Composable
 private fun PermissionsBottom(
     notificationGranted: Boolean,
+    notificationPermanentlyDenied: Boolean,
     onRequestNotification: () -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
@@ -1109,7 +1164,11 @@ private fun PermissionsBottom(
         } else null,
     ) {
         PrimaryButton(
-            text = if (notificationGranted) "下一步" else "允许通知",
+            text = when {
+                notificationGranted -> "下一步"
+                notificationPermanentlyDenied -> "前往系统设置"
+                else -> "允许通知"
+            },
             onClick = {
                 if (notificationGranted) onNext() else onRequestNotification()
             },
@@ -1351,6 +1410,12 @@ private fun Modifier.revealOnTransition(progress: () -> Float, startFraction: Fl
         transformOrigin = TransformOrigin(0.5f, 1f)
         translationY = (1f - eased) * 20f
     }
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 private const val MIUI_INSTALL_WIDGET_PERMISSION = "com.miui.home.launcher.permission.INSTALL_WIDGET"
 

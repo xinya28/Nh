@@ -1,11 +1,16 @@
 package io.github.xinya28.Nh.ui.screens
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +33,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.xinya28.Nh.ui.util.AnimatedItem
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
@@ -69,6 +78,51 @@ private fun grantedPermissionsLocal(context: Context): List<Pair<String, Boolean
 fun PrivacyPermissionsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var permissions by remember { mutableStateOf(grantedPermissionsLocal(context)) }
+    // 主动向系统申请尚未授予的运行时权限（如通知）；已全部授予时打开系统应用设置。
+    val openAppDetailsSettings: () -> Unit = {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        permissions = grantedPermissionsLocal(context)
+        if (!granted) {
+            val activity = context.findActivity()
+            if (activity != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+            ) {
+                // 系统不再允许弹窗（用户拒绝且不再询问）时，引导到应用详情页手动开启。
+                openAppDetailsSettings()
+            }
+        }
+    }
+    val requestPendingPermissions: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openAppDetailsSettings()
+        }
+    }
+    // 从系统设置或授权弹窗返回时刷新授权状态。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissions = grantedPermissionsLocal(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val scrollBehavior = MiuixScrollBehavior()
     val scrollState = rememberScrollState()
@@ -180,6 +234,19 @@ contentScrolledSignal = { scrollState.value > 0 },
             AnimatedItem(index = 2) {
                 MiuixSettingsGroup(title = "系统设置") {
                     ArrowPreference(
+                        title = "申请未授予的权限",
+                        startAction = {
+                            Icon(
+                                imageVector = AppSymbol.Privacy,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        },
+                        summary = "向系统申请尚未授予的权限（如通知）",
+                        onClick = requestPendingPermissions,
+                    )
+                    ArrowPreference(
                         title = "系统应用设置",
                         startAction = {
                             Icon(
@@ -192,17 +259,17 @@ contentScrolledSignal = { scrollState.value > 0 },
                         summary = "在系统设置中管理本应用的权限",
                         onClick = {
                             permissions = grantedPermissionsLocal(context)
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                        .setData(Uri.parse("package:${context.packageName}"))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }
+                            openAppDetailsSettings()
                         },
                     )
                 }
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
