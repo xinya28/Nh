@@ -152,7 +152,7 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
             }
             MiuixSettingsGroup(title = "卡片信息") {
                 DisabledSection(
-                    lines = listOf("姓名  --", "学号  --", "卡号  --"),
+                    lines = listOf("姓名  --", "账号  --", "卡号  --"),
                 )
             }
             MiuixSettingsGroup(title = "最近交易") {
@@ -403,7 +403,7 @@ private fun CardInfoCard(
     Column(modifier = Modifier.fillMaxWidth()) {
         val rows = listOf(
             "姓名" to accName.ifBlank { "--" },
-            "学号" to maskStudent(studentId.ifBlank { accNum }),
+            "账号" to maskStudent(studentId.ifBlank { accNum }),
             "卡号" to maskCard(cardNum),
         )
         rows.forEach { (label, value) ->

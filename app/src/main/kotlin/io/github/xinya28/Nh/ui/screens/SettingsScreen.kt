@@ -193,7 +193,7 @@ fun SettingsScreen(
                             title = "账号信息",
                             startAction = { SettingsEntryIcon(AppSymbol.Wallet) },
                             summary = when {
-                                displayStudentId.isBlank() -> "未绑定学号 · 统一认证登录后自动获取"
+                                displayStudentId.isBlank() -> "未绑定账号 · 统一认证登录后自动获取"
                                 state.nickname.isBlank() -> displayStudentId
                                 else -> "${displayStudentId}（${state.nickname}）"
                             },

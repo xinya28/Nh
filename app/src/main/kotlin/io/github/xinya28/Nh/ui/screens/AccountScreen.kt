@@ -150,7 +150,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 val avatarChar = when {
                                     displayNickname.isNotBlank() -> displayNickname.take(1)
                                     displayStudentId.isNotBlank() -> displayStudentId.take(1)
-                                    else -> "学"
+                                    else -> "账"
                                 }
                                 Text(
                                     text = avatarChar,
@@ -167,7 +167,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                     color = MiuixTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = displayStudentId.ifBlank { "未绑定学号" },
+                                    text = displayStudentId.ifBlank { "未绑定账号" },
                                     fontSize = 13.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
@@ -187,7 +187,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                         ) {
                             TextField(
                                 state = studentIdField,
-                                label = "学号",
+                                label = "账号",
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             TextField(

@@ -60,7 +60,7 @@ am force-stop io.github.xinya28.Nh
 ```
 io/github/xinya28/Nh/
 ├─ MainActivity.kt          单 Activity，创建 AppState / 各 Controller，绑定生命周期
-├─ AppState.kt              全局轻量状态（onboarded、themeState、学号 / 昵称…）持久化到
+├─ AppState.kt              全局轻量状态（onboarded、themeState、账号 / 昵称…）持久化到
 │                           campus_helper_prefs；appearance 由 themeState 单向派生
 ├─ CampusHelperApp.kt       根组合：启动动画 SplashScreen + 未引导完成 → OobeScreen，否则 HomeScreen
 ├─ electric/                ElectricRepository / ElectricStore：电费查询、多宿舍存储

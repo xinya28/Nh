@@ -341,7 +341,7 @@ fun VpnScreen(onBack: () -> Unit) {
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
-                            label = "学号 / 账号",
+                            label = "账号",
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                         )

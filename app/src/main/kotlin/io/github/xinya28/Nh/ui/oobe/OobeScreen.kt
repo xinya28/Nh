@@ -1187,7 +1187,7 @@ private fun LazyListScope.authContent(state: AppState) {
             Text(
                 text = "• 课表、校园卡、电费与用水码使用南师大统一身份认证登录。\n" +
                     "• 登录入口在各功能页，点击后会跳转到南师大统一身份认证界面。\n" +
-                    "• 登录完成后自动获取相关登录信息，无需在此填写学号或密码。\n" +
+                    "• 登录完成后自动获取相关登录信息，无需在此填写账号或密码。\n" +
                     "• 启动引导中可以直接跳过，之后随时在功能页登录。",
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
@@ -1203,7 +1203,7 @@ private fun LazyListScope.authContent(state: AppState) {
             ) {
                 BasicComponent(
                     title = "已登录",
-                    summary = "学号 ${state.studentId}",
+                    summary = "账号 ${state.studentId}",
                     endActions = { GrantedCheckIndicator() },
                 )
             }
