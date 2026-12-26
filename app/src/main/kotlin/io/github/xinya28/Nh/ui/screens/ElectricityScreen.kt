@@ -145,14 +145,15 @@ private data class AreaSpec(
 )
 
 private val AREA_SPECS = listOf(
-    // 仙林：东区 / 南区 / 北区 / 新北区 / 博士楼区 / 青教公寓；西区暂不开放（旧记录仍保留）
+    // 仙林：东区 / 西区 / 南区 / 北区 / 新北区 / 博士楼区 / 青教公寓
+    // 每个区按 l1Name 精确匹配自己的 L1 分支，再进入该区独立的楼栋→层→宿舍号子树。
     AreaSpec(CAMPUS_XIANLIN, "东区", "34", "7", "仙林东区"),
+    AreaSpec(CAMPUS_XIANLIN, "西区", "30", "8", "仙林西区"),
     AreaSpec(CAMPUS_XIANLIN, "南区", "31", "8", "仙林南区"),
     AreaSpec(CAMPUS_XIANLIN, "北区", "32", "8", "仙林北区"),
     AreaSpec(CAMPUS_XIANLIN, "新北区", "35", "8", "新北区"),
     AreaSpec(CAMPUS_XIANLIN, "博士楼区", "36", "7", "博士楼区"),
     AreaSpec(CAMPUS_XIANLIN, "青教公寓", "90", "7", "青教"),
-    AreaSpec(CAMPUS_XIANLIN, "西区", "30", "8", "仙林西区", visible = false),
     // 随园：敬师楼 / 一舍 .. 十四舍（展示名去掉「随园」前缀）
     AreaSpec(CAMPUS_SUIYUAN, "敬师楼", "474", "8", "敬师楼"),
     AreaSpec(CAMPUS_SUIYUAN, "一舍", "166", "15", "一舍"),
