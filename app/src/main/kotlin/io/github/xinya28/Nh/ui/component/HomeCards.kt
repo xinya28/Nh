@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -34,7 +37,8 @@ enum class HeroStatus { LoggedIn, LoggedOut, Expired, NotConfigured }
 /**
  * 状态大卡：逐行照搬 millet screen/HomeScreenMiuix.kt 的 StatusCardMiuix：
  * 标题 22sp SemiBold、副标题 12sp + StatusTagMiuix 徽标、Spacer(28.dp)、
- * 左下模式文案 12sp Medium（padding 16/12）、右下 110dp 超出裁切的状态图标（offset 27/31）。
+ * 左下模式文案 12sp Medium（padding 16/12）、右下 104dp 超出裁切的状态图标
+ * （BottomEnd + offset 20/38，外层 Box 按卡片圆角裁剪），文字区右侧预留 100dp。
  */
 @Composable
 fun StatusHeroCard(
@@ -95,15 +99,19 @@ fun StatusHeroCard(
         pressFeedbackType = PressFeedbackType.Tilt,
         onClick = onClick,
     ) {
-        Box {
-            // 右下角状态图标：按内容自然高度定位，不再依赖 IntrinsicSize 撑卡片高度。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(CardDefaults.CornerRadius)),
+        ) {
+            // 右下角状态图标：大号圆环贴住右下角并略微越界，由卡片圆角裁切（对齐 KernelSU 观感）。
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 14.dp, bottom = 10.dp),
+                    .offset(x = 20.dp, y = 38.dp),
             ) {
                 Icon(
-                    modifier = Modifier.size(84.dp),
+                    modifier = Modifier.size(104.dp),
                     imageVector = if (status == HeroStatus.LoggedIn) XMilletIcons.StatusOkOutline else AppSymbol.AuthCheck,
                     tint = iconTint,
                     contentDescription = null,
@@ -112,7 +120,7 @@ fun StatusHeroCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 12.dp),
+                    .padding(start = 16.dp, top = 14.dp, end = 100.dp, bottom = 12.dp),
             ) {
                 Text(
                     text = title,
