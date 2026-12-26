@@ -555,11 +555,7 @@ fun ElectricityScreen(
     val selected: DormRoom? = rooms.firstOrNull { it.nodeId == selectedId } ?: rooms.firstOrNull()
 
     val kwhValue = selected?.kwh
-    val animatedKwh = rememberAnimatedFloat((kwhValue ?: 0.0).toFloat())
     val lowPower = kwhValue != null && kwhValue <= 20.0
-    val kwhColor = rememberAnimatedColor(
-        if (lowPower) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface,
-    )
 
     Column(
         modifier = Modifier
@@ -602,12 +598,7 @@ fun ElectricityScreen(
                     }
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = kwhValue?.let { ElectricStore.formatKwh(animatedKwh.toDouble()) } ?: "--",
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = kwhColor,
-                    )
+                    KwhValueText(kwhValue = kwhValue, lowPower = lowPower)
                     Text(
                         text = " 度",
                         fontSize = 16.sp,
@@ -679,8 +670,7 @@ fun ElectricityScreen(
                     rooms.forEachIndexed { roomIndex, room ->
                         val isSel = room.nodeId == selected?.nodeId
                         val scheme = MiuixTheme.colorScheme
-                        AnimatedItem(index = roomIndex, modifier = Modifier.fillMaxWidth()) {
-                            Box(
+                        Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
@@ -722,7 +712,6 @@ fun ElectricityScreen(
                                     },
                                 )
                             }
-                        }
                         if (roomIndex < rooms.lastIndex) {
                             HorizontalDivider(
                                 color = MiuixTheme.colorScheme.dividerLine,
@@ -765,6 +754,21 @@ fun ElectricityScreen(
         }
         }
     }
+}
+
+/** 剩余电量数字与颜色：动画值只在叶子里读取，避免过渡期间整页重组。 */
+@Composable
+private fun KwhValueText(kwhValue: Double?, lowPower: Boolean) {
+    val animatedKwh = rememberAnimatedFloat((kwhValue ?: 0.0).toFloat())
+    val kwhColor = rememberAnimatedColor(
+        if (lowPower) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = kwhValue?.let { ElectricStore.formatKwh(animatedKwh.toDouble()) } ?: "--",
+        fontSize = 40.sp,
+        fontWeight = FontWeight.Bold,
+        color = kwhColor,
+    )
 }
 
 /** 调起桌面钉小组件；失败/不支持时提示手动添加。 */

@@ -14,7 +14,10 @@
   - 说明：代码已完成并通过虚拟屏验证，但真实账号链路未端到端跑通。
 - [ ] **电费桌面小组件实际添加到桌面验证**：桌面长按 → 小部件 → NNU Helper → 电费。
 - [ ] **电费选宿舍逐级查询真实接口验证**：公寓 → 区（仙林：东区/西区/南区/北区/新北区/博士楼区/青教公寓）/ 宿舍楼（随园）→ 宿舍楼 → 层（部分楼栋为单元）→ 宿舍号 的接口级联与保存（需能访问校园网接口的网络环境）。
-- [ ] **release 构建**：配置签名（`signingConfigs`）、开启 R8/混淆（保留反射与序列化类）、关闭 `DEBUGGABLE` 与调试日志、递增 `versionCode` / `versionName`。目前只产出 debug 自签名包。
+- [ ] **release 构建**（已部分完成）
+  - [x] 开启 R8 代码压缩与资源缩减（`isMinifyEnabled = true`、`isShrinkResources = true`，规则见 `app/proguard-rules.pro`），关闭 `DEBUGGABLE`；release APK 体积 18.5MB → 2.2MB，虚拟屏核心功能验证通过
+  - [ ] 配置正式发布签名（`signingConfigs`，目前仍沿用 debug keystore 签名）
+  - [ ] 版本号策略（递增 `versionCode` / `versionName`）与关闭调试日志
 
 ### 中
 

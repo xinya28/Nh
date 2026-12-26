@@ -45,6 +45,7 @@ import io.github.xinya28.Nh.ui.util.CardClickLock
 import io.github.xinya28.Nh.ui.util.LocalCardClickLock
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -565,6 +566,9 @@ fun CampusHelperTheme(
         }
     }
 
+    // 全局关闭 Miuix squircle：卡片/组件不再走离屏 FBO + AGSL DstIn 蒙版，
+    // 退回普通圆角背景（连续曲率圆角变标准圆角，视觉差异极小），显著降低每张卡片的渲染开销。
+    CompositionLocalProvider(LocalSquircleEnabled provides false) {
     MiuixTheme(controller = controller) {
         // AMOLED 纯黑在 MiuixTheme(controller) 内部读取 colorScheme，避免外层重复触发整套莫奈色板计算。
         // 纯黑背景属于取色定制的一部分：关闭定制时沿用 miuix 默认底色，避免开关被折叠后仍暗中生效。
@@ -683,6 +687,7 @@ fun CampusHelperTheme(
                 content()
             }
         }
+    }
     }
 }
 

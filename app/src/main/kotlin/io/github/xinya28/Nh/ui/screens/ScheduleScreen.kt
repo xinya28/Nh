@@ -59,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -200,6 +202,7 @@ fun ScheduleScreen(
     var showAuth by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var detailCourse by remember { mutableStateOf<ScheduleCourse?>(null) }
+    val onCourseClick: (ScheduleCourse) -> Unit = remember { { course -> detailCourse = course } }
     var ready by remember { mutableStateOf(false) }
 
     LaunchedEffect(apiConfig) {
@@ -304,7 +307,7 @@ fun ScheduleScreen(
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
-                        beyondViewportPageCount = 1,
+                        beyondViewportPageCount = 0,
                     ) { page ->
                         val week = page + 1
                         val weekCourses = remember(state.courses, week) { state.coursesInWeek(week) }
@@ -314,10 +317,10 @@ fun ScheduleScreen(
                             todayIndex = todayIndex,
                             courses = weekCourses,
                             periods = state.periods,
-                            nameOf = { c -> state.displayName(c) },
+                            courseRenames = state.courseRenames,
                             ticker = ticker,
                             bottomPadding = bottomContentPadding,
-                            onCourseClick = { detailCourse = it },
+                            onCourseClick = onCourseClick,
                         )
                     }
 
@@ -678,7 +681,7 @@ private fun WeekGridPage(
     todayIndex: Int,
     courses: List<ScheduleCourse>,
     periods: List<SchedulePeriod>,
-    nameOf: (ScheduleCourse) -> String,
+    courseRenames: Map<String, String>,
     ticker: State<Long>,
     bottomPadding: Dp,
     onCourseClick: (ScheduleCourse) -> Unit,
@@ -733,7 +736,9 @@ private fun WeekGridPage(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(
-                                    modifier = Modifier.width(TIME_COLUMN_WIDTH),
+                                    modifier = Modifier
+                                        .width(TIME_COLUMN_WIDTH)
+                                        .clearAndSetSemantics { },
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(1.dp),
                                 ) {
@@ -772,7 +777,8 @@ private fun WeekGridPage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(item.height)
-                                    .padding(horizontal = 6.dp),
+                                    .padding(horizontal = 6.dp)
+                                    .clearAndSetSemantics { },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(
@@ -823,6 +829,7 @@ private fun WeekGridPage(
                         .clip(RoundedCornerShape(8.dp))
                         .background(bg)
                         .clickable { onCourseClick(course) }
+                        .semantics(mergeDescendants = true) { }
                         .padding(horizontal = 3.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -831,7 +838,7 @@ private fun WeekGridPage(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            text = nameOf(course),
+                            text = courseRenames[course.stableKey()] ?: course.name,
                             fontSize = 12.sp,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.Medium,

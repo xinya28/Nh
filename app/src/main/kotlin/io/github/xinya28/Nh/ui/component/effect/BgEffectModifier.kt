@@ -142,7 +142,8 @@ private class BgEffectNode(
         animationJob?.cancel()
         startOffset = animTime
         animationJob = coroutineScope.launch {
-            val minDeltaNanos = 1_000_000_000L / 60L
+            // 背景为低速流光，约 30fps 更新即可保持观感，同时把整屏重绘/离屏录制频率减半。
+            val minDeltaNanos = 33_000_000L
             val origin = withFrameNanos { it }
             var lastEmit = origin
             while (isActive) {

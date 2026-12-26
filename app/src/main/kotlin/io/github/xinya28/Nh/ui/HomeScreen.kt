@@ -621,6 +621,18 @@ private fun HomeShell(
 ) {
     val destinations = remember { BottomBarDestination.visible() }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { destinations.size })
+    // 当前与视口相交的页位掩码（静止只含当前页，滑动时包含相邻页）。
+    // 读取 Pager 状态但只在位掩码变化时触发重组，滑动过程中每帧只是廉价位运算。
+    val topBarVisiblePages by remember(pagerState) {
+        derivedStateOf {
+            val current = pagerState.currentPage.coerceIn(0, pagerState.pageCount - 1)
+            val offset = pagerState.currentPageOffsetFraction
+            var mask = 1 shl current
+            if (offset > 0f) mask = mask or (1 shl (current + 1).coerceAtMost(pagerState.pageCount - 1))
+            if (offset < 0f) mask = mask or (1 shl (current - 1).coerceAtLeast(0))
+            mask
+        }
+    }
     val scope = rememberCoroutineScope()
     val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
 
@@ -760,7 +772,7 @@ private fun HomeShell(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(if (!showRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-                            beyondViewportPageCount = 1,
+                            beyondViewportPageCount = 0,
                             overscrollEffect = null,
                             flingBehavior = PagerDefaults.flingBehavior(
                                 state = pagerState,
@@ -820,26 +832,34 @@ private fun HomeShell(
                             .then(liveRailInsetModifier),
                     ) {
                         val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
-                        MiuixTabTopBarSlot(
-                            page = 0, pagerState = pagerState, title = "NNU Helper",
-                            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                            barColor = barColor, scrollBehavior = homeScrollBehavior,
-                            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                        )
+                        // 只为当前与视口相交的页组合顶栏：静止时仅 1 套 GlassTopAppBar/渐进模糊采样，
+                        // 滑动时相邻页进入视口即及时补上，避免不可见页常驻参与布局与合成。
+                        if ((topBarVisiblePages and (1 shl 0)) != 0) {
+                            MiuixTabTopBarSlot(
+                                page = 0, pagerState = pagerState, title = "NNU Helper",
+                                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                                barColor = barColor, scrollBehavior = homeScrollBehavior,
+                                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+                            )
+                        }
                         // 顶栏覆盖层与页面共用 liveRailInsetModifier：侧栏展开时整体右让，
                         // 标题由 MilletTopAppBar 消费 LocalRailTitleAlpha 淡出，收起态胶囊遮挡由 GlassBars 处理。
-                        MiuixTabTopBarSlot(
-                            page = 2, pagerState = pagerState, title = "校园卡",
-                            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                            barColor = barColor, scrollBehavior = cardScrollBehavior,
-                            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                        )
-                        MiuixTabTopBarSlot(
-                            page = 3, pagerState = pagerState, title = "电费",
-                            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                            barColor = barColor, scrollBehavior = electricScrollBehavior,
-                            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                        )
+                        if ((topBarVisiblePages and (1 shl 2)) != 0) {
+                            MiuixTabTopBarSlot(
+                                page = 2, pagerState = pagerState, title = "校园卡",
+                                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                                barColor = barColor, scrollBehavior = cardScrollBehavior,
+                                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+                            )
+                        }
+                        if ((topBarVisiblePages and (1 shl 3)) != 0) {
+                            MiuixTabTopBarSlot(
+                                page = 3, pagerState = pagerState, title = "电费",
+                                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                                barColor = barColor, scrollBehavior = electricScrollBehavior,
+                                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+                            )
+                        }
                     }
                 }
 

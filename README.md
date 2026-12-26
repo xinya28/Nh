@@ -80,7 +80,7 @@ NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课
 ## 开始使用
 
 - 系统要求：Android 8.0（API 26）及以上，compileSdk / targetSdk 37
-- 当前仅提供 debug 签名构建，安装包由本地构建生成
+- 发布产物为压缩后的 release APK（已开启 R8 代码压缩与资源缩减，规则见 `app/proguard-rules.pro`）；当前仍沿用 debug keystore 签名（非正式发布密钥），正式签名与版本号策略见 [TASKS.md](TASKS.md)
 
 > [!NOTE]
 > 应用内不内置签名盐值与接口固定口令。克隆仓库后直接构建，预设中的签名密钥为空，电费与用水码等功能需要先在本地配置 `secrets.properties` 才能使用。见[构建](#构建)。
@@ -91,9 +91,11 @@ NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课
 
 ```bash
 ./gradlew --no-daemon :app:assembleDebug
+./gradlew --no-daemon :app:assembleRelease
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`
+产物：`app/build/outputs/apk/debug/app-debug.apk` 与 `app/build/outputs/apk/release/app-release.apk`。
+release 构建已开启 R8 代码压缩与资源缩减（`app/proguard-rules.pro` 保留反射、序列化、JS 桥与原生方法等），但当前仍使用 debug keystore 签名，仅用于测试分发，不是正式发布密钥。
 
 GitHub Release 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`（正式 release 只含 release 包，debug 包仅进 prerelease）。
 

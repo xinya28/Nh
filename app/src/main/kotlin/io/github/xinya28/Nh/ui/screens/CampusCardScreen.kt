@@ -39,7 +39,6 @@ import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.feature.card.DealRecord
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
-import io.github.xinya28.Nh.ui.util.AnimatedItem
 import io.github.xinya28.Nh.ui.component.ListLoadingIndicator
 import io.github.xinya28.Nh.ui.component.MiuixSettingsCard
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
@@ -441,10 +440,8 @@ private fun DealsCard(deals: List<DealRecord>, refreshing: Boolean) {
                 }
             }
         } else {
-            deals.forEachIndexed { index, deal ->
-                AnimatedItem(index = index, modifier = Modifier.fillMaxWidth()) {
-                    DealRow(deal)
-                }
+            deals.forEach { deal ->
+                DealRow(deal)
             }
         }
     }

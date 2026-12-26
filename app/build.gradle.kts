@@ -46,7 +46,12 @@ android {
             isMinifyEnabled = false
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // GitHub Actions 发布构建使用自动生成的 debug keystore 签名（无需把发布密钥放进仓库）。
             signingConfig = signingConfigs.getByName("debug")
         }

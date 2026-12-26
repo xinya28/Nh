@@ -9,7 +9,7 @@
 - 包名 `io.github.xinya28.Nh`；`versionName 1.1.0` / `versionCode 2`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`。
 - 图标为元素周期表 113 号元素 **Nh（Nihonium）** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，界面代码在 `app/src/main/kotlin/.../Nh/`。
-- 当前状态：业务功能已实现、可编译安装，虚拟屏冒烟验证通过（冷启动、4 Tab 切换、设置页、主题设置页、关于页、电费选宿舍下拉，`logcat -b crash` 无输出）；UI/交互框架已整体移植 XMillet；仍为 debug 签名包，无 R8 / Baseline Profile（见 TASKS）。
+- 当前状态：业务功能已实现、可编译安装，虚拟屏冒烟验证通过（冷启动、4 Tab 切换、设置页、主题设置页、关于页、电费选宿舍下拉，`logcat -b crash` 无输出）；UI/交互框架已整体移植 XMillet；release 已开启 R8 代码压缩与资源缩减（`app/proguard-rules.pro`），但签名仍沿用 debug keystore，无 Baseline Profile（见 TASKS）。
 
 ## 2. 技术栈
 
@@ -38,7 +38,13 @@ cd Nh
 ./gradlew --no-daemon :app:assembleDebug
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`。安装到设备：
+产物：`app/build/outputs/apk/debug/app-debug.apk`。release 构建：
+
+```sh
+./gradlew --no-daemon :app:assembleRelease
+```
+
+产物：`app/build/outputs/apk/release/app-release.apk`。release 已开启 R8 代码压缩与资源缩减（规则在 `app/proguard-rules.pro`），但签名仍沿用 debug keystore（非正式发布密钥）。安装到设备：
 
 ```sh
 cp app/build/outputs/apk/debug/app-debug.apk /data/local/tmp/nnuhelper-debug.apk

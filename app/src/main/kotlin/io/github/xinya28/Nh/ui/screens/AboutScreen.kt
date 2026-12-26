@@ -300,11 +300,20 @@ private fun AboutMainPage(
         }
     }
     val scrollProgress by scrollProgressState
+    // 头部区域是否仍在视口内（Logo / 标题在 scrollProgress = 0.5 时完全淡出）。
+    // 滚出后彻底摘掉 Logo 采样层，避免整屏离屏录制常驻。
+    val headerInView by remember {
+        derivedStateOf { scrollProgressState.value < 0.5f }
+    }
+    // 是否停在顶部：只有静止首屏才播放流光动画；滚动期间暂停动态背景绘制。
+    val atTop by remember {
+        derivedStateOf { scrollProgressState.value == 0f }
+    }
     // 顶栏整页采样源的开关：只有头部开始收起（顶栏真正会显形）时才录整页，
     // 避免静态首屏白白多付一层离屏渲染。
     val recordBarBackdrop by remember {
         derivedStateOf {
-            scrollProgressState.value > 0f || lazyListState.canScrollBackward
+            scrollProgressState.value > 0f
         }
     }
     // 三段错峰窗口：版本号 5%→20%、标题 20%→35%、图标 35%→50%，到占位项的一半时收满。
@@ -385,7 +394,7 @@ private fun AboutMainPage(
         )
 
         BgEffectBackground(
-            dynamicBackground = true,
+            dynamicBackground = atTop,
             isOs3Effect = true,
             // 两层采样源：背景 Spacer 录制 [backdrop]（供 Logo 的 textureBlur 自采样）；
             // 整页这一层录制 [barBackdrop]，只给顶栏的渐进模糊用，能采到 Logo 与列表内容的渐隐。
@@ -398,8 +407,12 @@ private fun AboutMainPage(
                         Modifier
                     },
                 ),
-            // Logo 恒需采样源，所以这一层始终录制；卡片是否显示毛玻璃由 [backdrop] 决定。
-            bgModifier = logoBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
+            // Logo 采样源仅在头部仍在视口内时挂载；滚出头部后回到普通表面绘制，不再整屏录制。
+            bgModifier = if (logoBackdrop != null && headerInView) {
+                Modifier.layerBackdrop(logoBackdrop)
+            } else {
+                Modifier
+            },
             effectBackground = true,
             isFullSize = true,
             isDarkTheme = isDark,
@@ -424,7 +437,7 @@ private fun AboutMainPage(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(width = 80.dp, height = 90.dp),
                 ) {
-                    if (logoBackdrop != null) {
+                    if (logoBackdrop != null && headerInView) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_oobe_logo),
                             modifier = Modifier
@@ -477,7 +490,7 @@ private fun AboutMainPage(
                             compositingStrategy = CompositingStrategy.Offscreen
                         }
                         .then(
-                            if (logoBackdrop != null) {
+                            if (logoBackdrop != null && headerInView) {
                                 Modifier.textureBlur(
                                     backdrop = logoBackdrop,
                                     shape = RoundedCornerShape(16.dp),

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.Lifecycle
@@ -54,7 +56,7 @@ fun BgEffectBackground(
 
         val colorStage = remember { Animatable(0f) }
         val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-        val activePlaying = dynamicBackground && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+        val activePlaying = dynamicBackground && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
         LaunchedEffect(activePlaying, preset) {
             if (!activePlaying) return@LaunchedEffect
@@ -72,6 +74,22 @@ fun BgEffectBackground(
             }
         }
 
+        // 色彩过渡值按约 30fps 节流后再交给绘制层读取：
+        // 否则绘制 lambda 直接读取 Animatable 状态会被 spring 每帧（60/90Hz）触发 invalidateDraw。
+        val stageForDraw = remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(activePlaying) {
+            if (!activePlaying) return@LaunchedEffect
+            var lastEmit = 0L
+            while (isActive) {
+                withFrameNanos { now ->
+                    if (lastEmit == 0L || now - lastEmit >= 33_000_000L) {
+                        lastEmit = now
+                        stageForDraw.floatValue = colorStage.value
+                    }
+                }
+            }
+        }
+
         Spacer(
             modifier = Modifier
                 .fillMaxSize()
@@ -85,7 +103,7 @@ fun BgEffectBackground(
                     effectBackground = effectBackground,
                     isFullSize = isFullSize,
                     playing = activePlaying,
-                    colorStage = { colorStage.value },
+                    colorStage = { stageForDraw.floatValue },
                     alpha = alpha,
                 ),
         )
