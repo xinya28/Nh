@@ -186,6 +186,7 @@ io/github/xinya28/Nh/
 9. **宽屏侧栏默认值**：全新安装默认开启；旧版本升级用户仅 `smallestScreenWidthDp >= 600` 的设备开启，解析后落盘一次。
 10. **新增依赖后** 首次构建需联网，`--offline` 会缺缓存报错。
 11. **`git commit` 不要带上 `*NOTES.md`**（已忽略）；不要在仓库写明文签名盐值 / 固定口令 / 账号 Cookie / token。
+12. **HyperOS「其他权限」页不能由第三方 App 直达**：`com.miui.securitycenter/com.miui.permcenter.settings.OtherPermissionsActivity` 声明了 signature 级权限 `com.miui.securitycenter.permission.SYSTEM_PERMISSION_DECLARE`，第三方 `startActivity` 会被拒。统一走 `miui.intent.action.APP_PERM_EDITOR`（`PermissionsEditorActivity`）打开应用权限页，由用户点「其他权限」再开「桌面快捷方式」；该开关对应 AppOps 10017，`ShortcutPermission.isGranted` 以其模式为准。
 
 ## 8. 验证方法（真机）
 

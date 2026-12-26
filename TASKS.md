@@ -33,6 +33,11 @@
 
 ## 已完成（关键里程碑）
 
+### 权限引导真机复核（2026-12-26）
+
+- [x] 真机走通 OOBE「系统权限」步骤：通知运行时权限弹窗（POST_NOTIFICATIONS）授权；桌面快捷方式走 MIUI 权限编辑页 →「其他权限」→「桌面快捷方式」→「始终允许」（AppOps 10017 = allow）。从系统页返回后 OOBE 行状态、完成摘要与设置页「待授权项 0 项」均随 ON_RESUME 刷新，`logcat -b crash` 无输出
+- [x] 去掉「直达 OtherPermissionsActivity」的无效尝试：该 Activity 受 signature 级 `SYSTEM_PERMISSION_DECLARE` 保护，第三方 App 只能经 `miui.intent.action.APP_PERM_EDITOR` 进入应用权限页再由用户点「其他权限」
+
 ### XMillet UI 与交互移植（2026-12-26）
 
 - [x] 整体移植 XMillet UI 框架与交互逻辑：主题系统（`XMilletTheme.kt` / `UiThemeState` / `ui_*` 键 / 旧 appearance 迁移）、三档悬浮底栏（经典 / Miuix 玻璃 / iOS 液态玻璃）、液态玻璃组件（`ui/component/liquid/`）、宽屏侧栏（≥600dp）、设置 master-detail 双栏、模糊三档（关闭 / 高斯 / 渐进）、弹出菜单材质两档（玻璃 / 纯色）、取色定制（Monet + 16 预设色 + HSV 色盘 + 10 调色板风格 + Spec2021/2025 + AMOLED 纯黑）、返回动画三档与退出方向、预测性返回/横移返回、玻璃顶栏与 `TopLayerHost`/`popupBackdrop`、OOBE 与关于页光效背景（GlowBackground / BgEffectBackground）
