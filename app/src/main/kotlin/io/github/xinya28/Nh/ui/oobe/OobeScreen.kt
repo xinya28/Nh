@@ -63,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -151,15 +152,17 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 /** OOBE 导航步骤（照搬 millet OobeStep + nnuhelper 实际流程）。 */
 enum class OobeStep {
     Startup,
-    Permissions,
+    Disclaimer,
     Privacy,
+    Permissions,
     Auth,
     Done,
 }
 
 private val guideSteps = listOf(
-    OobeStep.Permissions,
+    OobeStep.Disclaimer,
     OobeStep.Privacy,
+    OobeStep.Permissions,
     OobeStep.Auth,
     OobeStep.Done,
 )
@@ -167,10 +170,11 @@ private val guideSteps = listOf(
 /** 步骤顺序索引：用于判断转场方向（前进 / 后退）。 */
 private fun stepIndex(step: OobeStep): Int = when (step) {
     OobeStep.Startup -> 0
-    OobeStep.Permissions -> 1
+    OobeStep.Disclaimer -> 1
     OobeStep.Privacy -> 2
-    OobeStep.Auth -> 3
-    OobeStep.Done -> 4
+    OobeStep.Permissions -> 3
+    OobeStep.Auth -> 4
+    OobeStep.Done -> 5
 }
 
 /**
@@ -253,11 +257,11 @@ fun OobeScreen(
     fun goBack() {
         when (currentStep) {
             OobeStep.Startup -> Unit
-            OobeStep.Permissions -> handleBackToStartup()
+            OobeStep.Disclaimer -> handleBackToStartup()
             OobeStep.Auth -> if (startAtAccount) {
                 if (onCancel != null) onCancel() else onFinish()
             } else {
-                currentStep = OobeStep.Privacy
+                currentStep = OobeStep.Permissions
             }
             else -> {
                 val idx = guideSteps.indexOf(currentStep)
@@ -652,9 +656,10 @@ private data class GuideHeader(
 )
 
 private fun headerOf(step: OobeStep): GuideHeader = when (step) {
+    OobeStep.Disclaimer -> GuideHeader(AppSymbol.Info, "免责声明", "使用前请仔细阅读以下说明")
+    OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "隐私与协议", "请仔细阅读以下隐私政策与用户协议")
     OobeStep.Permissions -> GuideHeader(MiuixIcons.Symbol.SecurityStatus.toImageVector(), "权限获取", "授予必要的系统权限，用于通知提醒与桌面小组件")
-    OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "协议与隐私", "请阅读以下数据说明与隐私协议")
-    OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证说明", "登录由南京师范大学统一身份认证页面完成，可稍后在各功能页登录")
+    OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证登录", "通过学校统一身份认证页面登录，可稍后在各功能页登录")
     OobeStep.Done -> GuideHeader(AppSymbol.Check, "设置完成", "已完成全部设置，开始使用 NNU Helper")
     OobeStep.Startup -> GuideHeader(AppSymbol.Check, "", "")
 }
@@ -755,7 +760,7 @@ private fun OobeGuidePage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Privacy / Auth 步骤需要先阅读 5 秒说明才允许继续
+    // Privacy / Auth 步骤需要先阅读 5 秒说明、滚动到底并勾选同意后才允许继续
     val readingSeconds = if (step == OobeStep.Privacy || step == OobeStep.Auth) 5 else 0
     var countdown by remember(step) { mutableIntStateOf(readingSeconds) }
     LaunchedEffect(step) {
@@ -765,6 +770,9 @@ private fun OobeGuidePage(
             countdown -= 1
         }
     }
+    var agreed by remember(step) { mutableStateOf(false) }
+    // 滚动到底 latch：一旦确认到达过底部即保持，避免回弹或布局抖动导致门禁反复
+    var reachedBottom by remember(step) { mutableStateOf(false) }
     val permLightColors = remember { lightColorScheme() }
     MiuixTheme(colors = permLightColors) {
         val colorScheme = permLightColors
@@ -794,6 +802,19 @@ private fun OobeGuidePage(
         }
         fun permCollapse(start: Float): Float =
             ((permHeaderProgress.value - start) / 0.15f).coerceIn(0f, 1f)
+
+        if (step == OobeStep.Privacy || step == OobeStep.Auth) {
+            LaunchedEffect(step, permListState) {
+                snapshotFlow {
+                    val info = permListState.layoutInfo
+                    info.totalItemsCount > 0 &&
+                        info.visibleItemsInfo.isNotEmpty() &&
+                        !permListState.canScrollForward
+                }.collect { atEnd ->
+                    if (atEnd) reachedBottom = true
+                }
+            }
+        }
 
         Scaffold(
             containerColor = Color.Transparent,
@@ -966,6 +987,7 @@ private fun OobeGuidePage(
                                 )
                             }
                             when (step) {
+                                OobeStep.Disclaimer -> disclaimerContent()
                                 OobeStep.Permissions -> permissionsContent(
                                     notificationGranted = notificationGranted,
                                     shortcutGranted = shortcutGranted,
@@ -973,8 +995,15 @@ private fun OobeGuidePage(
                                     onRequestNotification = requestNotificationPermission,
                                     onRequestShortcut = requestShortcutPermission,
                                 )
-                                OobeStep.Privacy -> privacyContent()
-                                OobeStep.Auth -> authContent(state)
+                                OobeStep.Privacy -> privacyContent(
+                                    agreed = agreed,
+                                    onAgreedChange = { agreed = it },
+                                )
+                                OobeStep.Auth -> authContent(
+                                    state = state,
+                                    agreed = agreed,
+                                    onAgreedChange = { agreed = it },
+                                )
                                 OobeStep.Done -> doneContent(state)
                                 OobeStep.Startup -> Unit
                             }
@@ -1003,21 +1032,24 @@ private fun OobeGuidePage(
                                 )
                             }
                             when (step) {
+                                OobeStep.Disclaimer -> OobeBottomRow(onBack = onBack) {
+                                    PrimaryButton("下一步") { onNext(OobeStep.Privacy) }
+                                }
                                 OobeStep.Permissions -> PermissionsBottom(
                                     notificationGranted = notificationGranted,
                                     notificationPermanentlyDenied = notificationPermanentlyDenied,
                                     onRequestNotification = requestNotificationPermission,
-                                    onNext = { onNext(OobeStep.Privacy) },
+                                    onNext = { onNext(OobeStep.Auth) },
                                     onBack = onBack,
                                 )
                                 OobeStep.Privacy -> PrivacyBottom(
-                                    countdown = countdown,
-                                    onNext = { onNext(OobeStep.Auth) },
+                                    enabled = countdown == 0 && reachedBottom && agreed,
+                                    onNext = { onNext(OobeStep.Permissions) },
                                     onBack = onBack,
                                 )
                                 OobeStep.Auth -> AuthBottom(
                                     studentId = state.studentId,
-                                    countdown = countdown,
+                                    enabled = countdown == 0 && reachedBottom && agreed && !loggingIn,
                                     loggingIn = loggingIn,
                                     error = loginError,
                                     onLogin = onLogin,
@@ -1040,49 +1072,167 @@ private fun OobeGuidePage(
 
 /* ------------------------------ 各步骤内容 ------------------------------ */
 
-private fun LazyListScope.privacyContent() {
-    item(key = "privacy_info") {
-        SmallTitle(text = "隐私与协议", modifier = Modifier.fillMaxWidth())
-        OobeCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-        ) {
-            Text(
-                text = "• 课表、校园卡、电费等信息仅用于在本机展示，全部保存在你的设备上。\n" +
-                    "• 账号信息仅存储于本机应用私有目录，不会上传到第三方服务器。\n" +
-                    "• 查询校园卡余额、电费等功能会在你主动操作时向学校官方服务发起请求。\n" +
-                    "• 我们不会收集通讯录、位置等与功能无关的个人信息，也不会用于广告用途。",
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-                modifier = Modifier.padding(16.dp),
+private fun LazyListScope.legalSection(key: String, title: String, body: String) {
+    item(key = key) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            SmallTitle(text = title, modifier = Modifier.fillMaxWidth())
+            OobeCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = body,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceContainer,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun LazyListScope.agreementItem(
+    key: String,
+    title: String,
+    agreed: Boolean,
+    onAgreedChange: (Boolean) -> Unit,
+) {
+    item(key = key) {
+        OobeCard(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp)) {
+            CheckboxPreference(
+                title = title,
+                checked = agreed,
+                onCheckedChange = onAgreedChange,
             )
         }
     }
 }
 
+private fun LazyListScope.disclaimerContent() {
+    legalSection(
+        key = "disclaimer_intro",
+        title = "免责声明",
+        body = "欢迎使用 NNU Helper（以下简称“本应用”）。本应用是面向南京师范大学校园生活的非官方个人学习与辅助工具，与南京师范大学及其相关部门、院系不存在任何隶属、合作或授权关系。在开始使用前，请你仔细阅读并理解以下声明；继续使用即表示你已知悉并接受本声明的全部内容。",
+    )
+    legalSection(
+        key = "disclaimer_source",
+        title = "一、数据来源与可用性",
+        body = "• 本应用展示的课表、换课通知、校园卡余额与交易、宿舍电费、生活用水码、校园 VPN 等信息，均来自学校官方服务或公开页面，由本应用在你主动操作时实时请求。\n" +
+            "• 接口协议与页面结构可能随学校系统升级、维护或策略调整而发生变化，导致部分功能暂时不可用、数据延迟或显示错误；本应用不保证服务持续可用，也不保证数据绝对准确。\n" +
+            "• 涉及缴费、余额、电费、用水码等关键信息时，请以学校官方渠道显示为准。",
+    )
+    legalSection(
+        key = "disclaimer_usage",
+        title = "二、使用规范",
+        body = "• 请仅将本应用用于个人合法的校园学习与生活辅助，不得用于任何商业用途、营利活动或对外提供服务。\n" +
+            "• 禁止利用本应用进行高频请求、批量抓取、恶意刷取、绕过认证或验证机制、攻击或干扰学校信息系统，以及任何违反法律法规和学校规章制度的行为。\n" +
+            "• 请妥善保管自己的统一身份认证账号与设备。因账号出借、设备丢失、Root/越狱环境或第三方工具导致的账号与信息安全风险，由使用者自行承担。",
+    )
+    legalSection(
+        key = "disclaimer_account",
+        title = "三、账号与本机数据",
+        body = "• 本应用不保存统一身份认证明文密码，登录会话与相关数据仅保存在本机应用私有目录，其中敏感字段使用 Android Keystore AES/GCM 加密。\n" +
+            "• 本应用不会将你的账号、Cookie、课表等个人数据上传到开发者自建的服务器，也不会用于广告或向第三方出售。\n" +
+            "• 请勿在公共设备或他人设备上保持登录状态；使用完毕后可随时在功能页退出登录并清除本机会话。",
+    )
+    legalSection(
+        key = "disclaimer_liability",
+        title = "四、免责条款",
+        body = "• 本应用按“现状”提供，不作任何明示或默示的保证，包括但不限于适销性、特定用途适用性与不侵权保证。\n" +
+            "• 在法律允许的最大范围内，开发者与贡献者不对因使用或无法使用本应用而产生的任何直接或间接损失承担责任，包括但不限于数据丢失、账号异常、错过通知、成绩或缴费延误等。\n" +
+            "• 本应用以 GPL-3.0-only 许可证开源，具体免责与许可条款以仓库根目录 LICENSE 文件为准。\n" +
+            "• 若你不同意本声明的任何内容，请立即停止使用并卸载本应用。",
+    )
+    legalSection(
+        key = "disclaimer_change",
+        title = "五、变更与停止使用",
+        body = "• 本应用为非商业个人项目，开发者有权随时修改功能、暂停或终止维护，而无需事先通知。\n" +
+            "• 本声明可能随功能变化而更新，更新后的内容将在本页面展示。\n" +
+            "• 你可以随时在系统设置中清除本应用数据或直接卸载本应用以停止使用。",
+    )
+}
+
+private fun LazyListScope.privacyContent(
+    agreed: Boolean,
+    onAgreedChange: (Boolean) -> Unit,
+) {
+    legalSection(
+        key = "privacy_intro",
+        title = "引言与适用范围",
+        body = "本隐私政策与用户协议（以下简称“本协议”）适用于 NNU Helper 应用。我们重视你的隐私与数据安全，本协议说明本应用会处理哪些信息、如何存储与保护这些信息、会向哪些服务发起网络请求，以及你享有的控制权利。请仔细阅读全文，滚动到底部并勾选同意后方可继续。",
+    )
+    legalSection(
+        key = "privacy_data",
+        title = "一、我们处理哪些信息",
+        body = "• 账号与会话信息：统一认证账号标识、昵称、登录票据、校园服务域 Cookie，用于保持登录状态并展示账号信息。\n" +
+            "• 校园业务数据：课表与换课通知、校园卡余额与交易记录、宿舍电费房间与电量、生活用水码状态等，用于在本机展示与提醒。\n" +
+            "• 本机配置信息：接口地址配置、主题与外观偏好、通知开关等设置项，用于提供个性化体验。\n" +
+            "• 本应用不会收集你的通讯录、短信、精确位置、相册、麦克风、广告标识符等与校园辅助功能无关的个人信息，也不会用于广告或用户画像。",
+    )
+    legalSection(
+        key = "privacy_storage",
+        title = "二、信息存储与安全",
+        body = "• 上述信息仅保存在你的设备本机应用私有目录（SharedPreferences 等），不会上传到开发者自建服务器。\n" +
+            "• 账号、会话、Cookie、接口配置、用水码等敏感配置通过 Android Keystore 中的 AES/GCM 密钥加密后存储（密文前缀 enc1:），应用清单已关闭系统备份（allowBackup=false），避免数据随备份外泄。\n" +
+            "• 校园卡、用水码等敏感页面启用防截屏/录屏保护；应用日志统一经过脱敏处理，不记录明文密码、完整 Cookie 或票据。\n" +
+            "• 你可以在各功能页退出登录以清除会话，也可在系统设置中清除应用数据或卸载应用以删除全部本机数据。",
+    )
+    legalSection(
+        key = "privacy_network",
+        title = "三、网络请求与第三方",
+        body = "• 本应用仅在你主动操作或功能需要时，向你配置的学校官方服务（统一身份认证、课表、校园卡、电费、用水码、校园 VPN 等）发起请求，不会向第三方广告、统计或数据分析平台上传你的个人信息。\n" +
+            "• 应用默认禁止明文 HTTP 流量，仅对校园相关域名放行，并对其它连接执行系统证书校验；WebView 登录遇到证书错误会阻止加载。\n" +
+            "• 统一认证登录在应用内嵌 WebView 中加载学校官方认证页面完成，页面内容由学校服务提供，其信息处理适用学校相关规定。\n" +
+            "• 电费小组件、通知提醒等功能由本机触发，不经过第三方推送服务器。",
+    )
+    legalSection(
+        key = "privacy_permissions",
+        title = "四、系统权限用途",
+        body = "• 网络访问与网络状态：用于查询课表、校园卡、电费、用水码及校园 VPN 连接。\n" +
+            "• 通知权限（Android 13 及以上）：用于上课提醒、校园卡余额变动与电费不足提醒，仅在你在权限步骤或设置中授权后生效。\n" +
+            "• 桌面快捷方式权限（MIUI / HyperOS）：用于在桌面显示宿舍电费小组件与快捷方式，由你在系统权限页或权限编辑页手动开启。\n" +
+            "• 前台服务（specialUse）：仅用于校园 VPN 连接期间保持隧道运行，并在通知栏显示运行状态。\n" +
+            "• 所有运行时权限均在你主动点击对应权限项后才向系统申请，拒绝授权不影响其它功能使用。",
+    )
+    legalSection(
+        key = "privacy_rights",
+        title = "五、你的权利与控制",
+        body = "• 你可以在「设置 → 隐私与权限」查看权限状态并按需授权或前往系统设置调整。\n" +
+            "• 你可以在账号相关页面或各功能页退出登录，退出后会清除保存的登录会话与 WebView 登录数据。\n" +
+            "• 你可以不登录直接跳过统一认证，稍后在课表、校园卡等功能页按需登录。\n" +
+            "• 你可以通过清除应用数据或卸载应用随时删除本机保存的全部信息。",
+    )
+    legalSection(
+        key = "privacy_risk",
+        title = "六、免责与风险提示",
+        body = "• 本应用为非官方个人项目，接口与页面解析来自公开信息与客户端行为分析，可能因学校系统更新而失效；请以学校官方渠道信息为准。\n" +
+            "• 请勿在公共设备保持登录状态，也不要将账号凭据提供给他人或第三方工具。\n" +
+            "• 禁止将本应用用于商业用途、高频抓取、绕过认证或干扰学校系统的行为。\n" +
+            "• 本应用按“现状”提供，除法律另有规定外，开发者不对使用过程中产生的间接损失承担责任。",
+    )
+    legalSection(
+        key = "privacy_license",
+        title = "七、开源许可与协议更新",
+        body = "• 本应用以 GPL-3.0-only 许可证开源，源代码与完整许可条款见项目仓库中的 LICENSE 文件及关于页开源许可说明。\n" +
+            "• 本协议可能随功能与数据处理方式的变化而更新，更新内容将在本页面展示，重大变化会在应用内提示。\n" +
+            "• 若你不同意更新后的协议，请停止使用本应用。",
+    )
+    agreementItem(
+        key = "privacy_agree",
+        title = "我已阅读并同意上述隐私与协议内容",
+        agreed = agreed,
+        onAgreedChange = onAgreedChange,
+    )
+}
+
 @Composable
 private fun PrivacyBottom(
-    countdown: Int,
+    enabled: Boolean,
     onNext: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val ready = countdown == 0
-    var agreed by remember { mutableStateOf(false) }
-    // 勾选项作为底部按钮上方的 Miuix 确认组件（与 millet 权限完成按钮同宽同高）
-    OobeCard(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-        CheckboxPreference(
-            title = "我已阅读并同意上述隐私与数据说明",
-            checked = agreed && ready,
-            onCheckedChange = { if (ready) agreed = it },
-            enabled = ready,
-        )
-    }
     OobeBottomRow(onBack = onBack) {
         PrimaryButton(
-            text = if (ready) "同意并下一步" else "请阅读说明（$countdown 秒）",
-            enabled = ready && agreed,
+            text = "下一步",
+            enabled = enabled,
             onClick = onNext,
         )
     }
@@ -1195,26 +1345,13 @@ private fun PermissionsBottom(
     }
 }
 
-private fun LazyListScope.authContent(state: AppState) {
-    item(key = "auth_info") {
-        SmallTitle(text = "登录说明", modifier = Modifier.fillMaxWidth())
-        OobeCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-        ) {
-            Text(
-                text = "• 课表、校园卡、电费与用水码使用南师大统一身份认证登录。\n" +
-                    "• 登录入口在各功能页，点击后会跳转到南师大统一身份认证界面。\n" +
-                    "• 登录完成后自动获取相关登录信息，无需在此填写账号或密码。\n" +
-                    "• 启动引导中可以直接跳过，之后随时在功能页登录。",
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-        if (state.studentId.isNotBlank()) {
+private fun LazyListScope.authContent(
+    state: AppState,
+    agreed: Boolean,
+    onAgreedChange: (Boolean) -> Unit,
+) {
+    if (state.studentId.isNotBlank()) {
+        item(key = "auth_logged_in") {
             OobeCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1228,12 +1365,57 @@ private fun LazyListScope.authContent(state: AppState) {
             }
         }
     }
+    legalSection(
+        key = "auth_intro",
+        title = "统一认证登录说明",
+        body = "本应用使用学校统一身份认证为课表、校园卡等功能获取登录态。请仔细阅读以下说明，滚动到底部并勾选同意后方可登录；你也可以随时选择“跳过，暂不登录”，稍后在各功能页登录。",
+    )
+    legalSection(
+        key = "auth_how",
+        title = "一、登录方式",
+        body = "• 点击下方“登录”后，本应用会在内嵌 WebView 中加载学校官方统一身份认证页面，你需要在官方页面中自行输入账号与密码并完成可能出现的验证码、人机验证或多因子验证。\n" +
+            "• 登录页面由学校官方服务提供，本应用不会自绘账号密码表单，也不会拦截或记录你输入的密码。\n" +
+            "• 登录成功后，应用会从已登录的校园服务页面读取所需的登录凭证与会话信息用于后续查询。",
+    )
+    legalSection(
+        key = "auth_password",
+        title = "二、关于密码与会话",
+        body = "• 本应用不保存统一身份认证明文密码；登录会话、账号标识、票据与校园服务域 Cookie 仅在登录成功后保存于本机应用私有目录。\n" +
+            "• 上述敏感数据使用 Android Keystore 的 AES/GCM 密钥加密存储，且应用已关闭系统备份（allowBackup=false）。\n" +
+            "• 会话仅用于向学校官方服务发起与你操作相关的查询请求，不会上传到开发者自建服务器或用于其它用途。",
+    )
+    legalSection(
+        key = "auth_expiry",
+        title = "三、会话过期与安全验证",
+        body = "• 学校统一认证会话存在有效期，过期或失效后需要重新登录；部分页面会提示会话已过期。\n" +
+            "• 登录过程中如遇到验证码、人机验证或多因子认证，请直接在官方页面中按提示完成；页面加载异常时可关闭后重试。\n" +
+            "• 若学校服务调整认证流程或接口，登录可能暂时失败，请以学校官方渠道为准。",
+    )
+    legalSection(
+        key = "auth_logout",
+        title = "四、跳过与退出登录",
+        body = "• 你可以随时点击“跳过，暂不登录”跳过本步骤，不影响后续使用其它无需登录的功能。\n" +
+            "• 登录后可在各功能页或账号相关页面退出登录，退出时会清除本机保存的会话并清理 WebView 登录数据。\n" +
+            "• 你也可以通过清除应用数据或卸载应用删除全部本机登录信息。",
+    )
+    legalSection(
+        key = "auth_non_official",
+        title = "五、非官方说明",
+        body = "• 本应用为非官方个人工具，与学校官方无关；统一身份认证页面与账号体系由学校提供并适用学校相关规定。\n" +
+            "• 请勿在公共设备保持登录状态，也不要将账号出借他人或用于任何违反法律法规与学校规定的用途。",
+    )
+    agreementItem(
+        key = "auth_agree",
+        title = "我已阅读并了解上述统一认证登录说明",
+        agreed = agreed,
+        onAgreedChange = onAgreedChange,
+    )
 }
 
 @Composable
 private fun AuthBottom(
     studentId: String,
-    countdown: Int,
+    enabled: Boolean,
     loggingIn: Boolean,
     error: String?,
     onLogin: () -> Unit,
@@ -1241,7 +1423,6 @@ private fun AuthBottom(
     onSkip: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val ready = countdown == 0
     val loggedIn = studentId.isNotBlank()
     if (!error.isNullOrBlank()) {
         Text(
@@ -1260,7 +1441,6 @@ private fun AuthBottom(
             TextButton(
                 text = "跳过，暂不登录",
                 onClick = onSkip,
-                enabled = ready,
                 modifier = Modifier.fillMaxWidth(),
             )
         },
@@ -1271,7 +1451,7 @@ private fun AuthBottom(
                 loggingIn -> "登录中…"
                 else -> "登录"
             },
-            enabled = ready && !loggingIn,
+            enabled = enabled,
             onClick = { if (loggedIn) onNext() else onLogin() },
         )
     }
