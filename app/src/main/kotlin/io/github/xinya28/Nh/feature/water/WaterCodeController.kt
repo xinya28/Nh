@@ -78,7 +78,7 @@ object WaterCodeController {
     @Volatile
     private var cfgRefreshIntervalMs: Long = MIN_AUTO_INTERVAL_MS
 
-    /** 页面/服务启动：加载缓存、监听配置、开始定期检查循环（幂等）。 */
+    /** 前台启动：加载缓存、监听配置、开始定期检查循环（幂等）；由 MainActivity 随前后台调用。 */
     @Synchronized
     fun start(context: Context) {
         val app = context.applicationContext
@@ -110,6 +110,7 @@ object WaterCodeController {
             }
         }
         if (loopJob?.isActive != true) {
+            AppLogger.i("WaterCode", "自动轮询启动")
             loopJob = scope.launch {
                 while (isActive) {
                     if (shouldAutoRefresh()) {
@@ -122,12 +123,15 @@ object WaterCodeController {
         }
     }
 
+    /** 退到后台：停止轮询与配置监听，但保留已加载的状态/缓存（幂等）。 */
     @Synchronized
     fun stop() {
+        val wasRunning = loopJob?.isActive == true || configJob?.isActive == true
         loopJob?.cancel()
         loopJob = null
         configJob?.cancel()
         configJob = null
+        if (wasRunning) AppLogger.i("WaterCode", "自动轮询停止")
     }
 
     /** 是否已过期（无过期时间视为已过期）。 */

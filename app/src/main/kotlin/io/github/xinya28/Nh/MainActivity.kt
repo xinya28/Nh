@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.vpn.VpnCertPinning
+import io.github.xinya28.Nh.feature.water.WaterCodeController
 import io.github.xinya28.Nh.ui.CampusHelperApp
 
 class MainActivity : ComponentActivity() {
@@ -67,6 +68,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             CampusHelperApp(state)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // 用水码轮询跟随 App 前后台：前台启动、后台停止，页面内调用保持幂等。
+        WaterCodeController.start(applicationContext)
+    }
+
+    override fun onStop() {
+        WaterCodeController.stop()
+        super.onStop()
     }
 
     override fun onResume() {

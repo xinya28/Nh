@@ -5,24 +5,36 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -34,9 +46,14 @@ import androidx.compose.ui.window.PopupPositionProvider as ComposePopupPositionP
 import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
 import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.ListPopupColumn as MiuixListPopupColumn
 import top.yukonga.miuix.kmp.basic.ListPopupDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
@@ -237,6 +254,114 @@ private class AnchorWindowPositionProvider(
             x = rawX.coerceIn(edgeMarginPx.coerceAtMost(maxX), maxX),
             y = rawY.coerceIn(edgeMarginPx.coerceAtMost(maxY), maxY),
         )
+    }
+}
+
+/**
+ * 玻璃下拉设置项：行本身由 Miuix [BasicComponent] 绘制，展开后的玻璃面板通过 [TopLayer]
+ * 提升到根层 [TopLayerHost] 渲染。
+ *
+ * 不能直接复用库的 `GlassDropdownPreference`：它用 `PopupLayout` 渲染在当前 Scaffold 的
+ * overlay 内（仍在页面的 `layerBackdrop` 捕获范围内），面板会被录进自己采样的 backdrop 层，
+ * 导致玻璃自采样后整体透明。这里把 `GlassDropdownPopup` 放到 [TopLayer]，位于捕获层之外，
+ * 并用 [LocalPopupMenuBackdrop] 作为采样源。
+ */
+@Composable
+fun MilletGlassDropdownPreference(
+    title: String,
+    items: List<String>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    startAction: @Composable (() -> Unit)? = null,
+    bottomAction: (@Composable () -> Unit)? = null,
+    insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
+    enabled: Boolean = true,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val mounted = remember { mutableStateOf(false) }
+    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    val actualEnabled = enabled && items.isNotEmpty()
+    val hapticFeedback = LocalHapticFeedback.current
+    val selectedValue = items.getOrNull(selectedIndex).orEmpty()
+    val actionColor = if (actualEnabled) {
+        MiuixTheme.colorScheme.onSurfaceVariantActions
+    } else {
+        MiuixTheme.colorScheme.disabledOnSecondaryVariant
+    }
+
+    LaunchedEffect(actualEnabled) {
+        if (!actualEnabled) expanded = false
+    }
+
+    BasicComponent(
+        modifier = modifier.onGloballyPositioned { rowBounds = it.boundsInWindow() },
+        title = title,
+        summary = summary,
+        startAction = startAction,
+        bottomAction = bottomAction,
+        insideMargin = insideMargin,
+        endActions = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectedValue.isNotEmpty()) {
+                    Text(
+                        text = selectedValue,
+                        modifier = Modifier.padding(end = 8.dp).weight(1f, fill = false),
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = actionColor,
+                        textAlign = TextAlign.End,
+                    )
+                }
+                DropdownArrowEndAction(actionColor = actionColor)
+            }
+        },
+        onClick = {
+            val next = !expanded
+            expanded = next
+            if (next) {
+                mounted.value = true
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
+            }
+        },
+        role = Role.DropdownList,
+        holdDownState = mounted.value,
+        enabled = actualEnabled,
+    )
+
+    if (!mounted.value) return
+    val show = expanded && actualEnabled
+    LaunchedEffect(show) {
+        if (!show) {
+            // 留出收起动画时间后卸载 TopLayer 覆盖层，避免长期吞掉触摸。
+            delay(480)
+            mounted.value = false
+        }
+    }
+    val popupBackdrop = LocalPopupMenuBackdrop.current
+    TopLayer {
+        // 等行完成首次布局拿到窗口坐标后再挂载面板，避免动画从 (0,0) 起跳。
+        if (show && rowBounds == Rect.Zero) return@TopLayer
+        GlassDropdownPopup(
+            show = show,
+            onDismissRequest = { expanded = false },
+            anchorBounds = rowBounds,
+            backdrop = popupBackdrop,
+        ) {
+            items.forEachIndexed { index, item ->
+                key(index) {
+                    GlassPopupItem(
+                        text = item,
+                        selected = index == selectedIndex,
+                        onClick = {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onSelectedIndexChange(index)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -53,8 +53,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import io.github.xinya28.Nh.ui.util.PopupBackdropHolder
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import io.github.xinya28.Nh.ui.util.MilletGlassDropdownPreference
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.LocalDismissState
@@ -272,8 +271,9 @@ fun WarningCard(
 /**
  * 设置项下拉：按 [LocalPopupMaterial] 分派玻璃下拉菜单或 Miuix 经典下拉菜单。
  *
- * 玻璃档从 [PopupBackdropHolder] 取当前页面采样，纯色档不采样背景，直接走
- * `OverlayDropdownPreference`，调用方无需再传 backdrop。
+ * 玻璃档由 [MilletGlassDropdownPreference] 提升到根层 TopLayer 渲染（位于页面
+ * layerBackdrop 捕获范围之外），并从 [LocalPopupMenuBackdrop] 取当前页面采样；
+ * 纯色档不采样背景，直接走 `OverlayDropdownPreference`，调用方无需再传 backdrop。
  */
 @Composable
 fun MilletDropdownPreference(
@@ -289,18 +289,17 @@ fun MilletDropdownPreference(
     enabled: Boolean = true,
 ) {
     when (LocalPopupMaterial.current) {
-        PopupMaterial.Glass -> GlassDropdownPreference(
-            onSelectedIndexChange = onSelectedIndexChange,
+        PopupMaterial.Glass -> MilletGlassDropdownPreference(
+            title = title,
             items = items,
             selectedIndex = selectedIndex,
-            title = title,
-            backdrop = PopupBackdropHolder.current,
+            onSelectedIndexChange = onSelectedIndexChange,
             modifier = modifier,
-            enabled = enabled,
             summary = summary,
             startAction = startAction,
             bottomAction = bottomAction,
             insideMargin = insideMargin,
+            enabled = enabled,
         )
 
         PopupMaterial.Solid -> OverlayDropdownPreference(

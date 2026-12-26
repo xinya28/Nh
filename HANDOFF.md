@@ -126,7 +126,7 @@ io/github/xinya28/Nh/
 
 ## 5. 架构要点
 
-- **状态**：`AppState` 管全局配置；各功能用 Controller（`ScheduleController`、`CardController`、`WaterCodeController` 等）+ Store（SharedPreferences 封装），在 `MainActivity` 创建并随生命周期 `start()/stop()`。
+- **状态**：`AppState` 管全局配置；各功能用 Controller（`ScheduleController`、`CardController`、`WaterCodeController` 等）+ Store（SharedPreferences 封装），在 `MainActivity` 创建并随生命周期 `start()/stop()`。用水码轮询跟随 App 前后台（`MainActivity.onStart/onStop` 调 `WaterCodeController.start/stop`），页面不各自 `stop()`，后台停止轮询但保留已显示状态缓存。
 - **敏感存储**：`SecurePrefs` 用 Android Keystore AES/GCM（别名 `nnuhelper_secure_prefs_key`）透明加密字符串（密文前缀 `enc1:`），带 SecretKey 缓存与 64 条明文 LRU。
 - **主壳（`HomeScreen.kt`）**：
   - 4 个主 Tab 的 `HorizontalPager`（主页 / 课表 / 校园卡 / 电费），每个 Tab 独立 `MiuixScrollBehavior`。
@@ -187,6 +187,7 @@ io/github/xinya28/Nh/
 10. **新增依赖后** 首次构建需联网，`--offline` 会缺缓存报错。
 11. **`git commit` 不要带上 `*NOTES.md`**（已忽略）；不要在仓库写明文签名盐值 / 固定口令 / 账号 Cookie / token。
 12. **HyperOS「其他权限」页不能由第三方 App 直达**：`com.miui.securitycenter/com.miui.permcenter.settings.OtherPermissionsActivity` 声明了 signature 级权限 `com.miui.securitycenter.permission.SYSTEM_PERMISSION_DECLARE`，第三方 `startActivity` 会被拒。统一走 `miui.intent.action.APP_PERM_EDITOR`（`PermissionsEditorActivity`）打开应用权限页，由用户点「其他权限」再开「桌面快捷方式」；该开关对应 AppOps 10017，`ShortcutPermission.isGranted` 以其模式为准。
+13. **玻璃弹出菜单 / 下拉必须提升到 `TopLayerHost`**：不能在 `layerBackdrop`（`popupBackdrop`）捕获层内渲染，否则玻璃会自采样，面板整体透明／消失。所有玻璃弹层都要经 `TopLayer` 提升到根层 `TopLayerHost`，位于捕获层之外。设置项下拉已统一走 `MilletGlassDropdownPreference`（`ui/util/PopupMenus.kt`，内部为 `GlassDropdownPopup` + `TopLayer`），不要在各页面手写 `DropdownPopup`。
 
 ## 8. 验证方法（真机）
 
