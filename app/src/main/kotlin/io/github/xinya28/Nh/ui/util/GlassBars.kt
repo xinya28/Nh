@@ -171,7 +171,12 @@ fun MilletTopAppBar(
             bandBrush = band,
             // 纯色带（关闭模糊 / 整块毛玻璃）不能再向下延伸渐隐带：
             // GlassTopAppBar 对非渐变画刷会把背景按 overhang 纵向拉伸，导致关闭模糊时顶栏比模糊模式高出一截。
-            bandOverhang = if (band is SolidColor) 0.dp else GlassTopAppBarDefaults.BandOverhang,
+            // 渐进式模糊档位把渐隐尾部拉长（默认仅 10dp），避免前景底边处梯度过陡形成可见界限。
+            bandOverhang = when {
+                band is SolidColor -> 0.dp
+                progressive -> ProgressiveBandOverhang
+                else -> GlassTopAppBarDefaults.BandOverhang
+            },
             // 非渐进模糊档位（关闭 / 高斯）关闭顶栏按钮的玻璃层、描边与阴影，
             // 避免下拉回弹触发库内 overscrollOffset < -1f 时绘制圆形按钮底座。
             alpha = if (progressive) 1f else 0f,
@@ -198,6 +203,9 @@ private val LocalBarGlassFloating = compositionLocalOf { false }
 
 /** 顶栏玻璃按钮之间的间距，与 Miuix Glass 示例页保持一致。 */
 private val MilletTopAppBarActionSpacing = 8.dp
+
+/** 渐进式模糊顶栏向下延伸的渐隐尾部高度（默认 10dp 过短，底边易出现硬切界限）。 */
+private val ProgressiveBandOverhang = 32.dp
 
 /** 不可折叠的小标题版本（替代 SmallTopAppBar）。 */
 @Composable
