@@ -303,6 +303,23 @@ fun ScheduleScreen(
                     highlightToday = displayedWeekNow == state.currentWeek,
                 )
 
+                if (state.error != null) {
+                    WarningCard(
+                        message = state.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        level = WarningLevel.Error,
+                        action = {
+                            if (state.sessionExpired) {
+                                TextButton(text = "重新登录", onClick = { showAuth = true })
+                            } else {
+                                TextButton(text = "重试", onClick = { controller.refresh() })
+                            }
+                        },
+                    )
+                }
+
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     HorizontalPager(
                         state = pagerState,
@@ -321,24 +338,6 @@ fun ScheduleScreen(
                             ticker = ticker,
                             bottomPadding = bottomContentPadding,
                             onCourseClick = onCourseClick,
-                        )
-                    }
-
-                    if (state.error != null) {
-                        WarningCard(
-                            message = state.error,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                                .align(Alignment.TopCenter),
-                            level = WarningLevel.Error,
-                            action = {
-                                if (state.sessionExpired) {
-                                    TextButton(text = "重新登录", onClick = { showAuth = true })
-                                } else {
-                                    TextButton(text = "重试", onClick = { controller.refresh() })
-                                }
-                            },
                         )
                     }
 
@@ -482,8 +481,10 @@ fun ScheduleScreen(
         UnifiedAuthWebViewDialog(
             mode = AuthWebMode.Schedule,
             onResult = { result ->
-                controller.saveSession(result.cookies)
-                if (controller.state.loggedIn) showAuth = false
+                if (result.cookies.isNotBlank()) {
+                    controller.saveSession(result.cookies)
+                    showAuth = false
+                }
             },
             onDismiss = { showAuth = false },
         )

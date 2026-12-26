@@ -162,6 +162,7 @@ io/github/xinya28/Nh/
 - **网络**：南师大接口多数只对校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 只为校园域名与 `202.119.107.126` 放行明文。
 - **统一认证**：只通过 `AuthWebViewDialog` 内 WebView 走 CAS，不保存统一认证密码；退出登录时 `WebSessionCleaner.clearAll()` 清 WebView 数据。
 - **课表数据（换课 / 未排 / 自定义课名）**：接口走 ehallapp wdkbMobile——`xscxkb.do`（**不传 SKZC** 拉整学期，否则只返回当前周课程）→ 原始 `courses`；`xsdkkc.do`（`/modules/wdkbxq/`，「我的调课」，TKLXDM 01 换课 / 02 停课 / 03 补课）→ `changes`；`xswpkc.do`（「我的微课」未排节次课程）→ `unscheduled`。`ScheduleEndpoint` 对应 `changePath` / `unscheduledPath`（旧配置有一次性迁移补齐）。`ScheduleSnapshot` 存原始课程 + changes + unscheduled，运行时用 `ScheduleAdjuster.adjustCourses()` 计算实际课程；`ScheduleCourse` 含 `courseCode` / `section` / `classId`，`stableKey()` = `KCH|KXH`（缺失回退 `name|teacher`）。解析时清洗 `"null"` 字段、去重、教师去掉 `/工号` 后缀。课程自定义名存 `schedule_name_prefs`（键 `"$term|$stableKey"` → 自定义名），**不随登出清除**；`ScheduleUiState.displayName(course)` 供 UI 使用，颜色按 stableKey 取色。顶部「未排节次课程」「换课通知」折叠卡片与课程详情面板见 `ScheduleScreen.kt`。
+- **课表会话过期**：`ScheduleUiState.sessionValid` = `loggedIn && !sessionExpired`；过期态以 `sessionExpired` 覆盖首页顶部会话有效提示（黄色警示「会话已过期」，点击跳课表），账号信息页摘要同步显示已过期；课表过期横幅放在正常布局流中（周视图上方），不遮挡课程。
 - **校园卡**：登录走统一认证 SSO（`http://202.119.107.126/easytong_app/h5/h5FunctionList/SSO2H5`），etToken 从一卡通 H5 会话取。
 - **小组件**：`ElectricWidgetProvider`（RemoteViews），只能由系统 `APPWIDGET_UPDATE` 与内部 `updateAll()` 触发（已移除外部广播入口）。
 - **未移植的 XMillet 专有模块**：墓碑 / 进程 / 策略 / VM 层等与校园功能无关的部分未移植，保留 Nh 业务逻辑与控制器。

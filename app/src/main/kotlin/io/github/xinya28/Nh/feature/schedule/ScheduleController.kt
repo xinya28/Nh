@@ -48,6 +48,9 @@ data class ScheduleUiState(
     /** 会话过期，需要重新登录 */
     val sessionExpired: Boolean = false,
 ) {
+    /** 有效会话：本地有 Cookie 且未被服务端判定过期。 */
+    val sessionValid: Boolean get() = loggedIn && !sessionExpired
+
     fun coursesInWeek(week: Int): List<ScheduleCourse> = courses.filter { it.activeIn(week) }
 
     fun todayCourses(week: Int, dayOfWeek: Int): List<ScheduleCourse> =
@@ -105,6 +108,9 @@ class ScheduleController(context: Context) {
             fetchedAt = loaded.snap.fetchedAt,
             week = loaded.week,
             currentWeek = loaded.week,
+            error = if (loaded.loggedIn) state.error else null,
+            sessionExpired = if (loaded.loggedIn) state.sessionExpired else false,
+            notice = if (loaded.loggedIn) state.notice else null,
         )
         hasLoaded = true
         if (loaded.needAuto) refresh()

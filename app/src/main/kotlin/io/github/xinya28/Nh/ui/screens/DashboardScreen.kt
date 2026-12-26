@@ -302,6 +302,7 @@ fun DashboardScreen(
     val configured = authConfigured || cardConfigured || scheduleConfigured || electricConfigured
 
     val loggedIn = cardState.loggedIn || scheduleState.loggedIn
+    val scheduleExpired = scheduleConfigured && scheduleState.sessionExpired
     val casUser = remember(loggedIn, cardState.studentId, scheduleState.loggedIn) {
         authStore.casUser().ifBlank { cardStore.studentId() }
     }
@@ -360,21 +361,29 @@ fun DashboardScreen(
 
     val hero = when {
         !configured -> HeroStatus.NotConfigured
+        scheduleExpired -> HeroStatus.Expired
         loggedIn -> HeroStatus.LoggedIn
         else -> HeroStatus.LoggedOut
     }
     val heroTitle = when (hero) {
         HeroStatus.NotConfigured -> "未配置"
+        HeroStatus.Expired -> "会话已过期"
         HeroStatus.LoggedIn -> "已登录"
         HeroStatus.LoggedOut -> "未登录"
     }
     val heroBadge = when (hero) {
         HeroStatus.LoggedIn -> "NNU"
+        HeroStatus.Expired -> "已过期"
         HeroStatus.NotConfigured -> "未配置"
         HeroStatus.LoggedOut -> "未绑定"
     }
     val heroSubtitle = when (hero) {
         HeroStatus.NotConfigured -> "南师大 (NNU) 接口配置缺失"
+        HeroStatus.Expired -> if (cardState.loggedIn) {
+            "校园卡会话正常 · 统一身份认证已过期，点击重新登录"
+        } else {
+            "统一身份认证已过期 · 点击重新登录"
+        }
         HeroStatus.LoggedIn -> "统一身份认证 · 会话有效"
         HeroStatus.LoggedOut -> "点击登录 · 统一身份认证"
     }
@@ -414,8 +423,14 @@ fun DashboardScreen(
     val openElectricity: () -> Unit = remember { { latestOpenElectricity.value() } }
     val openApi: () -> Unit = remember { { latestOpenApi.value() } }
     val openWater: () -> Unit = remember { { latestOpenWater.value() } }
-    val openHero: () -> Unit = remember(loggedIn) {
-        { if (loggedIn) latestOpenSettings.value() else latestOpenCampusCard.value() }
+    val openHero: () -> Unit = remember(loggedIn, scheduleExpired) {
+        {
+            when {
+                scheduleExpired -> latestOpenSchedule.value()
+                loggedIn -> latestOpenSettings.value()
+                else -> latestOpenCampusCard.value()
+            }
+        }
     }
 
     PullToRefresh(

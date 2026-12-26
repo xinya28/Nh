@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.feature.auth.AuthSessionStore
+import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.feature.card.CardStore
+import io.github.xinya28.Nh.feature.schedule.ScheduleController
 import io.github.xinya28.Nh.ui.util.AnimatedItem
 import io.github.xinya28.Nh.ui.util.AnimatedNotice
 import io.github.xinya28.Nh.ui.util.BlurredBar
@@ -66,8 +68,11 @@ fun AccountScreen(
     onReplayOnboarding: () -> Unit,
 ) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val cardStore = remember { CardStore(context) }
     val authStore = remember { AuthSessionStore(context) }
+    val scheduleController = remember { ScheduleController.shared(appContext) }
+    val scheduleState = scheduleController.state
 
     val studentIdField = rememberTextFieldState(initialText = state.studentId)
     val nicknameField = rememberTextFieldState(initialText = state.nickname)
@@ -79,7 +84,8 @@ fun AccountScreen(
         mutableStateOf(cardStore.token().isNotBlank() && cardStore.accNum().isNotBlank())
     }
     var cardAccNum by remember { mutableStateOf(cardStore.accNum()) }
-    var scheduleLoggedIn by remember { mutableStateOf(authStore.scheduleLoggedIn()) }
+    val scheduleLoggedIn = scheduleState.loggedIn || authStore.scheduleLoggedIn()
+    val scheduleExpired = scheduleState.sessionExpired && scheduleLoggedIn
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
     val displayStudentId = state.studentId.ifBlank { cardStore.studentId() }
@@ -249,10 +255,10 @@ contentScrolledSignal = { scrollState.value > 0 },
                                     tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             },
-                            summary = if (scheduleLoggedIn) {
-                                "已登录 · 统一认证会话有效"
-                            } else {
-                                "未登录 · 在课表页使用统一身份认证登录"
+                            summary = when {
+                                scheduleExpired -> "已过期 · 请重新登录统一身份认证"
+                                scheduleLoggedIn -> "已登录 · 统一认证会话有效"
+                                else -> "未登录 · 在课表页使用统一身份认证登录"
                             },
                             onClick = {},
                         )
@@ -354,11 +360,12 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 text = "确认退出",
                                 onClick = {
                                     showLogoutConfirm = false
+                                    CardController.shared(appContext).logout()
+                                    ScheduleController.shared(appContext).logout()
                                     cardStore.logout()
                                     authStore.clearScheduleSession()
                                     cardLoggedIn = false
                                     cardAccNum = ""
-                                    scheduleLoggedIn = false
                                     actionFeedback = "已退出登录，本机会话已清除"
                                 },
                                 modifier = Modifier.weight(1f),

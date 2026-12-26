@@ -29,7 +29,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 主页顶部状态大卡（照搬 millet StatusCardMiuix）的三种状态。 */
-enum class HeroStatus { LoggedIn, LoggedOut, NotConfigured }
+enum class HeroStatus { LoggedIn, LoggedOut, Expired, NotConfigured }
 
 /**
  * 状态大卡：逐行照搬 millet screen/HomeScreenMiuix.kt 的 StatusCardMiuix：
@@ -62,6 +62,14 @@ fun StatusHeroCard(
             subColor = (if (isDark) Color(0xFFB8E8C5) else Color(0xFF164A29)).copy(alpha = 0.85f)
             tagBg = if (isDark) Color(0xFF315D3E) else Color(0xFFB8E8C5)
             tagContent = if (isDark) Color(0xFFB8E8C5) else Color(0xFF164A29)
+        }
+        HeroStatus.Expired -> {
+            bg = if (isDark) Color(0xFF3E2F1B) else Color(0xFFFFF0DB)
+            iconTint = Color(0xFFF5A623)
+            titleColor = if (isDark) Color.White else Color(0xFF7A4A00)
+            subColor = (if (isDark) Color(0xFFFFD8A8) else Color(0xFF7A4A00)).copy(alpha = 0.85f)
+            tagBg = if (isDark) Color(0xFF5C4321) else Color(0xFFFFDFA8)
+            tagContent = if (isDark) Color(0xFFFFD8A8) else Color(0xFF7A4A00)
         }
         HeroStatus.NotConfigured -> {
             bg = if (isDark) Color(0xFF3E2F1B) else Color(0xFFFFF0DB)
