@@ -79,6 +79,17 @@ class ScheduleController(context: Context) {
     /** 是否已读取过本地缓存（首页自动刷新复用，避免重复读盘重置当前周次）。 */
     private var hasLoaded = false
 
+    /**
+     * 最近一次会话探测/成功请求时间（毫秒）。
+     * ehallapp 会话空闲约 20–30 分钟即过期，因此前台每约 10 分钟发一次轻量请求保活。
+     */
+    @Volatile
+    private var lastSessionProbeAt = 0L
+
+    /** 同一时间只允许一个保活探测请求。 */
+    @Volatile
+    private var keepAliveInFlight = false
+
     /** 进入页面调用：读取缓存与配置，仅在缓存过期时自动刷新。读盘与解密放到 IO 线程，避免切页动画卡顿。 */
     suspend fun start() {
         val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -113,6 +124,8 @@ class ScheduleController(context: Context) {
             notice = if (loaded.loggedIn) state.notice else null,
         )
         hasLoaded = true
+        // 以最近一次快照/已有探测时间作为活动基线，避免启动后立刻触发保活。
+        lastSessionProbeAt = maxOf(lastSessionProbeAt, loaded.snap.fetchedAt, state.fetchedAt)
         if (loaded.needAuto) refresh()
     }
 
@@ -130,7 +143,72 @@ class ScheduleController(context: Context) {
         if (!state.loggedIn) return
         val now = System.currentTimeMillis()
         val fetchedAt = state.fetchedAt
-        if (fetchedAt <= 0L || now - fetchedAt > ScheduleStore.REFRESH_TTL_MS) refresh()
+        if (fetchedAt <= 0L || now - fetchedAt > ScheduleStore.REFRESH_TTL_MS) {
+            refresh()
+            return
+        }
+        // 数据缓存未过期：利用轻量 GET 触发 ehallapp 会话续期（或暴露真正过期），不改缓存/不显示刷新动画。
+        if (state.sessionExpired) return
+        val lastActivity = maxOf(lastSessionProbeAt, fetchedAt, state.fetchedAt)
+        if (now - lastActivity > SESSION_KEEPALIVE_INTERVAL_MS && !keepAliveInFlight) {
+            launchSessionKeepAlive()
+        }
+    }
+
+    /**
+     * 轻量会话保活：直接 GET 一个小接口（约 10 秒超时），成功即续期；
+     * 明确 AUTH_EXPIRED 时标记 sessionExpired；普通网络/接口错误只记日志。
+     * 异步执行并立即返回，避免阻塞首页其它数据刷新。
+     */
+    private fun launchSessionKeepAlive() {
+        if (keepAliveInFlight) return
+        keepAliveInFlight = true
+        lastSessionProbeAt = System.currentTimeMillis()
+        scope.launch {
+            try {
+                val ep = ApiConfigStore.resolve(appContext, ApiFeature.SCHEDULE).schedule
+                val path = ep.weekByDatePath.ifBlank {
+                    ep.currentTermPath.ifBlank { ep.timetablePath }
+                }
+                if (path.isBlank()) {
+                    AppLogger.w("Schedule", "会话保活跳过：未配置可探测路径")
+                    return@launch
+                }
+                val api = ScheduleApi(appContext)
+                val text = api.fetchText(ep, path, emptyMap(), timeoutMs = 10_000)
+                lastSessionProbeAt = System.currentTimeMillis()
+                AppLogger.i("Schedule", "会话保活成功 len=${text.length}")
+                if (state.sessionExpired) {
+                    state = state.copy(sessionExpired = false, error = null)
+                    refresh()
+                }
+            } catch (e: ScheduleFetchException) {
+                lastSessionProbeAt = System.currentTimeMillis()
+                if (e.sessionExpired) {
+                    AppLogger.w(
+                        "Schedule",
+                        "会话保活失败 sessionExpired=true msg=${e.message}",
+                    )
+                    state = state.copy(
+                        sessionExpired = true,
+                        error = e.message ?: "课表会话已过期，请重新登录",
+                    )
+                } else {
+                    AppLogger.w(
+                        "Schedule",
+                        "会话保活失败 sessionExpired=false msg=${e.message}",
+                    )
+                }
+            } catch (e: Exception) {
+                lastSessionProbeAt = System.currentTimeMillis()
+                AppLogger.w(
+                    "Schedule",
+                    "会话保活失败 sessionExpired=false error=${e::class.simpleName}",
+                )
+            } finally {
+                keepAliveInFlight = false
+            }
+        }
     }
 
     private data class Loaded(
@@ -164,7 +242,8 @@ class ScheduleController(context: Context) {
             state = state.copy(error = "请先登录统一身份认证")
             return
         }
-        state = state.copy(refreshing = true, error = null, notice = null, sessionExpired = false)
+        // 保留旧的 sessionExpired 直到成功或明确结果；避免一次断网就抹掉真实过期提示。
+        state = state.copy(refreshing = true, error = null, notice = null)
         scope.launch { doRefresh() }
     }
 
@@ -190,6 +269,7 @@ class ScheduleController(context: Context) {
             val adjusted = adjustCourses(courses, changes)
             val renames = nameStore.loadForTerm(term.term)
             val now = System.currentTimeMillis()
+            lastSessionProbeAt = now
             val snap = ScheduleSnapshot(
                 term = term.term,
                 termName = term.name,
@@ -226,10 +306,15 @@ class ScheduleController(context: Context) {
                 "课表刷新完成 raw=${courses.size} adjusted=${adjusted.size} changes=${changes.size} unscheduled=${unscheduled.size}",
             )
         } catch (e: ScheduleFetchException) {
+            AppLogger.w(
+                "Schedule",
+                "课表刷新失败 sessionExpired=${e.sessionExpired} msg=${e.message}",
+            )
             state = state.copy(
                 refreshing = false,
                 error = e.message ?: "课表获取失败",
-                sessionExpired = e.sessionExpired,
+                // 明确过期 → true；普通网络/接口失败 → 保持之前状态，不把断网误报成过期。
+                sessionExpired = if (e.sessionExpired) true else state.sessionExpired,
             )
         } catch (e: Exception) {
             state = state.copy(
@@ -407,6 +492,9 @@ class ScheduleController(context: Context) {
 
     companion object {
         const val MAX_WEEK = 20
+
+        /** 课表会话保活探测间隔：低于 ehallapp 约 20–30 分钟的空闲超时。 */
+        const val SESSION_KEEPALIVE_INTERVAL_MS = 10 * 60_000L
 
         @Volatile
         private var instance: ScheduleController? = null

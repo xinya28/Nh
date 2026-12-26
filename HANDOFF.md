@@ -201,6 +201,12 @@ io/github/xinya28/Nh/
 14. **生活用水码字段语义（官方 H5 已核实）**：UWC `data` 中 `ranValidTime` 是每个用水码的有效时间（分钟，实测 10080 = 7 天），`ranValidTimes` 是当前用水码的可用次数（实测 30），`ranGetTimes` 是今日剩余获取次数（实测 10，为 0 时不能再获取），`ranIntervalTime` 是两次获取的最小间隔（秒）。不要按 `/workspace/njnu-app-api` 旧文档把 `ranValidTimes` 当“今日剩余可获取次数”。
 15. **课程详情底部面板不要用 GlassBottomSheet**：`GlassBottomSheet` 在真机虚拟屏上会透明（与设置项玻璃下拉同类自采样问题）；现用不透明 Miuix `Card` 底部面板 + `AnimatedVisibility` 滑入/淡出动画（遵守减弱动效），底部内边距取 `bottomContentPadding` 避开悬浮底栏；地点为空不显示。
 
+16. **课表会话 Cookie 回写 / 静默 SSO 续期 / 网络错误与真正过期区分**：
+    - 直连请求使用 `DirectHttpClient.requestFollowing`（手动跟随 3xx、只累积目标 host 的 `Set-Cookie`），每次响应都会在分类前把 `Set-Cookie` 按名合并进 `AuthSessionStore`（加密键 `campusphere_cookies`，保留 `name=value; ...` 旧格式）；后台 `ScheduleWebViewFetcher` 结束前也会从 `CookieManager` 读回完整 serviceUrl 与根路径 Cookie 合并，并 `flush()`。登录弹窗完成时同样按完整 serviceUrl + 根路径合并读取。
+    - 会话分类用 `ScheduleParser.classifyResponse`：只有跳转到认证服务器/CAS 登录页、HTTP 401/403、或明确的登录页标记/认证关键词才判 `AUTH_EXPIRED`；空响应、网关 5xx HTML、非 JSON 文本归为 `TRANSIENT`，JSON code 非 0/1 归 `API_ERROR`。失败时先 WebView 同源 fetch 兜底（认证页不注入 fetch，等待 CAS 自动 SSO 回跳，取数后回写新 Cookie），只有直连或 WebView 明确确认过期才把首页/课表页置为“会话已过期”。
+    - 刷新失败为普通网络/接口错误时保留原 `sessionExpired` 状态，避免一次断网抹掉真实过期提示；日志只记录接口文件名、HTTP code、host、body 长度、分类结果与 Cookie 条数，禁止输出 Cookie 值或响应 body。
+    - 前台会话保活：ehallapp 会话空闲约 20–30 分钟即过期。`ScheduleController.ensureFresh()` 在课表缓存仍新鲜、已登录且距上次成功/探测超过 `SESSION_KEEPALIVE_INTERVAL_MS`（10 分钟）时，异步 GET `weekByDatePath`（空则退回 `currentTermPath`/`timetablePath`，10 秒超时）静默续期；同一时间只允许一个探测请求，不改缓存、不显示刷新动画；成功只更新探测时间（若此前 `sessionExpired` 则重新 `refresh()`），明确 `AUTH_EXPIRED` 才置 `sessionExpired=true` 并记日志 `会话保活失败 sessionExpired=true`，普通网络/接口错误仅记日志；已处于过期态时跳过自动保活，等待用户手动刷新/重新登录。保活仅在 App 进程活跃时有效，后台深度休眠后仍依赖重新登录/CAS SSO。
+
 ## 8. 验证方法（真机）
 
 **先在后台虚拟屏操作，不打扰主屏。**

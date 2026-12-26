@@ -124,10 +124,137 @@ class AuthSessionStore(context: Context) {
         scheduleCookies().isNotBlank() || casTicket().isNotBlank()
 
     fun saveScheduleSession(cookies: String) {
-        prefs.edit()
-            .putSecretString(KEY_SCHEDULE_COOKIES, cookies)
-            .putLong(KEY_SAVED_AT, System.currentTimeMillis())
-            .apply()
+        synchronized(COOKIE_LOCK) {
+            prefs.edit()
+                .putSecretString(KEY_SCHEDULE_COOKIES, cookies)
+                .putLong(KEY_SAVED_AT, System.currentTimeMillis())
+                .apply()
+        }
+    }
+
+    /**
+     * 合并响应头 Set-Cookie（每项是一行 "name=value; Path=/; Max-Age=..."）。
+     * - Max-Age <= 0 或 Expires 已过期：删除同名；
+     * - 同名替换、新名追加；忽略格式非法行；
+     * - 保留原有 cookie 顺序与整体字符串格式（name=value; name2=value2）。
+     * 不输出任何 cookie 值。
+     */
+    fun mergeSetCookies(setCookies: List<String>): Int {
+        if (setCookies.isEmpty()) return 0
+        synchronized(COOKIE_LOCK) {
+            val current = prefs.getSecretString(KEY_SCHEDULE_COOKIES, "").orEmpty()
+            val map = parseCookieHeader(current)
+            val before = map.size
+            var changed = false
+            for (line in setCookies) {
+                val parts = line.split(';')
+                val first = parts.firstOrNull()?.trim().orEmpty()
+                val idx = first.indexOf('=')
+                if (idx <= 0) continue
+                val name = first.substring(0, idx).trim()
+                val value = first.substring(idx + 1).trim()
+                if (name.isEmpty()) continue
+                var deleted = false
+                var expired = false
+                for (attr in parts.drop(1)) {
+                    val a = attr.trim()
+                    if (a.startsWith("Max-Age=", ignoreCase = true)) {
+                        val secs = a.substringAfter('=').trim().toLongOrNull()
+                        if (secs != null && secs <= 0) deleted = true
+                    } else if (a.startsWith("Expires=", ignoreCase = true)) {
+                        val exp = parseExpiry(a.substringAfter('=').trim())
+                        if (exp != null && exp < System.currentTimeMillis()) expired = true
+                    }
+                }
+                if (deleted || expired) {
+                    if (map.remove(name) != null) changed = true
+                } else if (value.isNotEmpty()) {
+                    val old = map[name]
+                    if (old == null) {
+                        map[name] = value
+                        changed = true
+                    } else if (old != value) {
+                        map[name] = value
+                        changed = true
+                    }
+                } else {
+                    // 空值无法直接使用，移除同名旧值
+                    if (map.remove(name) != null) changed = true
+                }
+            }
+            if (!changed && map.size == before) return 0
+            val merged = map.entries.joinToString("; ") { "${it.key}=${it.value}" }
+            prefs.edit()
+                .putSecretString(KEY_SCHEDULE_COOKIES, merged)
+                .putLong(KEY_SAVED_AT, System.currentTimeMillis())
+                .apply()
+            return map.size
+        }
+    }
+
+    /**
+     * 合并 Cookie 头字符串（WebView CookieManager 读回）。
+     * 同名替换、新名追加；不删除 header 中不存在的旧 cookie（可能只是某 path 子集）；
+     * 忽略空值与非法片段，不覆盖已有同名非空值。
+     */
+    fun mergeCookieHeader(header: String): Int {
+        if (header.isBlank()) return 0
+        synchronized(COOKIE_LOCK) {
+            val current = prefs.getSecretString(KEY_SCHEDULE_COOKIES, "").orEmpty()
+            val map = parseCookieHeader(current)
+            var changed = false
+            header.split(';').forEach { part ->
+                val kv = part.trim()
+                val idx = kv.indexOf('=')
+                if (idx <= 0) return@forEach
+                val name = kv.substring(0, idx).trim()
+                val value = kv.substring(idx + 1).trim()
+                if (name.isEmpty() || value.isEmpty()) return@forEach
+                val old = map[name]
+                if (old != value) {
+                    map[name] = value
+                    changed = true
+                }
+            }
+            if (!changed) return 0
+            val merged = map.entries.joinToString("; ") { "${it.key}=${it.value}" }
+            prefs.edit()
+                .putSecretString(KEY_SCHEDULE_COOKIES, merged)
+                .putLong(KEY_SAVED_AT, System.currentTimeMillis())
+                .apply()
+            return map.size
+        }
+    }
+
+    private fun parseCookieHeader(raw: String): LinkedHashMap<String, String> {
+        val map = LinkedHashMap<String, String>()
+        if (raw.isBlank()) return map
+        raw.split(';').forEach { part ->
+            val kv = part.trim()
+            val idx = kv.indexOf('=')
+            if (idx <= 0) return@forEach
+            val name = kv.substring(0, idx).trim()
+            val value = kv.substring(idx + 1).trim()
+            if (name.isNotEmpty() && value.isNotEmpty()) map[name] = value
+        }
+        return map
+    }
+
+    private fun parseExpiry(raw: String): Long? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        val formatters = listOf(
+            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME,
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd-MMM-yyyy HH:mm:ss zzz", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss Z", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd-MMM-yy HH:mm:ss zzz", java.util.Locale.ENGLISH),
+        )
+        for (f in formatters) {
+            val t = runCatching { java.time.ZonedDateTime.parse(text, f).toInstant().toEpochMilli() }.getOrNull()
+            if (t != null) return t
+        }
+        return null
     }
 
     /** 保存 CAS 登录得到的账号信息（ticket 可用于后续票据校验 / 会话标识）。 */
@@ -143,18 +270,22 @@ class AuthSessionStore(context: Context) {
     }
 
     fun clearScheduleSession() {
-        prefs.edit()
-            .remove(KEY_SCHEDULE_COOKIES)
-            .remove(KEY_CAS_USER)
-            .remove(KEY_CAS_TICKET)
-            .remove(KEY_CAS_ATTRS)
-            .remove(KEY_SAVED_AT)
-            .apply()
+        synchronized(COOKIE_LOCK) {
+            prefs.edit()
+                .remove(KEY_SCHEDULE_COOKIES)
+                .remove(KEY_CAS_USER)
+                .remove(KEY_CAS_TICKET)
+                .remove(KEY_CAS_ATTRS)
+                .remove(KEY_SAVED_AT)
+                .apply()
+        }
         // 同时清掉 WebView 里残留的 CAS Cookie / localStorage，避免退出后仍可用旧会话。
         WebSessionCleaner.clearAll()
     }
 
     companion object {
+        /** 同一进程内多个 AuthSessionStore 实例共享的合并锁，避免并发读改写覆盖。 */
+        private val COOKIE_LOCK = Any()
         private const val KEY_SCHEDULE_COOKIES = "campusphere_cookies"
         private const val KEY_CAS_USER = "cas_user"
         private const val KEY_CAS_TICKET = "cas_ticket"

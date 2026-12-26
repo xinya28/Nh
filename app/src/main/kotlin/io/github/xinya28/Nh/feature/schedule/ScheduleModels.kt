@@ -325,6 +325,8 @@ object ScheduleSource {
 /**
  * 解析 ehallapp wdkbMobile 接口返回（字段取自缓存样例，缺失字段容错）。
  */
+enum class ScheduleResponseKind { OK, AUTH_EXPIRED, API_ERROR, TRANSIENT }
+
 object ScheduleParser {
     private fun rows(body: String, key: String): List<JSONObject> {
         val root = JSONObject(body)
@@ -336,16 +338,108 @@ object ScheduleParser {
         return out
     }
 
-    /** 是否为「会话失效 / 返回了登录页」的响应。 */
-    fun looksLikeSessionExpired(body: String): Boolean {
-        val t = body.trim()
-        if (t.isEmpty()) return true
-        if (t.startsWith("<") || t.contains("authserver", ignoreCase = true) ||
-            t.contains("<html", ignoreCase = true)
+    /** 兼容旧调用：仅当 classifyResponse 确认是 AUTH_EXPIRED 才为 true。 */
+    fun looksLikeSessionExpired(body: String): Boolean =
+        classifyResponse(body, 200, "", null) == ScheduleResponseKind.AUTH_EXPIRED
+
+    /**
+     * 明确区分：课程数据正常 / 真正认证过期 / 接口业务错误 / 网络或网关暂时失败。
+     * 真正会话过期只认：重定向到 authserver/CAS 登录页、明确 CAS 登录标记、HTTP 401、
+     * 或 JSON code 401/403/认证关键词。ehallapp 返回的 HTTP 403 非 JSON 页通常是
+     * 带 $_ts 的 WAF/抗爬挑战页（http 403、https 412），归 TRANSIENT 交给 WebView 重试。
+     */
+    fun classifyResponse(
+        body: String?,
+        httpCode: Int,
+        finalUrl: String,
+        authLoginUrl: String? = null,
+    ): ScheduleResponseKind {
+        val t = body.orEmpty().trim()
+        val finalHost = UriHost.of(finalUrl)
+        val authHost = UriHost.of(authLoginUrl.orEmpty())
+        // 1) 被重定向到认证服务器 / CAS 登录路径
+        if (finalUrl.contains("authserver", ignoreCase = true) ||
+            finalUrl.contains("/cas/login", ignoreCase = true) ||
+            finalUrl.contains("cas/login", ignoreCase = true) ||
+            (authHost.isNotBlank() && finalHost.isNotBlank() && finalHost == authHost)
+        ) return ScheduleResponseKind.AUTH_EXPIRED
+        // 2) body 含明确 CAS 登录页标记
+        if (t.isNotEmpty() && hasAuthMarkup(t)) return ScheduleResponseKind.AUTH_EXPIRED
+
+        // 3) JSON 响应
+        val root = if (t.startsWith("{") || t.startsWith("[")) runCatching { JSONObject(t) }.getOrNull() else null
+        if (root != null) {
+            val code = root.optString("code", "").trim()
+            val msg = listOf(
+                root.optString("message", ""),
+                root.optString("msg", ""),
+                root.optString("error", ""),
+                root.optString("errorMessage", ""),
+            ).joinToString(" ").lowercase()
+            if (code == "401" || code == "403" || containsAuthKeyword(msg)) {
+                return ScheduleResponseKind.AUTH_EXPIRED
+            }
+            if (code.isEmpty() || code == "0" || code == "1") return ScheduleResponseKind.OK
+            return ScheduleResponseKind.API_ERROR
+        }
+        if (t.startsWith("[") && runCatching { org.json.JSONArray(t) }.isSuccess) {
+            // 合法 JSON 数组但不是课表对象结构，属于接口返回异常而非认证过期
+            return ScheduleResponseKind.API_ERROR
+        }
+        // 4) 非 JSON（HTML/文本）：仅 HTTP 401 视为认证过期；
+        //    HTTP 403 且非认证标记/非 JSON 常见于 WAF 挑战页，归暂时性失败；
+        //    空响应、5xx、网关/维护页同样归 TRANSIENT。
+        if (httpCode == 401) return ScheduleResponseKind.AUTH_EXPIRED
+        return ScheduleResponseKind.TRANSIENT
+    }
+
+    /** 判断是否像 ehallapp 的 WAF/抗爬挑战页（仅用于日志标注，不改变分类枚举）。 */
+    fun looksLikeWafChallenge(body: String?): Boolean {
+        val t = body.orEmpty()
+        if (t.isBlank()) return false
+        val s = t.trimStart()
+        if (s.startsWith("{") || s.startsWith("[")) return false
+        if (hasAuthMarkup(t)) return false
+        val lower = t.lowercase()
+        if (lower.contains("\$_ts") || lower.contains("\$ts") || lower.contains("_ts=") ||
+            lower.contains("window._ts") || lower.contains("challenge") ||
+            lower.contains("waf") || lower.contains("412")
         ) return true
-        val root = runCatching { JSONObject(t) }.getOrNull() ?: return true
-        val code = root.optString("code", "")
-        return code.isNotBlank() && code != "0" && code != "1"
+        return looksLikeHtmlPage(t)
+    }
+
+    private fun looksLikeHtmlPage(body: String): Boolean {
+        val head = body.trimStart().take(400).lowercase()
+        return head.startsWith("<!doctype html") || head.startsWith("<html") ||
+            head.contains("<script") || head.contains("<body") || head.contains("<head")
+    }
+
+    private fun hasAuthMarkup(body: String): Boolean {
+        val lower = body.lowercase()
+        return lower.contains("authserver") ||
+            lower.contains("/authserver/login") ||
+            body.contains("统一身份认证") ||
+            lower.contains("name=\"execution\"") ||
+            lower.contains("name='execution'") ||
+            lower.contains("id=\"casloginform\"") ||
+            lower.contains("id='casloginform'") ||
+            lower.contains("casloginform")
+    }
+
+    private fun containsAuthKeyword(msg: String): Boolean {
+        if (msg.isBlank()) return false
+        val keywords = listOf(
+            "未登录", "登录", "认证", "过期", "失效", "重新登录",
+            "unauthorized", "session expired", "session_expired", "sessionexpired",
+            "not logged in", "login required", "please login", "please log in",
+        )
+        return keywords.any { msg.contains(it) }
+    }
+
+    private object UriHost {
+        fun of(url: String): String = runCatching {
+            java.net.URI(url.trim()).host.orEmpty().lowercase().removePrefix("www.")
+        }.getOrDefault("")
     }
 
     /** cxdqxnxq.do → (DM, MC, XNDM, XQDM) */

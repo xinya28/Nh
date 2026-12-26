@@ -264,7 +264,12 @@ fun UnifiedAuthWebViewDialog(
     fun logDiag(wv: WebView) {
         wv.evaluateJavascript(probeScript) { raw ->
             val text = runCatching { JSONTokener(raw).nextValue() as? String ?: "" }.getOrDefault("")
-            Log.i(TAG, "diag ${text.take(300)}")
+            // 脱敏 href 中的 query（可能含 ticket），再截断记录。
+            val safe = text.replace(
+                Regex("\"href\":\"[^\"]*\""),
+                "\"href\":\"…\"",
+            )
+            Log.i(TAG, "diag ${safe.take(300)}")
         }
     }
 
@@ -326,9 +331,28 @@ fun UnifiedAuthWebViewDialog(
         if (scheduleHost.isBlank() || host != scheduleHost) return
         if (host.contains("authserver") || href.contains("authserver")) return
         val cm = CookieManager.getInstance()
-        val cookie = runCatching { cm.getCookie(scheduleCookieUrl) }.getOrNull().orEmpty()
-            .ifBlank { runCatching { cm.getCookie("https://$scheduleHost") }.getOrNull().orEmpty() }
-        if (cookie.isBlank() || !cookie.contains("=")) return
+        val serviceUrl = endpoints.scheduleServiceUrl.trim().ifBlank { scheduleCookieUrl }
+        val merged = LinkedHashMap<String, String>()
+        fun addCookies(raw: String?) {
+            raw.orEmpty().split(';').forEach { part ->
+                val kv = part.trim()
+                val idx = kv.indexOf('=')
+                if (idx <= 0) return@forEach
+                val name = kv.substring(0, idx).trim()
+                val value = kv.substring(idx + 1).trim()
+                if (name.isNotEmpty() && value.isNotEmpty() && !merged.containsKey(name)) {
+                    merged[name] = value
+                }
+            }
+        }
+        // 优先完整 serviceUrl（匹配 jwapp path 的会话 Cookie），再补根路径的其它名字。
+        addCookies(runCatching { cm.getCookie(serviceUrl) }.getOrNull())
+        addCookies(runCatching { cm.getCookie("http://$scheduleHost/") }.getOrNull())
+        addCookies(runCatching { cm.getCookie("https://$scheduleHost/") }.getOrNull())
+        runCatching { cm.flush() }
+        if (merged.isEmpty()) return
+        val cookie = merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        Log.i(TAG, "schedule cookies ready count=${merged.size}")
         completed = true
         status = "已获取课表登录会话"
         onResult(AuthWebResult(cookies = cookie))

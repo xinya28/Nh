@@ -31,6 +31,9 @@ data class DirectHttpResponse(
     val code: Int,
     val body: String,
     val usedNetwork: Network?,
+    val finalUrl: String = "",
+    val headers: Map<String, List<String>> = emptyMap(),
+    val setCookies: List<String> = emptyList(),
 )
 
 /**
@@ -192,12 +195,169 @@ class DirectHttpClient(
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            return DirectHttpResponse(code, text, network)
+            val respHeaders = collectHeaders(conn)
+            val setCookies = respHeaders.entries
+                .filter { it.key.equals("set-cookie", ignoreCase = true) }
+                .flatMap { it.value }
+            return DirectHttpResponse(
+                code = code,
+                body = text,
+                usedNetwork = network,
+                finalUrl = conn.url.toString(),
+                headers = respHeaders,
+                setCookies = setCookies,
+            )
         } catch (e: IOException) {
             throw DirectNetworkException(DirectNetworkError.IO, "请求失败 ${e.message}", e)
         } finally {
             conn.disconnect()
         }
+    }
+
+    /**
+     * 仅供 ScheduleApi 使用的 GET：禁用自动重定向，自行跟随 3xx（最多 [maxRedirects] 次）。
+     * - 解析相对 Location；307/308 与 301/302 一律保持 GET；
+     * - 只对同 host（原始请求 host）的跳转携带并合并 Cookie；
+     * - 只累积原始 host 响应中的 Set-Cookie（不混入 authserver 等跨 host 的 Cookie）。
+     */
+    fun requestFollowing(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        maxRedirects: Int = 5,
+    ): DirectHttpResponse {
+        val targetHost = runCatching { URL(url).host.orEmpty().lowercase() }.getOrDefault("")
+        val cookieJar = LinkedHashMap<String, String>()
+        headers.entries.firstOrNull { it.key.equals("Cookie", ignoreCase = true) }?.value?.let { raw ->
+            parseCookiePairs(raw, cookieJar)
+        }
+        val accumulated = ArrayList<String>()
+        var current = URL(url)
+        var hops = 0
+        try {
+            while (true) {
+                val conn = newUrlConnection(current)
+                try {
+                    conn.instanceFollowRedirects = false
+                    conn.requestMethod = "GET"
+                    headers.forEach { (k, v) ->
+                        if (!k.equals("Cookie", ignoreCase = true)) conn.setRequestProperty(k, v)
+                    }
+                    val sameHost = current.host.orEmpty().lowercase() == targetHost
+                    if (sameHost && cookieJar.isNotEmpty()) {
+                        conn.setRequestProperty(
+                            "Cookie",
+                            cookieJar.entries.joinToString("; ") { "${it.key}=${it.value}" },
+                        )
+                    }
+                    val code = conn.responseCode
+                    val respHeaders = collectHeaders(conn)
+                    val setCookies = respHeaders.entries
+                        .filter { it.key.equals("set-cookie", ignoreCase = true) }
+                        .flatMap { it.value }
+                    if (sameHost && setCookies.isNotEmpty()) {
+                        accumulated.addAll(setCookies)
+                        applySetCookiesToJar(setCookies, cookieJar)
+                    }
+                    if (code in 300..399 && code != 304) {
+                        val location = conn.getHeaderField("Location")
+                        val stream = conn.errorStream
+                        runCatching { stream?.close() }
+                        if (!location.isNullOrBlank()) {
+                            hops++
+                            if (hops > maxRedirects) {
+                                throw DirectNetworkException(
+                                    DirectNetworkError.IO,
+                                    "重定向次数过多（> $maxRedirects）",
+                                )
+                            }
+                            current = URL(current, location)
+                            continue
+                        }
+                    }
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    return DirectHttpResponse(
+                        code = code,
+                        body = text,
+                        usedNetwork = network,
+                        finalUrl = current.toString(),
+                        headers = respHeaders,
+                        setCookies = accumulated.toList(),
+                    )
+                } finally {
+                    conn.disconnect()
+                }
+            }
+        } catch (e: DirectNetworkException) {
+            throw e
+        } catch (e: IOException) {
+            throw DirectNetworkException(DirectNetworkError.IO, "请求失败 ${e.message}", e)
+        } catch (e: Exception) {
+            throw DirectNetworkException(DirectNetworkError.IO, "请求失败 ${e.message}", e)
+        }
+    }
+
+    private fun collectHeaders(conn: HttpURLConnection): Map<String, List<String>> {
+        val raw = runCatching { conn.headerFields }.getOrNull().orEmpty()
+        val out = LinkedHashMap<String, MutableList<String>>()
+        for ((key, values) in raw) {
+            if (key == null || values == null) continue
+            val list = out.getOrPut(key) { ArrayList() }
+            list.addAll(values.filterNotNull())
+        }
+        return out
+    }
+
+    private fun parseCookiePairs(raw: String, out: MutableMap<String, String>) {
+        raw.split(';').forEach { part ->
+            val kv = part.trim()
+            val idx = kv.indexOf('=')
+            if (idx <= 0) return@forEach
+            val name = kv.substring(0, idx).trim()
+            val value = kv.substring(idx + 1).trim()
+            if (name.isNotEmpty() && value.isNotEmpty()) out[name] = value
+        }
+    }
+
+    private fun applySetCookiesToJar(setCookies: List<String>, jar: MutableMap<String, String>) {
+        for (line in setCookies) {
+            val parts = line.split(';')
+            val first = parts.firstOrNull()?.trim().orEmpty()
+            val idx = first.indexOf('=')
+            if (idx <= 0) continue
+            val name = first.substring(0, idx).trim()
+            val value = first.substring(idx + 1).trim()
+            if (name.isEmpty()) continue
+            var deleted = false
+            var expired = false
+            for (attr in parts.drop(1)) {
+                val a = attr.trim()
+                if (a.startsWith("Max-Age=", ignoreCase = true)) {
+                    val secs = a.substringAfter('=').trim().toLongOrNull()
+                    if (secs != null && secs <= 0) deleted = true
+                } else if (a.startsWith("Expires=", ignoreCase = true)) {
+                    val exp = parseCookieExpiry(a.substringAfter('=').trim())
+                    if (exp != null && exp < System.currentTimeMillis()) expired = true
+                }
+            }
+            if (deleted || expired || value.isEmpty()) jar.remove(name) else jar[name] = value
+        }
+    }
+
+    private fun parseCookieExpiry(raw: String): Long? {
+        val text = raw.trim().ifEmpty { return null }
+        val formatters = listOf(
+            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME,
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd-MMM-yyyy HH:mm:ss zzz", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss Z", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("EEE, dd-MMM-yy HH:mm:ss zzz", java.util.Locale.ENGLISH),
+        )
+        for (f in formatters) {
+            val t = runCatching { java.time.ZonedDateTime.parse(text, f).toInstant().toEpochMilli() }.getOrNull()
+            if (t != null) return t
+        }
+        return null
     }
 
     fun get(url: String, headers: Map<String, String> = emptyMap()): DirectHttpResponse =
