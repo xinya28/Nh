@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.ui.icons.AppSymbol
@@ -25,9 +26,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Next
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -99,12 +97,12 @@ fun StatusHeroCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .offset(27.dp, 31.dp),
+                        .padding(end = 14.dp, bottom = 10.dp),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
                     Icon(
-                        modifier = Modifier.size(110.dp),
-                        imageVector = if (status == HeroStatus.LoggedIn) AppSymbol.Check else AppSymbol.AuthCheck,
+                        modifier = Modifier.size(84.dp),
+                        imageVector = if (status == HeroStatus.LoggedIn) XMilletIcons.StatusOkOutline else AppSymbol.AuthCheck,
                         tint = iconTint,
                         contentDescription = null,
                     )
@@ -163,11 +161,14 @@ private fun Color.luminance(): Float =
     (0.2126f * red * red + 0.7152f * green * green + 0.0722f * blue * blue)
 
 /**
- * 并排数据小卡：逐行照搬 millet screen/HomeScreenMiuix.kt 的 DataSummaryCard：
- * Card + Tilt 按压反馈、Box(padding 16.dp)、标题 14sp Medium、
- * 数值行「26sp Bold + 12sp Medium 单位（底部 3dp 对齐）」、右上 16dp Next 箭头。
+ * 并排数据小卡：沿用 millet DataSummaryCard 的卡片风格（Card + Tilt 按压反馈、
+ * Box(padding 16.dp)、标题 14sp Medium、数值行「26sp Bold + 12sp Medium 单位」），
+ * 去掉右上 Next 箭头，整卡仍可点击；支持可选副文本与自定义数值字号/行数。
  *
  * @param unit 非空时与数值同一行显示；数值本身已带单位（如「¥12.34」）可传 null。
+ * @param summary 非空时在数值下方显示一行/两行精简说明（12sp）。
+ * @param valueFontSize 数值字号，较长文本（如课程名、水码）可适当缩小。
+ * @param valueMaxLines 数值最大行数，默认 1 行。
  */
 @Composable
 fun DataSummaryCard(
@@ -176,11 +177,12 @@ fun DataSummaryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     unit: String? = null,
+    summary: String? = null,
+    valueFontSize: TextUnit = 26.sp,
+    valueMaxLines: Int = 1,
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
+        modifier = modifier.fillMaxWidth(),
         onClick = onClick,
         showIndication = true,
         pressFeedbackType = PressFeedbackType.Tilt,
@@ -190,7 +192,10 @@ fun DataSummaryCard(
                 .fillMaxWidth()
                 .padding(16.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = title,
                     fontSize = 14.sp,
@@ -203,10 +208,13 @@ fun DataSummaryCard(
                 ) {
                     Text(
                         text = value,
-                        fontSize = 26.sp,
+                        modifier = Modifier.weight(1f, fill = false),
+                        fontSize = valueFontSize,
+                        lineHeight = if (valueMaxLines > 1) (valueFontSize.value * 1.2f).sp else TextUnit.Unspecified,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = valueMaxLines,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (!unit.isNullOrEmpty()) {
                         Text(
@@ -218,15 +226,17 @@ fun DataSummaryCard(
                         )
                     }
                 }
+                if (!summary.isNullOrBlank()) {
+                    Text(
+                        text = summary,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Icon(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(16.dp),
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next),
-                contentDescription = null,
-                tint = colorScheme.onSurfaceVariantActions,
-            )
         }
     }
 }
