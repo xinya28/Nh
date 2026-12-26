@@ -10,6 +10,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +53,7 @@ import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -140,9 +150,12 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
@@ -170,7 +183,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(scrollState, overscrollEffect = null)
                 .padding(top = padding.calculateTopPadding())
-                .padding(top = 4.dp, bottom = 28.dp),
+                .padding(top = 4.dp, bottom = bottomInset + 28.dp),
         ) {
             AnimatedItem(index = 0) {
                 MiuixSettingsGroup(title = "已声明权限") {
@@ -183,34 +196,18 @@ contentScrolledSignal = { scrollState.value > 0 },
                         )
                     }
                     permissions.forEach { (label, granted) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (granted) AppSymbol.Check else AppSymbol.Privacy,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = if (granted) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = label,
-                                    fontSize = 15.sp,
-                                    color = MiuixTheme.colorScheme.onSurface,
+                        BasicComponent(
+                            title = label,
+                            summary = if (granted) "已授权" else "未授权",
+                            startAction = {
+                                Icon(
+                                    imageVector = if (granted) AppSymbol.Check else AppSymbol.Privacy,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                    tint = MiuixTheme.colorScheme.onSurface,
                                 )
-                                Text(
-                                    text = if (granted) "已授权" else "未授权",
-                                    fontSize = 12.sp,
-                                    color = if (granted) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                                )
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             }

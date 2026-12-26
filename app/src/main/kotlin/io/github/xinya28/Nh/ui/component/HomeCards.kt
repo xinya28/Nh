@@ -20,13 +20,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.xinya28.Nh.ui.icons.AppSymbol
+import io.github.xinya28.Nh.ui.theme.isInDarkTheme
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 主页顶部状态大卡（照搬 millet StatusCardMiuix）的三种状态。 */
@@ -35,8 +36,8 @@ enum class HeroStatus { LoggedIn, LoggedOut, Expired, NotConfigured }
 /**
  * 状态大卡：逐行照搬 millet screen/HomeScreenMiuix.kt 的 StatusCardMiuix：
  * 标题 22sp SemiBold、副标题 12sp + StatusTagMiuix 徽标、Spacer(28.dp)、
- * 左下模式文案 12sp Medium（padding 16/12）、右下 110dp 超出裁切的状态图标
- * （BottomEnd + offset 27/31，由 Card 圆角裁剪），文字区右侧预留 100dp。
+ * 左下模式文案 12sp Medium、右下 110dp 超出裁切的状态图标
+ * （BottomEnd + offset 27/31，由 Card 圆角裁剪），仅副标题右侧预留 100dp 避让图标。
  */
 @Composable
 fun StatusHeroCard(
@@ -48,8 +49,7 @@ fun StatusHeroCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MiuixTheme.colorScheme
-    val isDark = scheme.background.luminance() < 0.5f
+    val isDark = isInDarkTheme()
     val bg: Color
     val iconTint: Color
     val titleColor: Color
@@ -57,7 +57,14 @@ fun StatusHeroCard(
     val tagBg: Color
     val tagContent: Color
     when (status) {
-        HeroStatus.LoggedIn -> {
+        HeroStatus.LoggedIn -> if (isDynamicColor) {
+            bg = colorScheme.secondaryContainerVariant
+            iconTint = colorScheme.primary.copy(alpha = 0.8f)
+            titleColor = colorScheme.onSecondaryContainerVariant
+            subColor = colorScheme.onSecondaryContainerVariant.copy(alpha = 0.85f)
+            tagBg = colorScheme.primary
+            tagContent = colorScheme.onPrimary
+        } else {
             bg = if (isDark) Color(0xFF1A3825) else Color(0xFFDFFAE4)
             iconTint = Color(0xFF36D167)
             titleColor = if (isDark) Color.White else Color(0xFF164A29)
@@ -73,29 +80,29 @@ fun StatusHeroCard(
             tagBg = if (isDark) Color(0xFF5C4321) else Color(0xFFFFDFA8)
             tagContent = if (isDark) Color(0xFFFFD8A8) else Color(0xFF7A4A00)
         }
-        HeroStatus.NotConfigured -> {
-            bg = if (isDark) Color(0xFF3E2F1B) else Color(0xFFFFF0DB)
-            iconTint = Color(0xFFF5A623)
-            titleColor = if (isDark) Color.White else Color(0xFF7A4A00)
-            subColor = (if (isDark) Color(0xFFFFD8A8) else Color(0xFF7A4A00)).copy(alpha = 0.85f)
-            tagBg = if (isDark) Color(0xFF5C4321) else Color(0xFFFFDFA8)
-            tagContent = if (isDark) Color(0xFFFFD8A8) else Color(0xFF7A4A00)
-        }
-        HeroStatus.LoggedOut -> {
-            bg = scheme.surfaceContainer
-            iconTint = scheme.onSurfaceVariantSummary.copy(alpha = 0.5f)
-            titleColor = scheme.onSurface
-            subColor = scheme.onSurfaceVariantSummary.copy(alpha = 0.85f)
-            tagBg = scheme.surfaceContainerHigh
-            tagContent = scheme.onSurfaceVariantSummary
+        HeroStatus.LoggedOut, HeroStatus.NotConfigured -> if (isDynamicColor) {
+            bg = colorScheme.errorContainer
+            iconTint = colorScheme.error.copy(alpha = 0.85f)
+            titleColor = colorScheme.onErrorContainer
+            subColor = colorScheme.onErrorContainer.copy(alpha = 0.85f)
+            tagBg = colorScheme.errorContainer
+            tagContent = colorScheme.onErrorContainer
+        } else {
+            bg = if (isDark) Color(0xFF310808) else Color(0xFFF8E2E2)
+            iconTint = Color(0xFFF72727)
+            titleColor = if (isDark) Color.White else Color(0xFFBA1A1A)
+            subColor = (if (isDark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A)).copy(alpha = 0.85f)
+            tagBg = if (isDark) Color(0xFF601410) else Color(0xFFFFDAD6)
+            tagContent = if (isDark) Color(0xFFFFDAD6) else Color(0xFFBA1A1A)
         }
     }
 
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.defaultColors(color = bg, contentColor = titleColor),
-        pressFeedbackType = PressFeedbackType.Tilt,
         onClick = onClick,
+        showIndication = true,
+        pressFeedbackType = PressFeedbackType.Tilt,
     ) {
         Box(
             modifier = Modifier.fillMaxWidth(),
@@ -110,7 +117,7 @@ fun StatusHeroCard(
             ) {
                 Icon(
                     modifier = Modifier.size(110.dp),
-                    imageVector = if (status == HeroStatus.LoggedIn) XMilletIcons.StatusOkOutline else AppSymbol.AuthCheck,
+                    imageVector = if (status == HeroStatus.LoggedIn) XMilletIcons.StatusOkOutline else XMilletIcons.StatusErrorOutline,
                     tint = iconTint,
                     contentDescription = null,
                 )
@@ -118,7 +125,7 @@ fun StatusHeroCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 14.dp, end = 100.dp, bottom = 12.dp),
+                    .padding(start = 16.dp, top = 14.dp, bottom = 12.dp),
             ) {
                 Text(
                     text = title,
@@ -134,6 +141,7 @@ fun StatusHeroCard(
                         fontSize = 12.sp,
                         color = subColor,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.width(6.dp))
                     StatusTagMiuix(
@@ -146,17 +154,17 @@ fun StatusHeroCard(
                 Spacer(Modifier.height(14.dp))
                 Text(
                     text = subtitle,
+                    modifier = Modifier.padding(end = 100.dp),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = subColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
 }
-
-private fun Color.luminance(): Float =
-    (0.2126f * red * red + 0.7152f * green * green + 0.0722f * blue * blue)
 
 /**
  * 并排数据小卡：沿用 millet DataSummaryCard 的卡片风格（Card + Tilt 按压反馈、

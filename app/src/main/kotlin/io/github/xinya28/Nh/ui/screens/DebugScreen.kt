@@ -5,6 +5,15 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +103,8 @@ fun DebugScreen(onBack: () -> Unit) {
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
     val dark = isInDarkTheme()
 
     val doExport: () -> Unit = {
@@ -132,6 +143,7 @@ fun DebugScreen(onBack: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MiuixTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
@@ -159,7 +171,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(scrollState, overscrollEffect = null)
                 .padding(top = padding.calculateTopPadding())
-                .padding(top = 4.dp, bottom = 28.dp),
+                .padding(top = 4.dp, bottom = bottomInset + 28.dp),
         ) {
             AnimatedItem(index = 0) {
                 Column {

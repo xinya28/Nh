@@ -77,6 +77,7 @@ import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
 import io.github.xinya28.Nh.ui.component.StatusTagMiuix
 import io.github.xinya28.Nh.ui.component.effect.BgEffectBackground
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
+import io.github.xinya28.Nh.ui.component.XMilletIcons
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
@@ -313,7 +314,7 @@ private fun AboutMainPage(
     // 避免静态首屏白白多付一层离屏渲染。
     val recordBarBackdrop by remember {
         derivedStateOf {
-            scrollProgressState.value > 0f
+            scrollProgressState.value > 0f || lazyListState.canScrollBackward
         }
     }
     // 三段错峰窗口：版本号 5%→20%、标题 20%→35%、图标 35%→50%，到占位项的一半时收满。
@@ -590,7 +591,7 @@ private fun AboutMainPage(
                         BasicComponent(
                             startAction = {
                                 Icon(
-                                    imageVector = AppSymbol.Info,
+                                    imageVector = XMilletIcons.AndroidHead,
                                     contentDescription = null,
                                     modifier = Modifier
                                         .padding(end = 8.dp)

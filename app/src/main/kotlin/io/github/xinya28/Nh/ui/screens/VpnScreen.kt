@@ -8,6 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -292,6 +295,8 @@ fun VpnScreen(onBack: () -> Unit) {
     val canDisconnect = phase == VpnPhase.CONNECTED ||
         phase == VpnPhase.CONNECTING || phase == VpnPhase.ERROR
 
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
     Scaffold(
         containerColor = MiuixTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
@@ -327,7 +332,7 @@ fun VpnScreen(onBack: () -> Unit) {
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(
                     top = padding.calculateTopPadding(),
-                    bottom = 28.dp,
+                    bottom = bottomInset + 28.dp,
                 ),
                 overscrollEffect = null,
             ) {

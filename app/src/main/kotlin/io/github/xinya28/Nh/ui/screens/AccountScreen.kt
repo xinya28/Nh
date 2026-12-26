@@ -6,6 +6,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,8 +48,8 @@ import io.github.xinya28.Nh.ui.util.AnimatedNotice
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
+import io.github.xinya28.Nh.ui.component.MiuixConfirmDialog
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.basic.Button as Button
 import top.yukonga.miuix.kmp.basic.TextField as TextField
@@ -97,10 +106,13 @@ fun AccountScreen(
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MiuixTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
             topBar = {
                 BlurredBar(backdrop, blurActive) {
                     MilletTopAppBar(
@@ -128,7 +140,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(scrollState, overscrollEffect = null)
                     .padding(top = padding.calculateTopPadding())
-                    .padding(top = 8.dp, bottom = 28.dp),
+                    .padding(top = 8.dp, bottom = bottomInset + 28.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 // ---------- 顶部账号卡片 ----------
@@ -309,72 +321,23 @@ contentScrolledSignal = { scrollState.value > 0 },
             }
         }
 
-        // 页内确认遮罩：miuix 无对应可用组件（Miuix OverlayDialog 真机不显示），Foundation 最小封装
-        if (showLogoutConfirm) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { showLogoutConfirm = false },
-                contentAlignment = Alignment.Center,
-            ) {
-                Card(
-                    modifier = Modifier
-                        .padding(24.dp)
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { },
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = "退出登录？",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "将清除本机保存的校园卡会话（Token / 账号）与统一认证会话，账号与其它设置不受影响，下次使用对应功能时需重新登录。",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            TextButton(
-                                text = "取消",
-                                onClick = { showLogoutConfirm = false },
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                text = "确认退出",
-                                onClick = {
-                                    showLogoutConfirm = false
-                                    CardController.shared(appContext).logout()
-                                    ScheduleController.shared(appContext).logout()
-                                    cardStore.logout()
-                                    authStore.clearScheduleSession()
-                                    cardLoggedIn = false
-                                    cardAccNum = ""
-                                    actionFeedback = "已退出登录，本机会话已清除"
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        MiuixConfirmDialog(
+        show = showLogoutConfirm,
+        title = "退出登录？",
+        message = "将清除本机保存的校园卡会话（Token / 账号）与统一认证会话，账号与其它设置不受影响，下次使用对应功能时需重新登录。",
+        confirmText = "确认退出",
+        dismissText = "取消",
+        onConfirm = {
+            showLogoutConfirm = false
+            CardController.shared(appContext).logout()
+            ScheduleController.shared(appContext).logout()
+            cardStore.logout()
+            authStore.clearScheduleSession()
+            cardLoggedIn = false
+            cardAccNum = ""
+            actionFeedback = "已退出登录，本机会话已清除"
+        },
+        onDismiss = { showLogoutConfirm = false },
+        )
     }
 }

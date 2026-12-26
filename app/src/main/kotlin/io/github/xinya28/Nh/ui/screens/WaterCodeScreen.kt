@@ -9,6 +9,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,6 +138,8 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
     val busy = state.loading || state.acquiring
     val needAcquire = code == null && !busy && state.needAcquire && state.error == null
 
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MiuixTheme.colorScheme.background,
@@ -172,7 +177,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(
                             top = padding.calculateTopPadding() + 12.dp,
-                            bottom = 28.dp,
+                            bottom = bottomInset + 28.dp,
                         ),
                         overscrollEffect = null,
                     ) {
@@ -207,7 +212,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(
                             top = padding.calculateTopPadding() + 12.dp,
-                            bottom = 28.dp,
+                            bottom = bottomInset + 28.dp,
                         ),
                         overscrollEffect = null,
                     ) {

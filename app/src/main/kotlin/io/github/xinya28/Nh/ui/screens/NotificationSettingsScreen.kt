@@ -10,6 +10,15 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +39,7 @@ import io.github.xinya28.Nh.ui.util.AnimatedItem
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
+import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference as SwitchPreference
@@ -87,9 +97,12 @@ fun NotificationSettingsScreen(
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
@@ -117,7 +130,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(scrollState, overscrollEffect = null)
                 .padding(top = padding.calculateTopPadding())
-                .padding(top = 4.dp, bottom = 28.dp),
+                .padding(top = 4.dp, bottom = bottomInset + 28.dp),
         ) {
             AnimatedItem(index = 0) {
                 MiuixSettingsGroup(title = "通知与提醒") {
@@ -199,8 +212,9 @@ contentScrolledSignal = { scrollState.value > 0 },
                             extras.edit().putBoolean(NOTIF_KEY_LOW_BATTERY_ENABLED, it).apply()
                         },
                     )
-                    ArrowPreference(
+                    MilletDropdownPreference(
                         title = "电量低提醒阈值",
+                        summary = "当前：剩余 $threshold% 时提醒",
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Electricity,
@@ -209,10 +223,10 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "当前：剩余 $threshold% 时提醒",
-                        onClick = {
-                            val idx = NOTIF_THRESHOLD_OPTIONS.indexOf(threshold).let { if (it < 0) 0 else it }
-                            val next = NOTIF_THRESHOLD_OPTIONS[(idx + 1) % NOTIF_THRESHOLD_OPTIONS.size]
+                        items = NOTIF_THRESHOLD_OPTIONS.map { "剩余 $it% 时提醒" },
+                        selectedIndex = NOTIF_THRESHOLD_OPTIONS.indexOf(threshold).coerceAtLeast(0),
+                        onSelectedIndexChange = { idx ->
+                            val next = NOTIF_THRESHOLD_OPTIONS.getOrElse(idx) { threshold }
                             threshold = next
                             extras.edit().putInt(NOTIF_KEY_LOW_BATTERY_THRESHOLD, next).apply()
                         },

@@ -134,10 +134,15 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
+import top.yukonga.miuix.kmp.icon.symbol.Widget
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.preference.CheckboxPreference as CheckboxPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -514,7 +519,7 @@ private fun OobeStartupContent(
 
                     Text(
                         text = "NNU Helper",
-                        fontSize = 42.sp,
+                        fontSize = 46.sp,
                         fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Center,
                         letterSpacing = (-1.2).sp,
@@ -647,7 +652,7 @@ private data class GuideHeader(
 )
 
 private fun headerOf(step: OobeStep): GuideHeader = when (step) {
-    OobeStep.Permissions -> GuideHeader(AppSymbol.Notifications, "权限获取", "授予必要的系统权限，用于通知提醒与桌面小组件")
+    OobeStep.Permissions -> GuideHeader(MiuixIcons.Symbol.SecurityStatus.toImageVector(), "权限获取", "授予必要的系统权限，用于通知提醒与桌面小组件")
     OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "协议与隐私", "请阅读以下数据说明与隐私协议")
     OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证说明", "登录由南京师范大学统一身份认证页面完成，可稍后在各功能页登录")
     OobeStep.Done -> GuideHeader(AppSymbol.Check, "设置完成", "已完成全部设置，开始使用 NNU Helper")
@@ -831,14 +836,12 @@ private fun OobeGuidePage(
                             },
                             scrollBehavior = permScrollBehavior,
                             contentScrolledSignal = permContentScrolled,
-                            // 底部已有「上一步」按钮，左上角不再放返回箭头。
-                            actions = {
-                                if (onCancel != null) {
-                                    TextButton(
-                                        text = "退出引导",
-                                        onClick = onCancel,
-                                    )
-                                }
+                            navigationIcon = {
+                                BarIconButton(
+                                    icon = MiuixIcons.Symbol.Back,
+                                    contentDescription = "返回上一步",
+                                    onClick = onBack,
+                                )
                             },
                         )
                     }
@@ -1100,6 +1103,14 @@ private fun LazyListScope.permissionsContent(
                 .padding(bottom = 16.dp),
         ) {
             BasicComponent(
+                startAction = {
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Widget),
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                },
                 title = "通知权限",
                 summary = "用于上课提醒、校园卡余额变动与电费不足提醒",
                 endActions = {
@@ -1116,6 +1127,14 @@ private fun LazyListScope.permissionsContent(
                 onClick = onRequestNotification,
             )
             BasicComponent(
+                startAction = {
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.GridView),
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                },
                 title = "桌面快捷方式",
                 summary = "用于在桌面显示宿舍电费小组件与快捷方式（MIUI / HyperOS）",
                 endActions = {

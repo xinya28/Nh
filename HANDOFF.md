@@ -265,3 +265,17 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 - 许可：项目以 **GPL-3.0-only** 发布（见 `LICENSE`）。新增代码需保持 GPL-3.0 兼容，不要引入不兼容许可证的代码或资源。
 - 文档只写与校园助手核心功能相关的内容，保持简洁、脱敏。
 - 改动涉及界面时，浅色与深色、窄屏与宽屏都要看一遍；改动涉及性能时用 `dumpsys gfxinfo` 或 atrace 对比。
+
+
+## 13. 对照 XMillet 设计修正（本轮 UI 对齐）
+
+- 首页状态卡：三态（成功 / 警告 / 异常）+ 动态色，补齐状态图标与 Miuix `showIndication`（水波纹）行为；首页状态卡图标采用 KernelSU 式右下角大号裁切（110dp、offset 27/31，由 Card 裁剪）。
+- 深色判断统一收口到 `isInDarkTheme`（跟随系统 / 始终浅色 / 始终深色三档），不再各处直接读系统配置。
+- 返回图标统一为 Miuix `Symbol.Back`，覆盖设置页与各二级页顶栏。
+- 设置页与全部二级页统一加入底部手势条安全区（navigationBars padding），滚动到底部最后一张卡片不被手势条遮挡。
+- 账号页「退出登录」确认弹层改用重写后的 `MiuixConfirmDialog`：页内遮罩 + Card 实现（替代真机不显示的 miuix `OverlayDialog`），弹层移入页面根 `Box`，取消与 BACK 均可关闭。
+- 通知设置：阈值选项改为 Miuix 下拉菜单选择。
+- 隐私与权限页：权限项统一为 `BasicComponent` 行样式。
+- OOBE：权限页返回箭头与权限图标对齐参考；启动页标题 46sp，返回箭头样式统一。
+- 关于页：系统信息使用 `AndroidHead` 图标；顶栏渐进模糊按滚动采样条件触发（滚动后出现模糊、返回按钮浮起，回到顶部恢复透明与流光）。
+- Miuix `OverlayDialog` 真机不显示，确认弹层继续使用 `GlassBottomSheet` / `MiuixConfirmDialog` 或页内遮罩。

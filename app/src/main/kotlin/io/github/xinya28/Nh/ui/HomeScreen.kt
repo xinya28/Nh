@@ -763,7 +763,7 @@ private fun HomeShell(
             ) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = MiuixTheme.colorScheme.background,
+                    containerColor = MiuixTheme.colorScheme.surface,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { _ ->
                     Box(modifier = Modifier.fillMaxSize()) {

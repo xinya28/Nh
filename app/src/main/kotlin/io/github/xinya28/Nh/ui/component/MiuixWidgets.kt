@@ -1,5 +1,5 @@
 package io.github.xinya28.Nh.ui.component
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import androidx.activity.compose.BackHandler
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -56,7 +57,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import io.github.xinya28.Nh.ui.util.MilletGlassDropdownPreference
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -327,50 +327,64 @@ fun MiuixConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    OverlayDialog(
-        show = show,
-        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
-        onDismissRequest = onDismiss,
-        content = {
-            DialogBackHandler { onDismiss() }
-            val dismissState = LocalDismissState.current
-            ProgressiveDialogLayout(
-                title = title,
-                footerPadding = PaddingValues(top = 18.dp),
-                footer = {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+    if (!show) return
+    // miuix OverlayDialog 真机不显示：改为页内遮罩 + Miuix Card（与 DebugScreen/ScheduleScreen 保持一致）
+    BackHandler { onDismiss() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onDismiss() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Card(
+            modifier = Modifier
+                .padding(24.dp)
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (dismissText != null) {
-                    TextButton(
-                        text = dismissText,
-                        onClick = {
-                            onDismiss()
-                            dismissState?.invoke()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(16.dp))
-                }
-                TextButton(
-                    text = confirmText,
-                    onClick = {
-                        onConfirm()
-                        dismissState?.invoke()
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary()
+                Text(
+                    text = title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurface,
                 )
-            }
-                },
-            ) {
                 Text(
                     text = message,
                     color = colorScheme.onSurfaceVariantSummary,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (dismissText != null) {
+                        TextButton(
+                            text = dismissText,
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    TextButton(
+                        text = confirmText,
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
             }
         }
-    )
+    }
 }
