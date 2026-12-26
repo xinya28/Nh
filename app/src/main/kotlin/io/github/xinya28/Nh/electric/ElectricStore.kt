@@ -20,12 +20,20 @@ data class DormRoom(
     val lastError: String?,
 ) {
     val displayName: String
-        get() = listOf(projectName, building, floor, room)
-            .filter { it.isNotBlank() }
-            .joinToString(" ")
+        get() = joinDistinct(projectName, building, floor, room)
 
     val shortTitle: String
-        get() = listOf(building, floor, room).filter { it.isNotBlank() }.joinToString(" ")
+        get() = joinDistinct(building, floor, room)
+
+    /** 相邻相同 token 去重拼接（如随园「一舍 + 一舍」不重复显示）。 */
+    private fun joinDistinct(vararg parts: String): String {
+        val out = ArrayList<String>()
+        parts.forEach { raw ->
+            val t = raw.trim()
+            if (t.isNotEmpty() && out.lastOrNull() != t) out.add(t)
+        }
+        return out.joinToString(" ")
+    }
 }
 
 /**

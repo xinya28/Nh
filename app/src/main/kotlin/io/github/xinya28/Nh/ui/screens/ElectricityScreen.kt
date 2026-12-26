@@ -100,46 +100,98 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider as HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 
+/** 选宿舍中的一个可选项目（区或随园宿舍楼），附带接口 L1 的匹配名。 */
+private data class AreaProject(
+    val project: ElectricProject,
+    val campus: String,
+    val displayName: String,
+    val l1Name: String,
+)
+
 private data class PickerState(
-    /** 第一级下拉：校区（由电费项目 name 前缀归类）。 */
-    val campus: String? = null,
-    /** 第二级下拉：园区（该校区内的电费项目）。 */
-    val project: ElectricProject? = null,
-    /** 当前正在选择的接口层级（1..4，等于 pathIds.size + 1，除非已选最终房间）。 */
-    val level: Int = 1,
+    /** 公寓：仙林学生公寓 / 随园学生公寓（默认仙林）。 */
+    val campus: String = CAMPUS_XIANLIN,
+    /** 已选的区（仙林）或宿舍楼（随园）；响应 L1 解析后自动匹配接口节点。 */
+    val project: AreaProject? = null,
+    /** 接口已解析的路径（L1..L4）：L1 区/楼舍在选定 project 后自动解析，不在 UI 显示。 */
     val pathIds: List<String> = emptyList(),
     val pathNames: List<String> = emptyList(),
     /** 每一级已选层级的完整选项列表（用于上级回显与重新选择）。 */
     val pathOptions: List<List<ElectricNode>> = emptyList(),
-    /** 当前正在选择层级的选项（已按拼音排序）。 */
+    /** 当前正在选择层级的选项（已去重并按拼音排序）。 */
     val options: List<ElectricNode> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
-    /** 已选定、等待用户确认保存的最终房间节点。 */
+    /** 已选定、等待用户确认保存的最终宿舍号节点。 */
     val finalNode: ElectricNode? = null,
+    /** 随园 L2 同楼栋单项已自动跳过时置 true，界面不再显示重复的「宿舍楼」行。 */
+    val skipBuilding: Boolean = false,
 )
 
-/** 校区名称顺序：校园名的实际拼音顺序由排序器决定。 */
-private const val CAMPUS_XIANLIN = "仙林校区"
-private const val CAMPUS_SUIYUAN = "随园校区"
-private const val CAMPUS_OTHER = "其他校区"
+private const val CAMPUS_XIANLIN = "仙林学生公寓"
+private const val CAMPUS_SUIYUAN = "随园学生公寓"
 
-/** 按电费项目 name 前缀归类校区。 */
-private fun campusOf(project: ElectricProject): String = when {
-    project.name.startsWith("仙林") -> CAMPUS_XIANLIN
-    project.name.startsWith("随园") -> CAMPUS_SUIYUAN
-    else -> CAMPUS_OTHER
+/** 公寓顺序固定（不按拼音重排）：仙林学生公寓 → 随园学生公寓。 */
+private val CAMPUS_ORDER = listOf(CAMPUS_XIANLIN, CAMPUS_SUIYUAN)
+
+/** 固定顺序的区域/宿舍楼清单，按 itemNum + appNum 关联到实际配置项目。 */
+private data class AreaSpec(
+    val campus: String,
+    val displayName: String,
+    val itemNum: String,
+    val appNum: String,
+    val l1Name: String,
+    val visible: Boolean = true,
+)
+
+private val AREA_SPECS = listOf(
+    // 仙林：东区 / 南区 / 北区 / 新北区 / 博士楼区 / 青教公寓；西区暂不开放（旧记录仍保留）
+    AreaSpec(CAMPUS_XIANLIN, "东区", "34", "7", "仙林东区"),
+    AreaSpec(CAMPUS_XIANLIN, "南区", "31", "8", "仙林南区"),
+    AreaSpec(CAMPUS_XIANLIN, "北区", "32", "8", "仙林北区"),
+    AreaSpec(CAMPUS_XIANLIN, "新北区", "35", "8", "新北区"),
+    AreaSpec(CAMPUS_XIANLIN, "博士楼区", "36", "7", "博士楼区"),
+    AreaSpec(CAMPUS_XIANLIN, "青教公寓", "90", "7", "青教"),
+    AreaSpec(CAMPUS_XIANLIN, "西区", "30", "8", "仙林西区", visible = false),
+    // 随园：敬师楼 / 一舍 .. 十四舍（展示名去掉「随园」前缀）
+    AreaSpec(CAMPUS_SUIYUAN, "敬师楼", "474", "8", "敬师楼"),
+    AreaSpec(CAMPUS_SUIYUAN, "一舍", "166", "15", "一舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "二舍", "167", "15", "二舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "三舍", "118", "8", "三舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "四舍", "117", "8", "四舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "五舍", "119", "15", "五舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "六舍", "120", "15", "六舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "七舍", "121", "15", "七舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "八舍", "122", "15", "八舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "十舍", "116", "8", "十舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "十一舍", "115", "8", "十一舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "十二舍", "123", "15", "十二舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "十三舍", "168", "8", "十三舍"),
+    AreaSpec(CAMPUS_SUIYUAN, "十四舍", "169", "8", "十四舍"),
+)
+
+/** 按固定顺序为指定公寓生成可见的项目列表（关联配置中的实际 ElectricProject）。 */
+private fun areaProjects(allProjects: List<ElectricProject>, campus: String): List<AreaProject> =
+    AREA_SPECS
+        .filter { it.campus == campus && it.visible }
+        .mapNotNull { spec ->
+            allProjects
+                .firstOrNull { it.itemNum == spec.itemNum && it.appNum == spec.appNum }
+                ?.let { AreaProject(it, campus, spec.displayName, spec.l1Name) }
+        }
+
+/** 相邻相同 token 去重拼接，避免随园「一舍 › 一舍」重复。 */
+private fun joinDistinctTokens(parts: List<String>, separator: String): String {
+    val out = ArrayList<String>()
+    parts.forEach { raw ->
+        val t = raw.trim()
+        if (t.isNotEmpty() && out.lastOrNull() != t) out.add(t)
+    }
+    return out.joinToString(separator)
 }
 
-/** 园区展示名：去掉校区前缀，如「仙林东区」→「东区」、「随园二舍」→「二舍」。 */
-private fun projectDisplayName(project: ElectricProject): String {
-    val name = project.shortName.trim()
-    val stripped = name
-        .removePrefix("仙林")
-        .removePrefix("随园")
-        .trim()
-    return stripped.ifEmpty { name }
-}
+private fun joinDistinctTokens(vararg parts: String): String =
+    joinDistinctTokens(parts.toList(), " ")
 
 /**
  * 电费页：当前宿舍剩余电量大卡片、多宿舍切换、逐级选择宿舍、刷新与桌面小组件入口。
@@ -168,6 +220,8 @@ fun ElectricityScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var picker by remember { mutableStateOf<PickerState?>(null) }
     var widgetHint by remember { mutableStateOf<String?>(null) }
+    // 选宿舍请求令牌：每次发起/重置请求递增，异步返回时令牌不匹配则丢弃，避免旧请求覆盖新状态。
+    val requestToken = remember { intArrayOf(0) }
 
     val pickerOpen = picker != null
     LaunchedEffect(pickerOpen) { onPickerVisibilityChanged(pickerOpen) }
@@ -210,30 +264,99 @@ fun ElectricityScreen(
 
     fun loadLevel(state: PickerState) {
         val project = state.project ?: return
-        val requestLevel = state.level
+        val requestLevel = state.pathIds.size + 1
+        if (requestLevel > 4) return
         val requestPathIds = state.pathIds
-        picker = state.copy(loading = true, error = null, finalNode = null)
+        val parentNodeId = requestPathIds.joinToString(",").ifEmpty { null }
+        requestToken[0]++
+        val token = requestToken[0]
+        picker = state.copy(loading = true, error = null)
         scope.launch {
             try {
                 val nodes = withContext(Dispatchers.IO) {
-                    ElectricApi.getLevel(appContext, project, requestLevel, requestPathIds.joinToString(",").ifEmpty { null })
+                    ElectricApi.getLevel(appContext, project.project, requestLevel, parentNodeId)
                 }
-                val sorted = nodes.sortedWith(pinyinDisplayComparator { it.name })
+                val sorted = nodes
+                    .distinctBy { it.id }
+                    .sortedWith(pinyinDisplayComparator { it.name })
                 val current = picker
                 if (current != null &&
-                    current.project == project &&
-                    current.level == requestLevel &&
+                    requestToken[0] == token &&
+                    current.project == state.project &&
+                    current.campus == state.campus &&
                     current.pathIds == requestPathIds
                 ) {
-                    picker = current.copy(options = sorted, loading = false, error = null)
+                    // 随园接口 L2 是「同楼栋单项」，自动选中并跳过重复的「宿舍楼」级；pathIds 仍包含它。
+                    if (requestLevel == 2 && state.campus == CAMPUS_SUIYUAN && sorted.size == 1) {
+                        val only = sorted[0]
+                        val next = current.copy(
+                            pathIds = requestPathIds + only.id,
+                            pathNames = current.pathNames + only.name,
+                            pathOptions = current.pathOptions + listOf(sorted),
+                            options = emptyList(),
+                            loading = false,
+                            error = null,
+                            finalNode = null,
+                            skipBuilding = true,
+                        )
+                        picker = next
+                        loadLevel(next)
+                    } else {
+                        picker = current.copy(options = sorted, loading = false, error = null)
+                    }
                 }
             } catch (e: Exception) {
                 val current = picker
                 if (current != null &&
-                    current.project == project &&
-                    current.level == requestLevel &&
+                    requestToken[0] == token &&
+                    current.project == state.project &&
+                    current.campus == state.campus &&
                     current.pathIds == requestPathIds
                 ) {
+                    picker = current.copy(options = emptyList(), loading = false, error = e.message ?: "加载失败")
+                }
+            }
+        }
+    }
+
+    /** 选定区/宿舍楼后先请求 L1，按精确名称匹配该分支节点，再请求 L2。 */
+    fun startResolveL1(campus: String, area: AreaProject) {
+        requestToken[0]++
+        val token = requestToken[0]
+        val base = PickerState(campus = campus, project = area, loading = true)
+        picker = base
+        scope.launch {
+            try {
+                val nodes = withContext(Dispatchers.IO) {
+                    ElectricApi.getLevel(appContext, area.project, 1, null)
+                }
+                val match = nodes.firstOrNull { it.name.trim() == area.l1Name.trim() }
+                val current = picker
+                if (current != null && requestToken[0] == token && current.project == area && current.campus == campus) {
+                    if (match == null) {
+                        picker = current.copy(
+                            options = emptyList(),
+                            loading = false,
+                            error = "接口未返回「${area.l1Name}」对应节点",
+                        )
+                    } else {
+                        val next = current.copy(
+                            pathIds = listOf(match.id),
+                            pathNames = listOf(match.name),
+                            pathOptions = listOf(listOf(match)),
+                            options = emptyList(),
+                            loading = false,
+                            error = null,
+                            finalNode = null,
+                            skipBuilding = false,
+                        )
+                        picker = next
+                        loadLevel(next)
+                    }
+                }
+            } catch (e: Exception) {
+                val current = picker
+                if (current != null && requestToken[0] == token && current.project == area && current.campus == campus) {
                     picker = current.copy(options = emptyList(), loading = false, error = e.message ?: "加载失败")
                 }
             }
@@ -286,50 +409,59 @@ fun ElectricityScreen(
 
     fun backOneLevel() {
         val p = picker ?: return
+        requestToken[0]++
         when {
             p.finalNode != null -> {
-                // 取消已选房间，回到该层级重新选择（选项保留）
+                // 取消已选宿舍号，回到 L4 重新选择（选项保留）
                 picker = p.copy(
                     pathIds = p.pathIds.dropLast(1),
                     pathNames = p.pathNames.dropLast(1),
                     pathOptions = p.pathOptions.dropLast(1),
-                    finalNode = null,
-                )
-            }
-            p.pathIds.isNotEmpty() -> {
-                val newIds = p.pathIds.dropLast(1)
-                val newNames = p.pathNames.dropLast(1)
-                val newOptions = p.pathOptions.dropLast(1)
-                val next = p.copy(
-                    level = newIds.size + 1,
-                    pathIds = newIds,
-                    pathNames = newNames,
-                    pathOptions = newOptions,
-                    options = newOptions.lastOrNull().orEmpty(),
+                    options = p.pathOptions.lastOrNull().orEmpty(),
                     loading = false,
                     error = null,
                     finalNode = null,
                 )
+            }
+            p.project == null -> picker = null
+            p.pathIds.isEmpty() -> picker = PickerState(campus = p.campus)
+            // L1 已解析但 L2 未选定：回到区/宿舍楼选择
+            p.pathIds.size == 1 -> picker = PickerState(campus = p.campus)
+            // 随园 L2 自动跳过时，L3 的上一级就是区/宿舍楼选择
+            p.pathIds.size == 2 && p.skipBuilding -> picker = PickerState(campus = p.campus)
+            else -> {
+                val newIds = p.pathIds.dropLast(1)
+                val newNames = p.pathNames.dropLast(1)
+                val newOptions = p.pathOptions.dropLast(1)
+                val next = p.copy(
+                    pathIds = newIds,
+                    pathNames = newNames,
+                    pathOptions = newOptions,
+                    // 下一待选层级（level = newIds.size + 1）的旧选项位于原 pathOptions 的 newIds.size 下标
+                    options = p.pathOptions.getOrNull(newIds.size).orEmpty(),
+                    loading = false,
+                    error = null,
+                    finalNode = null,
+                    skipBuilding = p.skipBuilding && newIds.size >= 2,
+                )
                 picker = next
                 loadLevel(next)
             }
-            p.project != null -> picker = PickerState(campus = p.campus)
-            p.campus != null -> picker = PickerState()
-            else -> picker = null
         }
     }
 
     fun pickNode(level: Int, node: ElectricNode) {
         val p = picker ?: return
-        if (p.project == null) return
+        if (p.project == null || level !in 2..4) return
+        requestToken[0]++
         val isActiveLevel = level == p.pathIds.size + 1
         val levelOptions = if (isActiveLevel) p.options else p.pathOptions.getOrElse(level - 1) { p.options }
         val newIds = p.pathIds.take(level - 1) + node.id
         val newNames = p.pathNames.take(level - 1) + node.name
         val newOptions = p.pathOptions.take(level - 1) + listOf(levelOptions)
+        val nextSkip = if (level <= 2) false else p.skipBuilding
         if (node.isEnd || level >= 4) {
             picker = p.copy(
-                level = level,
                 pathIds = newIds,
                 pathNames = newNames,
                 pathOptions = newOptions,
@@ -337,10 +469,10 @@ fun ElectricityScreen(
                 loading = false,
                 error = null,
                 finalNode = node,
+                skipBuilding = nextSkip,
             )
         } else {
             val next = p.copy(
-                level = level + 1,
                 pathIds = newIds,
                 pathNames = newNames,
                 pathOptions = newOptions,
@@ -348,6 +480,7 @@ fun ElectricityScreen(
                 loading = false,
                 error = null,
                 finalNode = null,
+                skipBuilding = nextSkip,
             )
             picker = next
             loadLevel(next)
@@ -356,14 +489,14 @@ fun ElectricityScreen(
 
     fun confirmRoom() {
         val p = picker ?: return
-        val project = p.project ?: return
+        val area = p.project ?: return
         val node = p.finalNode ?: return
         val room = DormRoom(
             nodeId = p.pathIds.joinToString(","),
-            itemNum = project.itemNum,
-            appNum = project.appNum,
-            projectName = project.shortName,
-            campus = p.pathNames.getOrNull(0).orEmpty(),
+            itemNum = area.project.itemNum,
+            appNum = area.project.appNum,
+            projectName = area.displayName,
+            campus = p.campus,
             building = p.pathNames.getOrNull(1).orEmpty(),
             floor = p.pathNames.getOrNull(2).orEmpty(),
             room = p.pathNames.getOrNull(3).orEmpty(),
@@ -391,28 +524,26 @@ fun ElectricityScreen(
     val pickerState = picker
     if (pickerState != null) {
         val allProjects = remember(apiConfig) { ElectricApi.projects(context) }
-        val campuses = remember(allProjects) {
-            allProjects.map { campusOf(it) }.distinct().sortedWith(pinyinDisplayComparator { it })
-        }
         val campusProjects = remember(allProjects, pickerState.campus) {
-            val campus = pickerState.campus
-            if (campus == null) emptyList()
-            else allProjects
-                .filter { campusOf(it) == campus }
-                .sortedWith(pinyinDisplayComparator { projectDisplayName(it) })
+            areaProjects(allProjects, pickerState.campus)
         }
         PickerScreen(
             state = pickerState,
-            campuses = campuses,
             campusProjects = campusProjects,
             savedNodeIds = rooms.map { it.nodeId }.toSet(),
             onBack = { backOneLevel() },
-            onRetry = { picker?.let { loadLevel(it) } },
-            onPickCampus = { campus -> picker = PickerState(campus = campus) },
-            onPickProject = { project ->
-                val next = PickerState(campus = pickerState.campus, project = project, level = 1)
-                picker = next
-                loadLevel(next)
+            onRetry = {
+                picker?.let { p ->
+                    val area = p.project
+                    if (p.pathIds.isEmpty() && area != null) startResolveL1(p.campus, area) else loadLevel(p)
+                }
+            },
+            onPickCampus = { campus ->
+                requestToken[0]++
+                picker = PickerState(campus = campus)
+            },
+            onPickProject = { area ->
+                startResolveL1(pickerState.campus, area)
             },
             onPickNode = { level, node -> pickNode(level, node) },
             onConfirm = { confirmRoom() },
@@ -485,7 +616,7 @@ fun ElectricityScreen(
                 }
                 Text(
                     text = when {
-                        selected == null -> "点击「添加宿舍」按校区→楼栋→楼层→房间选择"
+                        selected == null -> "点击「添加宿舍」按公寓→区/宿舍楼→宿舍楼/层→宿舍号选择"
                         selected.updatedAt != null -> "更新于 ${ElectricStore.formatTime(selected.updatedAt)}"
                         else -> "暂无数据"
                     },
@@ -656,20 +787,20 @@ private fun requestPinWidget(context: Context): String {
 
 /**
  * 选宿舍二级页面：MilletTopAppBar（标题「选择宿舍」+ 返回）+ 逐级下拉选择。
- * 层级：校区 → 园区（电费项目）→ 接口返回的第 1..4 级节点（片区/楼栋/楼层/房间）。
- * 所有选项按中文拼音排序；最终房间选定后需点「添加并查询电量」确认保存。
+ * 层级：公寓（仙林学生公寓 / 随园学生公寓）→ 区（仅仙林）或宿舍楼（随园）→ 宿舍楼（随园同名 L2 自动跳过）→ 层 → 宿舍号。
+ * 接口 L1 在选定区/宿舍楼后按名称自动解析，不作为下拉展示；L2/L3/L4 对应宿舍楼/层/宿舍号。
+ * 所有选项按中文拼音排序；最终宿舍号选定后需点「添加并查询电量」确认保存。
  * 不使用 layerBackdrop / 模糊采样，避免触发 RenderThread 崩溃。
  */
 @Composable
 private fun PickerScreen(
     state: PickerState,
-    campuses: List<String>,
-    campusProjects: List<ElectricProject>,
+    campusProjects: List<AreaProject>,
     savedNodeIds: Set<String>,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onPickCampus: (String) -> Unit,
-    onPickProject: (ElectricProject) -> Unit,
+    onPickProject: (AreaProject) -> Unit,
     onPickNode: (Int, ElectricNode) -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -708,52 +839,66 @@ private fun PickerScreen(
                 .padding(bottom = bottomInset),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            // 第一级：校区；第二级：园区（电费项目）
-            MiuixSettingsGroup(title = "校区与园区") {
-                val campusIndex = campuses.indexOf(state.campus)
+            // 公寓 → 区（仙林）/ 宿舍楼（随园）
+            MiuixSettingsGroup(title = "公寓") {
+                val campusIndex = CAMPUS_ORDER.indexOf(state.campus)
                 DormDropdownRow(
-                    title = "校区",
-                    summary = if (state.campus == null) "请选择校区" else "按校区筛选电费项目",
-                    items = campuses,
+                    title = "公寓",
+                    summary = state.campus,
+                    items = CAMPUS_ORDER,
                     selectedIndex = campusIndex,
-                    placeholder = "请选择校区",
-                    enabled = campuses.isNotEmpty(),
-                    onSelected = { index -> campuses.getOrNull(index)?.let(onPickCampus) },
+                    placeholder = "请选择公寓",
+                    enabled = true,
+                    onSelected = { index -> CAMPUS_ORDER.getOrNull(index)?.let(onPickCampus) },
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     color = scheme.dividerLine,
                 )
-                val projectLabels = remember(campusProjects) { campusProjects.map { projectDisplayName(it) } }
-                val selectedProject = state.project
-                val projectIndex = if (selectedProject == null) -1 else campusProjects.indexOfFirst {
-                    it.itemNum == selectedProject.itemNum && it.appNum == selectedProject.appNum
+                val areaTitle = if (state.campus == CAMPUS_XIANLIN) "区" else "宿舍楼"
+                val areaLabels = campusProjects.map { it.displayName }
+                val selectedArea = state.project
+                val areaIndex = if (selectedArea == null) -1 else campusProjects.indexOfFirst {
+                    it.project.itemNum == selectedArea.project.itemNum &&
+                        it.project.appNum == selectedArea.project.appNum
                 }
                 DormDropdownRow(
-                    title = "园区",
+                    title = areaTitle,
                     summary = when {
-                        state.campus == null -> "请先选择校区"
-                        campusProjects.isEmpty() -> "该校区暂无可选园区"
-                        selectedProject != null -> selectedProject.name
-                        else -> "请选择园区"
+                        areaLabels.isEmpty() -> "暂无可选$areaTitle"
+                        selectedArea != null -> selectedArea.displayName
+                        else -> "请选择$areaTitle"
                     },
-                    items = projectLabels,
-                    selectedIndex = projectIndex,
-                    placeholder = if (state.campus == null) "请先选择校区" else "请选择园区",
-                    enabled = state.campus != null && campusProjects.isNotEmpty(),
+                    items = areaLabels,
+                    selectedIndex = areaIndex,
+                    placeholder = "请选择$areaTitle",
+                    enabled = areaLabels.isNotEmpty(),
                     onSelected = { index -> campusProjects.getOrNull(index)?.let(onPickProject) },
                 )
+                if (state.project != null && state.pathIds.isEmpty()) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = scheme.dividerLine,
+                    )
+                    when {
+                        state.loading -> DropdownLoadingRow()
+                        state.error != null -> DropdownErrorRow(error = state.error, onRetry = onRetry)
+                        else -> Unit
+                    }
+                }
             }
 
-            // 接口返回的逐级节点：每级一个下拉
-            if (state.project != null) {
-                MiuixSettingsGroup(title = "逐级选择") {
+            // 接口返回的 L2/L3/L4：宿舍楼 / 层（或单元）/ 宿舍号
+            if (state.project != null && state.pathIds.isNotEmpty()) {
+                MiuixSettingsGroup(title = "宿舍选择") {
                     val chosenCount = state.pathIds.size
                     var rendered = 0
-                    for (level in 1..4) {
+                    for (level in 2..4) {
                         val isChosen = level <= chosenCount
                         val isActive = level == chosenCount + 1 && state.finalNode == null
                         if (!isChosen && !isActive) continue
+                        // 随园 L2 同楼栋单项自动跳过，不显示重复的「宿舍楼」行
+                        if (level == 2 && state.skipBuilding) continue
                         if (rendered > 0) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -761,14 +906,19 @@ private fun PickerScreen(
                             )
                         }
                         rendered++
+                        val levelOptions = if (isActive) {
+                            state.options
+                        } else {
+                            state.pathOptions.getOrElse(level - 1) { emptyList() }
+                        }
+                        val title = levelTitle(level, levelOptions)
                         if (isChosen) {
-                            val levelOptions = state.pathOptions.getOrElse(level - 1) { emptyList() }
                             val labels = levelOptions.map { it.name }
                             val selectedIndex = levelOptions.indexOfFirst { it.id == state.pathIds[level - 1] }
                             val isFinalLevel = level == chosenCount && state.finalNode != null
                             DormDropdownRow(
-                                title = levelTitle(level),
-                                summary = if (isFinalLevel) "已选房间，可重新选择" else "点击可重新选择",
+                                title = title,
+                                summary = if (isFinalLevel) "已选宿舍号，可重新选择" else "点击可重新选择",
                                 items = labels,
                                 selectedIndex = selectedIndex,
                                 placeholder = "请选择",
@@ -786,7 +936,7 @@ private fun PickerScreen(
                                 else -> "请选择"
                             }
                             DormDropdownRow(
-                                title = levelTitle(level),
+                                title = title,
                                 summary = activeSummary,
                                 items = labels,
                                 selectedIndex = -1,
@@ -819,16 +969,20 @@ private fun PickerScreen(
                 }
             }
 
-            // 已选路径摘要 + 确认按钮（只有选定最终房间后才能保存）
+            // 已选路径摘要 + 确认按钮（只有选定最终宿舍号后才能保存）
             val finalNode = state.finalNode
             val fullNodeId = state.pathIds.joinToString(",")
             val alreadySaved = finalNode != null && fullNodeId in savedNodeIds
             val pathText = remember(state.campus, state.project, state.pathNames) {
-                buildList {
-                    state.campus?.let { add(it) }
-                    state.project?.let { add(projectDisplayName(it)) }
-                    addAll(state.pathNames)
-                }.joinToString(" › ")
+                joinDistinctTokens(
+                    buildList {
+                        add(state.campus)
+                        state.project?.let { add(it.displayName) }
+                        // L1 与区/宿舍楼同名，跳过；L2 起展示，随园同名 token 由 joinDistinctTokens 去重
+                        addAll(state.pathNames.drop(1))
+                    },
+                    " › ",
+                )
             }
             MiuixSettingsGroup(title = "已选宿舍") {
                 Column(
@@ -838,16 +992,20 @@ private fun PickerScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = if (finalNode != null) pathText else "尚未选定完整房间",
+                        text = if (finalNode != null) pathText else "尚未选定完整宿舍",
                         fontSize = 15.sp,
                         fontWeight = if (finalNode != null) FontWeight.Medium else FontWeight.Normal,
                         color = if (finalNode != null) scheme.onSurface else scheme.onSurfaceVariantSummary,
                     )
                     Text(
                         text = when {
-                            finalNode == null -> if (pathText.isBlank()) "请依次选择校区、园区并逐级选择到最终房间" else "当前进度：$pathText"
-                            alreadySaved -> "该房间已保存，点击下方按钮将切换并重新查询电量"
-                            else -> "点击下方按钮保存该房间并查询电量"
+                            finalNode == null -> if (pathText.isBlank()) {
+                                "请依次选择公寓、区/宿舍楼并逐级选择到最终宿舍号"
+                            } else {
+                                "当前进度：$pathText"
+                            }
+                            alreadySaved -> "该宿舍已保存，点击下方按钮将切换并重新查询电量"
+                            else -> "点击下方按钮保存该宿舍并查询电量"
                         },
                         fontSize = 12.sp,
                         color = scheme.onSurfaceVariantSummary,
@@ -871,13 +1029,12 @@ private fun PickerScreen(
     }
 }
 
-/** 接口层级标题：第 1 级片区、第 2 级楼栋、第 3 级楼层、第 4 级房间。 */
-private fun levelTitle(level: Int): String = when (level) {
-    1 -> "第 1 级 · 片区"
-    2 -> "第 2 级 · 楼栋"
-    3 -> "第 3 级 · 楼层"
-    4 -> "第 4 级 · 房间"
-    else -> "第 $level 级"
+/** 接口层级标题：L2 宿舍楼、L3 层（数据为单元时为「单元」）、L4 宿舍号。 */
+private fun levelTitle(level: Int, options: List<ElectricNode>): String = when (level) {
+    2 -> "宿舍楼"
+    3 -> if (options.any { it.name.contains("单元") }) "单元" else "层"
+    4 -> "宿舍号"
+    else -> "宿舍"
 }
 
 /** 选宿舍下拉行：直接使用 Miuix OverlayDropdownPreference。 */
