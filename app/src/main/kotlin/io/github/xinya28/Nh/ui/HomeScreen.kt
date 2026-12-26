@@ -42,7 +42,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -93,6 +92,7 @@ import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import io.github.xinya28.Nh.ui.theme.UiThemeState
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.DualPaneDividerWidth
+import io.github.xinya28.Nh.ui.util.clipHorizontallyToBounds
 import io.github.xinya28.Nh.ui.util.LocalBarExtraTopInset
 import io.github.xinya28.Nh.ui.util.SettingsDualPaneMinWidth
 import io.github.xinya28.Nh.ui.util.calculateDualPaneMasterWidth
@@ -373,7 +373,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .width(settingsMasterWidth)
                                     .fillMaxHeight()
-                                    .clipToBounds(),
+                                    .clipHorizontallyToBounds(),
                             ) {
                                 SettingsScreen(
                                     state = state,
@@ -398,7 +398,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clipToBounds(),
+                                    .clipHorizontallyToBounds(),
                             ) {
                                 if (settingsDetailStack.isEmpty()) {
                                     Box(
@@ -828,7 +828,6 @@ private fun HomeShell(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .clipToBounds()
                             .then(liveRailInsetModifier),
                     ) {
                         val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
