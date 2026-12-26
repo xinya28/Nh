@@ -66,7 +66,7 @@ io/github/xinya28/Nh/
 ├─ electric/                ElectricRepository / ElectricStore：电费查询、多宿舍存储
 ├─ feature/
 │  ├─ auth/                 UnifiedAuth、AuthWebViewDialog（CAS 统一认证 WebView）、LoopbackCallbackServer
-│  ├─ schedule/             ScheduleApi / ScheduleController / ScheduleModels：课表拉取、周次、缓存
+│  ├─ schedule/             ScheduleApi / ScheduleController / ScheduleModels / ScheduleAdjuster / ScheduleNameStore：课表拉取、换课调整、周次、缓存、自定义课名
 │  ├─ card/                 CardController / CardStore / EasytongClient：校园卡余额、交易、etToken
 │  ├─ water/                WaterCodeClient / WaterCodeController / WaterCodeStore / UwcClient(3DES)
 │  ├─ vpn/                  校园 VPN 隧道与门户登录
@@ -155,6 +155,7 @@ io/github/xinya28/Nh/
 - **电费选宿舍**：`ElectricityScreen` 的 `PickerScreen` 仍使用 Miuix `OverlayDropdownPreference` 逐级下拉（校区 → 园区 → 片区 → 楼栋 → 楼层 → 房间），拼音排序，选定最终房间后点「添加并查询电量」保存。
 - **网络**：南师大接口多数只对校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 只为校园域名与 `202.119.107.126` 放行明文。
 - **统一认证**：只通过 `AuthWebViewDialog` 内 WebView 走 CAS，不保存统一认证密码；退出登录时 `WebSessionCleaner.clearAll()` 清 WebView 数据。
+- **课表数据（换课 / 未排 / 自定义课名）**：接口走 ehallapp wdkbMobile——`xscxkb.do`（**不传 SKZC** 拉整学期，否则只返回当前周课程）→ 原始 `courses`；`xsdkkc.do`（`/modules/wdkbxq/`，「我的调课」，TKLXDM 01 换课 / 02 停课 / 03 补课）→ `changes`；`xswpkc.do`（「我的微课」未排节次课程）→ `unscheduled`。`ScheduleEndpoint` 对应 `changePath` / `unscheduledPath`（旧配置有一次性迁移补齐）。`ScheduleSnapshot` 存原始课程 + changes + unscheduled，运行时用 `ScheduleAdjuster.adjustCourses()` 计算实际课程；`ScheduleCourse` 含 `courseCode` / `section` / `classId`，`stableKey()` = `KCH|KXH`（缺失回退 `name|teacher`）。解析时清洗 `"null"` 字段、去重、教师去掉 `/工号` 后缀。课程自定义名存 `schedule_name_prefs`（键 `"$term|$stableKey"` → 自定义名），**不随登出清除**；`ScheduleUiState.displayName(course)` 供 UI 使用，颜色按 stableKey 取色。顶部「未排节次课程」「换课通知」折叠卡片与课程详情面板见 `ScheduleScreen.kt`。
 - **校园卡**：登录走统一认证 SSO（`http://202.119.107.126/easytong_app/h5/h5FunctionList/SSO2H5`），etToken 从一卡通 H5 会话取。
 - **小组件**：`ElectricWidgetProvider`（RemoteViews），只能由系统 `APPWIDGET_UPDATE` 与内部 `updateAll()` 触发（已移除外部广播入口）。
 - **未移植的 XMillet 专有模块**：墓碑 / 进程 / 策略 / VM 层等与校园功能无关的部分未移植，保留 Nh 业务逻辑与控制器。
@@ -189,6 +190,9 @@ io/github/xinya28/Nh/
 11. **`git commit` 不要带上 `*NOTES.md`**（已忽略）；不要在仓库写明文签名盐值 / 固定口令 / 账号 Cookie / token。
 12. **HyperOS「其他权限」页不能由第三方 App 直达**：`com.miui.securitycenter/com.miui.permcenter.settings.OtherPermissionsActivity` 声明了 signature 级权限 `com.miui.securitycenter.permission.SYSTEM_PERMISSION_DECLARE`，第三方 `startActivity` 会被拒。统一走 `miui.intent.action.APP_PERM_EDITOR`（`PermissionsEditorActivity`）打开应用权限页，由用户点「其他权限」再开「桌面快捷方式」；该开关对应 AppOps 10017，`ShortcutPermission.isGranted` 以其模式为准。
 13. **玻璃弹出菜单 / 下拉必须提升到 `TopLayerHost`**：不能在 `layerBackdrop`（`popupBackdrop`）捕获层内渲染，否则玻璃会自采样，面板整体透明／消失。所有玻璃弹层都要经 `TopLayer` 提升到根层 `TopLayerHost`，位于捕获层之外。设置项下拉已统一走 `MilletGlassDropdownPreference`（`ui/util/PopupMenus.kt`，内部为 `GlassDropdownPopup` + `TopLayer`），不要在各页面手写 `DropdownPopup`。
+
+14. **生活用水码字段语义（官方 H5 已核实）**：UWC `data` 中 `ranValidTime` 是每个用水码的有效时间（分钟，实测 10080 = 7 天），`ranValidTimes` 是当前用水码的可用次数（实测 30），`ranGetTimes` 是今日剩余获取次数（实测 10，为 0 时不能再获取），`ranIntervalTime` 是两次获取的最小间隔（秒）。不要按 `/workspace/njnu-app-api` 旧文档把 `ranValidTimes` 当“今日剩余可获取次数”。
+15. **课程详情底部面板不要用 GlassBottomSheet**：`GlassBottomSheet` 在真机虚拟屏上会透明（与设置项玻璃下拉同类自采样问题）；现用不透明 Miuix `Card` 底部面板 + `AnimatedVisibility` 滑入/淡出动画（遵守减弱动效），底部内边距取 `bottomContentPadding` 避开悬浮底栏；地点为空不显示。
 
 ## 8. 验证方法（真机）
 

@@ -33,6 +33,15 @@
 
 ## 已完成（关键里程碑）
 
+### 课表换课与自定义（2026-12-26）
+
+- [x] 换课/停课/补课：新增 `xsdkkc.do`（`wdkbxq` 模块「我的调课」）解析 `ScheduleChange`（TKLXDM 01 换课 / 02 停课 / 03 补课），`ScheduleAdjuster.adjustCourses()` 自动从原周次移除并添加新安排、合并同课程周次；顶部「换课通知（8）」可展开查看，课程卡片按调整后周次显示
+- [x] 未排节次课程：新增 `xswpkc.do` 解析 `ScheduleUnscheduled`，课表顶部「未排节次课程（2）」可展开显示（`4-18周 1005009115 提高英语(1)导学 -- 刘华`）
+- [x] 整学期课表拉取修复：`xscxkb.do` 改为不传 SKZC 拉整学期（为空再回退带当前周），避免只返回当前周课程导致换周/换课匹配缺课
+- [x] 课程名称自定义与还原：`ScheduleNameStore`（`schedule_name_prefs`，按 `term|stableKey` 存）支持重命名/还原默认名，重启后保留、不随登出清除；颜色改用 stableKey 不随改名变化
+- [x] 课程详情改用 Miuix 底部面板 + 滑入/淡入与展开动画，字段含时间/地点/教师/周次/课程编号，空地点不再显示「地点：null」；验证浅色真机通过
+- [x] 解析清洗：`JASMC`/`SKJS` 的 `"null"` 清洗为空、完全重复行去重、教师字段去掉 `/工号` 后缀；`ScheduleEndpoint` 新增 `changePath`/`unscheduledPath` 并加入一次性迁移
+
 ### 发布与日志脱敏（2026-12-26）
 
 - [x] 发布工作流改造（`.github/workflows/release.yml`）：新资产命名 `Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`，Release 正文由 `.github/scripts/release-notes.sh` 生成（上一 tag..HEAD 提交）并附 SHA-256；正式 release 只放 release 包，debug 包只进 prerelease（tag `<TAG>-debug`，`prerelease: true`）

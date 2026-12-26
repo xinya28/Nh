@@ -33,9 +33,14 @@ sealed class WaterCodeException(message: String, cause: Throwable? = null) : Exc
 data class WaterCodeResult(
     val code: String?,
     val expireAtMillis: Long?,
+    /** ranValidTime（分钟）：每个用水码的有效时间。 */
     val validMinutes: Int? = null,
+    /** ranIntervalTime（秒）：两次获取的最小间隔。 */
     val intervalSeconds: Int? = null,
+    /** ranGetTimes：今日剩余获取次数（还能获取/重新获取新码几次）。 */
     val remainTimes: Int? = null,
+    /** ranValidTimes：当前用水码的可用次数。 */
+    val usableTimes: Int? = null,
 )
 
 /**
@@ -177,6 +182,7 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
             validMinutes = d.ranValidTime,
             intervalSeconds = d.ranIntervalTime,
             remainTimes = d.ranGetTimes,
+            usableTimes = d.ranValidTimes,
         )
     }
 

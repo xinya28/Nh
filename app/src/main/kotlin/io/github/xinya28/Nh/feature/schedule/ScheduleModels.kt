@@ -4,6 +4,22 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** 清洗接口字段：去掉首尾空白，把 "null" / "undefined" 这类字符串视为空。 */
+internal fun cleanField(raw: String?): String {
+    val t = raw?.trim().orEmpty()
+    if (t.equals("null", ignoreCase = true) || t.equals("undefined", ignoreCase = true)) return ""
+    return t
+}
+
+/** 教师字段规范化：去掉 "/工号" 后缀（如 王宏/06278 → 王宏），仅 "/" 或空白视为空。 */
+internal fun normalizeTeacher(raw: String?): String {
+    val t = cleanField(raw)
+    if (t.isEmpty()) return ""
+    val idx = t.indexOf('/')
+    if (idx >= 0) return t.substring(0, idx).trim()
+    return t
+}
+
 /** 单节课（周视图单元格数据）。 */
 data class ScheduleCourse(
     val name: String,
@@ -17,8 +33,18 @@ data class ScheduleCourse(
     val endPeriod: Int,
     /** 上课周次，空表示每周 */
     val weeks: List<Int> = emptyList(),
+    /** 课程编号（KCH） */
+    val courseCode: String = "",
+    /** 课序号（KXH） */
+    val section: String = "",
+    /** 教学班 ID（JXBID） */
+    val classId: String = "",
 ) {
     fun activeIn(week: Int): Boolean = weeks.isEmpty() || week in weeks
+
+    /** 稳定标识：优先 课程编号|课序号，否则 课程名|教师。 */
+    fun stableKey(): String =
+        if (courseCode.isNotBlank()) "$courseCode|$section" else "$name|$teacher"
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("name", name)
@@ -28,25 +54,223 @@ data class ScheduleCourse(
         put("startPeriod", startPeriod)
         put("endPeriod", endPeriod)
         put("weeks", JSONArray(weeks))
+        put("courseCode", courseCode)
+        put("section", section)
+        put("classId", classId)
     }
 
     companion object {
         fun fromJson(o: JSONObject): ScheduleCourse {
             val weeks = ArrayList<Int>()
             o.optJSONArray("weeks")?.let { arr ->
-                for (i in 0 until arr.length()) weeks.add(arr.optInt(i))
+                for (i in 0 until arr.length()) {
+                    val w = arr.optInt(i)
+                    if (w > 0) weeks.add(w)
+                }
             }
             return ScheduleCourse(
-                name = o.optString("name", ""),
-                location = o.optString("location", ""),
-                teacher = o.optString("teacher", ""),
+                name = cleanField(o.optString("name", "")),
+                location = cleanField(o.optString("location", "")),
+                teacher = cleanField(o.optString("teacher", "")),
                 dayOfWeek = o.optInt("dayOfWeek", 1).coerceIn(1, 7),
                 startPeriod = o.optInt("startPeriod", 1).coerceAtLeast(1),
                 endPeriod = o.optInt("endPeriod", 1).coerceAtLeast(1),
                 weeks = weeks,
+                courseCode = cleanField(o.optString("courseCode", "")),
+                section = cleanField(o.optString("section", "")),
+                classId = cleanField(o.optString("classId", "")),
             )
         }
     }
+}
+
+/** 调课 / 停课 / 补课记录（xsdkkc.do，我的调课）。 */
+data class ScheduleChange(
+    /** TKLXDM：01=调课(换课)，02=停课，03=补课(加课) */
+    val kind: String = "",
+    val courseName: String = "",
+    val courseCode: String = "",
+    val section: String = "",
+    val origDay: Int = 0,
+    val origStart: Int = 0,
+    val origEnd: Int = 0,
+    val origWeeks: List<Int> = emptyList(),
+    val origLocation: String = "",
+    val origTeacher: String = "",
+    val newDay: Int = 0,
+    val newStart: Int = 0,
+    val newEnd: Int = 0,
+    val newWeeks: List<Int> = emptyList(),
+    val newLocation: String = "",
+    val newTeacher: String = "",
+    val applyTime: String = "",
+) {
+    val isSwap: Boolean get() = kind == "01"
+    val isCancel: Boolean get() = kind == "02"
+    val isAdd: Boolean get() = kind == "03"
+
+    fun hasOrig(): Boolean =
+        origDay in 1..7 || origStart > 0 || origWeeks.isNotEmpty()
+
+    fun hasNew(): Boolean =
+        newDay in 1..7 || newStart > 0 || newWeeks.isNotEmpty()
+
+    fun origText(): String = formatSlot(origWeeks, origDay, origStart, origEnd, origLocation)
+
+    fun newText(): String = formatSlot(newWeeks, newDay, newStart, newEnd, newLocation)
+
+    /** 官方 App 风格的中文说明文案。 */
+    fun noticeText(): String {
+        val name = courseName.ifBlank { "课程" }
+        return when {
+            isSwap -> {
+                val o = origText()
+                val n = newText()
+                when {
+                    o.isNotBlank() && n.isNotBlank() -> "$o 的${name}换到 $n"
+                    o.isNotBlank() -> "$o 的${name}已调整"
+                    n.isNotBlank() -> "${name}调整到 $n"
+                    else -> "${name}有换课安排"
+                }
+            }
+            isCancel -> {
+                val o = origText()
+                if (o.isNotBlank()) "$o 的${name}停课" else "${name}停课"
+            }
+            isAdd -> {
+                val n = newText()
+                if (n.isNotBlank()) "$n 增加${name}（补课）" else "${name}有补课安排"
+            }
+            else -> {
+                val o = origText()
+                val n = newText()
+                if (o.isNotBlank() && n.isNotBlank()) "$o 的${name}调整到 $n"
+                else "${name}有课程调整"
+            }
+        }
+    }
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("kind", kind)
+        put("courseName", courseName)
+        put("courseCode", courseCode)
+        put("section", section)
+        put("origDay", origDay)
+        put("origStart", origStart)
+        put("origEnd", origEnd)
+        put("origWeeks", JSONArray(origWeeks))
+        put("origLocation", origLocation)
+        put("origTeacher", origTeacher)
+        put("newDay", newDay)
+        put("newStart", newStart)
+        put("newEnd", newEnd)
+        put("newWeeks", JSONArray(newWeeks))
+        put("newLocation", newLocation)
+        put("newTeacher", newTeacher)
+        put("applyTime", applyTime)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): ScheduleChange {
+            fun weeksOf(key: String): List<Int> {
+                val out = ArrayList<Int>()
+                o.optJSONArray(key)?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        val w = arr.optInt(i)
+                        if (w > 0) out.add(w)
+                    }
+                }
+                return out
+            }
+            return ScheduleChange(
+                kind = cleanField(o.optString("kind", "")),
+                courseName = cleanField(o.optString("courseName", "")),
+                courseCode = cleanField(o.optString("courseCode", "")),
+                section = cleanField(o.optString("section", "")),
+                origDay = o.optInt("origDay", 0).let { if (it in 1..7) it else 0 },
+                origStart = o.optInt("origStart", 0).coerceAtLeast(0),
+                origEnd = o.optInt("origEnd", 0).coerceAtLeast(0),
+                origWeeks = weeksOf("origWeeks"),
+                origLocation = cleanField(o.optString("origLocation", "")),
+                origTeacher = normalizeTeacher(o.optString("origTeacher", "")),
+                newDay = o.optInt("newDay", 0).let { if (it in 1..7) it else 0 },
+                newStart = o.optInt("newStart", 0).coerceAtLeast(0),
+                newEnd = o.optInt("newEnd", 0).coerceAtLeast(0),
+                newWeeks = weeksOf("newWeeks"),
+                newLocation = cleanField(o.optString("newLocation", "")),
+                newTeacher = normalizeTeacher(o.optString("newTeacher", "")),
+                applyTime = cleanField(o.optString("applyTime", "")),
+            )
+        }
+    }
+}
+
+/** 未排节次课程（xswpkc.do，如网络课程 / 集中实践）。 */
+data class ScheduleUnscheduled(
+    val name: String = "",
+    val courseCode: String = "",
+    val teacher: String = "",
+    /** SKZC 原文本（如 "4-18周"，可能为空） */
+    val weeksText: String = "",
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("name", name)
+        put("courseCode", courseCode)
+        put("teacher", teacher)
+        put("weeksText", weeksText)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): ScheduleUnscheduled = ScheduleUnscheduled(
+            name = cleanField(o.optString("name", "")),
+            courseCode = cleanField(o.optString("courseCode", "")),
+            teacher = cleanField(o.optString("teacher", "")),
+            weeksText = cleanField(o.optString("weeksText", "")),
+        )
+    }
+}
+
+private val WEEKDAY_NAMES = arrayOf("", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+
+/** 周次列表 → 中文文本，如 [16] → "16周"、[4..18] → "4-18周"。 */
+internal fun formatWeeksText(weeks: List<Int>): String {
+    val sorted = weeks.filter { it > 0 }.distinct().sorted()
+    if (sorted.isEmpty()) return ""
+    val parts = ArrayList<String>()
+    var start = sorted[0]
+    var prev = sorted[0]
+    for (i in 1 until sorted.size) {
+        val w = sorted[i]
+        if (w == prev + 1) {
+            prev = w
+        } else {
+            parts.add(if (start == prev) "$start" else "$start-$prev")
+            start = w
+            prev = w
+        }
+    }
+    parts.add(if (start == prev) "$start" else "$start-$prev")
+    return parts.joinToString(",") + "周"
+}
+
+private fun formatSlot(
+    weeks: List<Int>,
+    day: Int,
+    start: Int,
+    end: Int,
+    location: String,
+): String {
+    val parts = ArrayList<String>()
+    val w = formatWeeksText(weeks)
+    if (w.isNotBlank()) parts.add(w)
+    if (day in 1..7) parts.add(WEEKDAY_NAMES[day])
+    if (start > 0) {
+        val e = if (end > start) end else start
+        parts.add(if (e > start) "${start}-${e}节" else "${start}节")
+    }
+    if (parts.isEmpty()) return ""
+    val base = parts.joinToString(" ")
+    return if (location.isNotBlank()) base + location else base
 }
 
 /** 节次时间（cxjcsj.do）。 */
@@ -162,26 +386,105 @@ object ScheduleParser {
         }.sortedBy { it.index }
     }
 
-    /** xscxkb.do → 课程列表（不按周过滤，含每周的 weeks） */
+    /** xscxkb.do → 课程列表（不按周过滤，含每周的 weeks；清洗字段并去重） */
     fun parseCourses(body: String): List<ScheduleCourse> {
-        return rows(body, "xscxkb").mapNotNull { r ->
-            val name = r.optString("KCM").trim()
-            if (name.isBlank()) return@mapNotNull null
+        val out = ArrayList<ScheduleCourse>()
+        val seen = HashSet<String>()
+        for (r in rows(body, "xscxkb")) {
+            val name = cleanField(r.optString("KCM", ""))
+            if (name.isBlank()) continue
             val day = r.optInt("SKXQ", 0)
             val start = r.optInt("KSJC", 0)
             val end = r.optInt("JSJC", 0)
-            if (day !in 1..7 || start <= 0) return@mapNotNull null
+            if (day !in 1..7 || start <= 0) continue
             val weeks = parseWeeks(r.optString("SKZC", ""), r.optString("ZCMC", ""))
-            ScheduleCourse(
+            val course = ScheduleCourse(
                 name = name,
-                location = r.optString("JASMC", "").trim(),
-                teacher = r.optString("SKJS", "").trim(),
+                location = cleanField(r.optString("JASMC", "")),
+                teacher = cleanField(r.optString("SKJS", "")),
                 dayOfWeek = day,
                 startPeriod = start,
                 endPeriod = if (end >= start) end else start,
                 weeks = weeks,
+                courseCode = cleanField(r.optString("KCH", "")),
+                section = cleanField(r.optString("KXH", "")),
+                classId = cleanField(r.optString("JXBID", "")),
+            )
+            val dedupeKey = listOf(
+                course.stableKey(), course.name, course.dayOfWeek.toString(),
+                course.startPeriod.toString(), course.endPeriod.toString(),
+                course.weeks.joinToString(","), course.location, course.teacher,
+            ).joinToString("|")
+            if (seen.add(dedupeKey)) out.add(course)
+        }
+        return out
+    }
+
+    /** xsdkkc.do → 调课/停课/补课列表（保留接口顺序）。 */
+    fun parseChanges(body: String): List<ScheduleChange> {
+        val out = ArrayList<ScheduleChange>()
+        for (r in rows(body, "xsdkkc")) {
+            val kind = cleanField(r.optString("TKLXDM", ""))
+            val courseName = cleanField(r.optString("KCM", ""))
+            if (courseName.isBlank() && kind.isBlank()) continue
+            val origDayRaw = r.optInt("SKXQ", 0)
+            val origStartRaw = r.optInt("KSJC", 0)
+            val origEndRaw = r.optInt("JSJC", 0)
+            val origDay = if (origDayRaw in 1..7) origDayRaw else 0
+            val origStart = origStartRaw.coerceAtLeast(0)
+            val origEnd = if (origStart > 0) origEndRaw.coerceAtLeast(origStart) else origEndRaw.coerceAtLeast(0)
+            val newDayRaw = r.optInt("XSKXQ", 0)
+            val newStartRaw = r.optInt("XKSJC", 0)
+            val newEndRaw = r.optInt("XJSJC", 0)
+            val newDay = if (newDayRaw in 1..7) newDayRaw else 0
+            val newStart = newStartRaw.coerceAtLeast(0)
+            val newEnd = if (newStart > 0) newEndRaw.coerceAtLeast(newStart) else newEndRaw.coerceAtLeast(0)
+            val origWeeks = if (origDay == 0 && origStart == 0) emptyList()
+            else parseWeeks(r.optString("SKZC", ""), r.optString("ZCMC", ""))
+            val newWeeks = if (newDay == 0 && newStart == 0) emptyList()
+            else parseWeeks(r.optString("XSKZC", ""), r.optString("XZCMC", ""))
+            out.add(
+                ScheduleChange(
+                    kind = kind,
+                    courseName = courseName,
+                    courseCode = cleanField(r.optString("KCH", "")),
+                    section = cleanField(r.optString("KXH", "")),
+                    origDay = origDay,
+                    origStart = origStart,
+                    origEnd = origEnd,
+                    origWeeks = origWeeks,
+                    origLocation = cleanField(r.optString("JASMC", "")),
+                    origTeacher = normalizeTeacher(r.optString("YSKJS", "")),
+                    newDay = newDay,
+                    newStart = newStart,
+                    newEnd = newEnd,
+                    newWeeks = newWeeks,
+                    newLocation = cleanField(r.optString("XJASMC", "")),
+                    newTeacher = normalizeTeacher(r.optString("XSKJS", "")),
+                    applyTime = cleanField(r.optString("SQSJ", "")),
+                ),
             )
         }
+        return out
+    }
+
+    /** xswpkc.do → 未排节次课程（网络/集中实践等），去重。 */
+    fun parseUnscheduled(body: String): List<ScheduleUnscheduled> {
+        val out = ArrayList<ScheduleUnscheduled>()
+        val seen = HashSet<String>()
+        for (r in rows(body, "xswpkc")) {
+            val name = cleanField(r.optString("KCM", ""))
+            if (name.isBlank()) continue
+            val item = ScheduleUnscheduled(
+                name = name,
+                courseCode = cleanField(r.optString("KCH", "")),
+                teacher = cleanField(r.optString("SKJS", "")),
+                weeksText = cleanField(r.optString("SKZC", "")),
+            )
+            val key = listOf(item.name, item.courseCode, item.teacher, item.weeksText).joinToString("|")
+            if (seen.add(key)) out.add(item)
+        }
+        return out
     }
 
     /** SKZC 位串（第 n 位 = 第 n 周）→ 周次列表；空则回退解析 ZCMC（如「4-18周」）。 */
@@ -214,6 +517,8 @@ data class ScheduleSnapshot(
     /** 拉取时算出的周次与当天 LocalDate.toEpochDay()，用于离线推算当前周。 */
     val week: Int = 1,
     val weekEpochDay: Long = 0L,
+    val changes: List<ScheduleChange> = emptyList(),
+    val unscheduled: List<ScheduleUnscheduled> = emptyList(),
 ) {
     /** 按缓存日期推算今天所在周次（1..maxWeek），无锚点时返回缓存周次。 */
     fun currentWeek(todayEpochDay: Long): Int {
@@ -251,7 +556,34 @@ class ScheduleStore(context: Context) {
                 }
             }
         }
-        return ScheduleSnapshot(term, termName, maxWeek, courses, periods, fetchedAt, week, weekEpochDay)
+        val changes = ArrayList<ScheduleChange>()
+        runCatching {
+            JSONArray(prefs.getString(KEY_CHANGES, "[]").orEmpty()).let { arr ->
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.let { changes.add(ScheduleChange.fromJson(it)) }
+                }
+            }
+        }
+        val unscheduled = ArrayList<ScheduleUnscheduled>()
+        runCatching {
+            JSONArray(prefs.getString(KEY_UNSCHEDULED, "[]").orEmpty()).let { arr ->
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.let { unscheduled.add(ScheduleUnscheduled.fromJson(it)) }
+                }
+            }
+        }
+        return ScheduleSnapshot(
+            term = term,
+            termName = termName,
+            maxWeek = maxWeek,
+            courses = courses,
+            periods = periods,
+            fetchedAt = fetchedAt,
+            week = week,
+            weekEpochDay = weekEpochDay,
+            changes = changes,
+            unscheduled = unscheduled,
+        )
     }
 
     fun save(snapshot: ScheduleSnapshot) {
@@ -268,6 +600,12 @@ class ScheduleStore(context: Context) {
             .putLong(KEY_FETCHED_AT, snapshot.fetchedAt)
             .putInt(KEY_WEEK, snapshot.week)
             .putLong(KEY_WEEK_EPOCH_DAY, snapshot.weekEpochDay)
+            .putString(KEY_CHANGES, JSONArray().apply {
+                snapshot.changes.forEach { put(it.toJson()) }
+            }.toString())
+            .putString(KEY_UNSCHEDULED, JSONArray().apply {
+                snapshot.unscheduled.forEach { put(it.toJson()) }
+            }.toString())
             .apply()
     }
 
@@ -285,6 +623,8 @@ class ScheduleStore(context: Context) {
         private const val KEY_FETCHED_AT = "fetched_at"
         private const val KEY_WEEK = "week_anchor"
         private const val KEY_WEEK_EPOCH_DAY = "week_epoch_day"
+        private const val KEY_CHANGES = "changes_json"
+        private const val KEY_UNSCHEDULED = "unscheduled_json"
 
         /** 自动刷新阈值：12 小时（课表变化少）。 */
         const val REFRESH_TTL_MS = 12L * 60L * 60L * 1000L

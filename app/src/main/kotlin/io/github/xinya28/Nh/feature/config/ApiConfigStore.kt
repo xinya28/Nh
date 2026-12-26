@@ -171,6 +171,10 @@ data class ScheduleEndpoint(
     val periodsPath: String = "",
     /** 按日期查询周次星期路径（可选）。 */
     val weekByDatePath: String = "",
+    /** 我的调课 / 换课查询路径（可选，xsdkkc.do）。 */
+    val changePath: String = "",
+    /** 未排节次课程查询路径（可选，xswpkc.do）。 */
+    val unscheduledPath: String = "",
 ) {
     fun isConfigured(): Boolean = baseUrl.isNotBlank() && timetablePath.isNotBlank()
 
@@ -183,6 +187,8 @@ data class ScheduleEndpoint(
         put("currentTermPath", currentTermPath)
         put("periodsPath", periodsPath)
         put("weekByDatePath", weekByDatePath)
+        put("changePath", changePath)
+        put("unscheduledPath", unscheduledPath)
     }
 
     companion object {
@@ -197,6 +203,8 @@ data class ScheduleEndpoint(
                 currentTermPath = o.optString("currentTermPath", ""),
                 periodsPath = o.optString("periodsPath", ""),
                 weekByDatePath = o.optString("weekByDatePath", ""),
+                changePath = o.optString("changePath", ""),
+                unscheduledPath = o.optString("unscheduledPath", ""),
             )
         }
     }
@@ -333,6 +341,7 @@ object ApiConfigStore {
     private const val KEY_NNU_AUTO_APPLIED = "nnu_auto_applied"
     private const val KEY_NNU_WATER_UWC_MIGRATED = "nnu_water_uwc_migrated"
     private const val KEY_NNU_CARD_SSO_MIGRATED = "nnu_card_sso_migrated"
+    private const val KEY_NNU_SCHEDULE_CHANGE_MIGRATED = "nnu_schedule_change_migrated"
 
     private val _state = MutableStateFlow(ApiConfig())
     val state: StateFlow<ApiConfig> = _state.asStateFlow()
@@ -420,6 +429,33 @@ object ApiConfigStore {
                     .putSecretString(KEY_JSON, toJson(loaded).toString())
                     .putBoolean(KEY_NNU_WATER_UWC_MIGRATED, true)
                     .apply()
+            }
+            // 迁移（一次性）：老课表预设补上换课 / 未排节次接口路径（无需用户重新套预设）。
+            if (!p.getBoolean(KEY_NNU_SCHEDULE_CHANGE_MIGRATED, false)) {
+                val migrateSchedule: (ScheduleEndpoint) -> ScheduleEndpoint? = { s ->
+                    val isNnuSchedule = s.timetablePath.contains("wdkb", ignoreCase = true) ||
+                        s.baseUrl.contains("ehallapp.nnu.edu.cn", ignoreCase = true)
+                    if (isNnuSchedule && (s.changePath.isBlank() || s.unscheduledPath.isBlank())) {
+                        s.copy(
+                            changePath = s.changePath.ifBlank { NNU_SCHEDULE.changePath },
+                            unscheduledPath = s.unscheduledPath.ifBlank { NNU_SCHEDULE.unscheduledPath },
+                        )
+                    } else null
+                }
+                var changed = false
+                var next = loaded
+                migrateSchedule(next.global.schedule)?.let {
+                    next = next.copy(global = next.global.copy(schedule = it))
+                    changed = true
+                }
+                migrateSchedule(next.schedule)?.let {
+                    next = next.copy(schedule = it)
+                    changed = true
+                }
+                loaded = next
+                val editor = p.edit().putBoolean(KEY_NNU_SCHEDULE_CHANGE_MIGRATED, true)
+                if (changed) editor.putSecretString(KEY_JSON, toJson(loaded).toString())
+                editor.apply()
             }
             _state.value = loaded
         } else if (!p.getBoolean(KEY_NNU_AUTO_APPLIED, false)) {

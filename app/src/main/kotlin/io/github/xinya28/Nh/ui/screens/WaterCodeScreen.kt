@@ -84,6 +84,13 @@ internal fun formatWaterRemain(remainSec: Long): String {
     }
 }
 
+/** 有效时间文案：`10080 分钟（7 天）` / `120 分钟（2 小时）` / `90 分钟`。 */
+internal fun formatWaterValidMinutes(minutes: Int): String = when {
+    minutes > 0 && minutes % 1440 == 0 -> "$minutes 分钟（${minutes / 1440} 天）"
+    minutes > 0 && minutes % 60 == 0 -> "$minutes 分钟（${minutes / 60} 小时）"
+    else -> "$minutes 分钟"
+}
+
 /**
  * 用水码页（生活用水 UWC WebApp）：
  * - 打开页面只「查询当前用水码」（queryRanCode，只读），不会自动获取；
@@ -239,7 +246,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     )
                                     if (code != null) {
                                         Text(
-                                            text = "有效期内可重复使用",
+                                            text = "有效期内可重复使用" + (state.usableTimes?.takeIf { it > 0 }?.let { " · 可用 $it 次" } ?: ""),
                                             fontSize = 13.sp,
                                             color = colorScheme.onSurfaceVariantSummary,
                                         )
@@ -278,7 +285,12 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                         )
                                     }
                                     val meta = buildList {
-                                        state.validMinutes?.let { add("有效期 $it 分钟") }
+                                        state.validMinutes?.takeIf { it > 0 }?.let {
+                                            add("有效期 ${formatWaterValidMinutes(it)}")
+                                        }
+                                        state.usableTimes?.takeIf { it > 0 }?.let {
+                                            add(if (code != null) "可用 $it 次" else "每个用水码可用 $it 次")
+                                        }
                                         state.remainTimes?.let { add("今日还可获取 $it 次") }
                                         state.intervalSeconds?.takeIf { it > 0 }?.let { add("两次获取间隔 $it 秒") }
                                     }
@@ -314,7 +326,12 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     Button(
                                         onClick = {
                                             AppLogger.i("WCDialog", "click acquire btn")
-                                            showAcquireConfirm = true
+                                            if (state.remainTimes == 0) {
+                                                // 今日获取次数已用完：不发请求，直接在页面提示
+                                                WaterCodeController.acquire()
+                                            } else {
+                                                showAcquireConfirm = true
+                                            }
                                         },
                                         enabled = !busy,
                                         modifier = Modifier.fillMaxWidth(),
@@ -392,8 +409,13 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                             color = colorScheme.onSurface,
                                         )
                                         Text(
-                                            text = "「查询用水码」只读取当前有效的用水码，不会消耗次数；需要新码时，可点上方「获取用水码」（会消耗 1 次当日获取次数，"
-                                                + "剩余次数见上方），或打开官方生活用水页面点击「点击获取」后再回来刷新。",
+                                            text = "「查询」只读取当前有效的用水码，不消耗次数；点上方「获取用水码」才会申请新码并消耗 1 次今日获取次数"
+                                                + (state.remainTimes?.let { "（今日剩余 $it 次）" } ?: "")
+                                                + buildList {
+                                                    state.usableTimes?.takeIf { it > 0 }?.let { add("每个用水码可用 $it 次") }
+                                                    state.validMinutes?.takeIf { it > 0 }?.let { add("有效期 ${formatWaterValidMinutes(it)}") }
+                                                }.joinToString("，", prefix = "，") { it }
+                                                + "。也可以打开官方生活用水页面点击「点击获取」后再回来刷新。",
                                             fontSize = 13.sp,
                                             lineHeight = 19.sp,
                                             color = colorScheme.onSurfaceVariantSummary,
@@ -405,7 +427,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
 
                         item(key = "footnote") {
                             Text(
-                                text = "用水码来自学校生活用水系统，有效期内可重复使用（可在多台设备上使用）；有效期与可获取次数以官方系统为准。",
+                                text = "用水码来自学校生活用水系统，有效期内可重复使用（可在多台设备上使用）；每个用水码有可用次数和有效期限制（以官方系统为准）。",
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp,
                                 color = colorScheme.onSurfaceVariantSummary,
@@ -423,12 +445,20 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
         if (showAcquireConfirm) {
             val remain = state.remainTimes
             val validMin = state.validMinutes
+            val usable = state.usableTimes
             val summary = buildString {
                 append("将向生活用水系统申请一个新的用水码")
                 if (remain != null) append("，会消耗 1 次今日获取次数（今日剩余 $remain 次）")
-                else append("，会消耗 1 次当日获取次数")
-                if (validMin != null) append("，新码有效期 $validMin 分钟")
+                else append("，会消耗 1 次今日获取次数")
+                val limits = buildList {
+                    usable?.takeIf { it > 0 }?.let { add("每个用水码可用 $it 次") }
+                    validMin?.takeIf { it > 0 }?.let { add("有效期 ${formatWaterValidMinutes(it)}") }
+                }
+                if (limits.isNotEmpty()) append("，").append(limits.joinToString("，"))
                 append("。此操作由你主动确认后才会执行。")
+                if (remain != null && remain in 1..3) {
+                    append("\n\n提醒：今日获取次数仅剩 $remain 次，请按需获取。")
+                }
             }
             Box(
                 modifier = Modifier

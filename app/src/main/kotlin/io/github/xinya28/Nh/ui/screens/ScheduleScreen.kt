@@ -1,11 +1,17 @@
 package io.github.xinya28.Nh.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,13 +30,23 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -63,9 +79,11 @@ import io.github.xinya28.Nh.feature.schedule.SCHEDULE_PERIODS
 import io.github.xinya28.Nh.feature.schedule.ScheduleController
 import io.github.xinya28.Nh.feature.schedule.ScheduleCourse
 import io.github.xinya28.Nh.feature.schedule.SchedulePeriod
+import io.github.xinya28.Nh.feature.schedule.ScheduleUnscheduled
 import io.github.xinya28.Nh.feature.schedule.ScheduleSource
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
+import io.github.xinya28.Nh.ui.util.AnimatedExpand
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
@@ -85,6 +103,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.TextField as TextField
 
 private val WEEKDAY_LABELS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
@@ -152,7 +171,7 @@ private fun computeGridLayout(periods: List<SchedulePeriod>, periodCount: Int): 
     return GridLayout(periodCount, items, sectionTop, y)
 }
 
-private fun courseColor(name: String): Color = COURSE_PALETTE[abs(name.hashCode()) % COURSE_PALETTE.size]
+private fun courseColor(key: String): Color = COURSE_PALETTE[abs(key.hashCode()) % COURSE_PALETTE.size]
 
 /**
  * 课表页（照搬 Nexio 课程表 2.0.x 的周视图排版）：
@@ -271,6 +290,10 @@ fun ScheduleScreen(
                 val displayedWeekNow = pagerState.currentPage + 1
                 val mondayThisWeek = today.minusDays((todayIndex - 1).toLong())
                 val displayedMonday = mondayThisWeek.plusDays(7L * (displayedWeekNow - state.currentWeek))
+                ScheduleNoticeSection(
+                    unscheduled = state.unscheduled,
+                    swapNotices = state.changes.filter { it.isSwap }.map { it.noticeText() },
+                )
                 WeekdayHeader(
                     monday = displayedMonday,
                     todayIndex = todayIndex,
@@ -291,6 +314,7 @@ fun ScheduleScreen(
                             todayIndex = todayIndex,
                             courses = weekCourses,
                             periods = state.periods,
+                            nameOf = { c -> state.displayName(c) },
                             ticker = ticker,
                             bottomPadding = bottomContentPadding,
                             onCourseClick = { detailCourse = it },
@@ -435,71 +459,21 @@ fun ScheduleScreen(
             }
         }
 
-        // 课程详情
-        detailCourse?.let { course ->
-            SheetOverlay(onDismiss = { detailCourse = null }) {
-                val periods = state.periods.associateBy { it.index }
-                val timeText = buildString {
-                    append(WEEKDAY_LABELS[course.dayOfWeek - 1])
-                    append(" ")
-                    append(
-                        if (course.startPeriod == course.endPeriod) "第 ${course.startPeriod} 节"
-                        else "第 ${course.startPeriod}-${course.endPeriod} 节"
-                    )
-                    val s = periods[course.startPeriod]?.start.orEmpty()
-                    val e = periods[course.endPeriod]?.end.orEmpty()
-                    if (s.isNotBlank() && e.isNotBlank()) append("（$s-$e）")
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = course.name,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurface,
-                    )
-                    Text(
-                        text = timeText,
-                        fontSize = 13.sp,
-                        color = colorScheme.onSurfaceVariantSummary,
-                    )
-                    if (course.location.isNotBlank()) {
-                        Text(
-                            text = "地点：${course.location}",
-                            fontSize = 13.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    if (course.teacher.isNotBlank()) {
-                        Text(
-                            text = "教师：${course.teacher}",
-                            fontSize = 13.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    if (course.weeks.isNotEmpty()) {
-                        Text(
-                            text = "周次：${formatWeeks(course.weeks)}",
-                            fontSize = 13.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        TextButton(
-                            text = "关闭",
-                            onClick = { detailCourse = null },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
-                    }
-                }
-            }
-        }
     }
+
+    // 课程详情：Miuix 玻璃底部面板（带弹簧 \/ 渐显动画）
+    val detail = detailCourse
+    CourseDetailSheetHost(
+        show = detail != null,
+        course = detail,
+        displayName = detail?.let { state.displayName(it) },
+        isRenamed = detail?.let { state.courseRenames.containsKey(it.stableKey()) } == true,
+        periods = state.periods.associateBy { it.index },
+        bottomInset = bottomContentPadding,
+        onDismiss = { detailCourse = null },
+        onRename = { c, newName -> controller.renameCourse(c, newName) },
+        onResetName = { c -> controller.resetCourseName(c) },
+    )
 
     if (showAuth) {
         UnifiedAuthWebViewDialog(
@@ -704,6 +678,7 @@ private fun WeekGridPage(
     todayIndex: Int,
     courses: List<ScheduleCourse>,
     periods: List<SchedulePeriod>,
+    nameOf: (ScheduleCourse) -> String,
     ticker: State<Long>,
     bottomPadding: Dp,
     onCourseClick: (ScheduleCourse) -> Unit,
@@ -832,7 +807,7 @@ private fun WeekGridPage(
                 val bottom = (layout.sectionTop[endP] ?: top) + SECTION_HEIGHT
                 val cardHeight = (bottom - top - 3.dp).coerceAtLeast(SECTION_HEIGHT - 3.dp)
                 val cardWidth = dayWidth - 4.dp
-                val base = courseColor(course.name)
+                val base = courseColor(course.stableKey())
                 val bg = if (isDark) base.copy(alpha = 0.26f) else base.copy(alpha = 0.15f)
                 val fg = if (isDark) lerp(base, Color.White, 0.62f) else lerp(base, Color.Black, 0.28f)
                 val lineCount = ((cardHeight - 8.dp) / 16.dp).toInt().coerceIn(1, 5)
@@ -856,7 +831,7 @@ private fun WeekGridPage(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            text = course.name,
+                            text = nameOf(course),
                             fontSize = 12.sp,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -882,6 +857,348 @@ private fun WeekGridPage(
             }
         }
     }
+}
+
+/** 顶部信息区：未排节次课程 \/ 换课通知 折叠卡片（默认折叠，避免挤占课表网格）。 */
+@Composable
+private fun ScheduleNoticeSection(
+    unscheduled: List<ScheduleUnscheduled>,
+    swapNotices: List<String>,
+) {
+    if (unscheduled.isEmpty() && swapNotices.isEmpty()) return
+    val colorScheme = MiuixTheme.colorScheme
+    var showUnscheduled by rememberSaveable { mutableStateOf(false) }
+    var showSwaps by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (unscheduled.isNotEmpty()) {
+            NoticeCollapseCard(
+                title = "未排节次课程（${unscheduled.size}）",
+                expanded = showUnscheduled,
+                onToggle = { showUnscheduled = !showUnscheduled },
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 160.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    unscheduled.forEach { item ->
+                        val line = buildList {
+                            if (item.weeksText.isNotBlank()) add(item.weeksText)
+                            if (item.courseCode.isNotBlank()) add(item.courseCode)
+                            if (item.name.isNotBlank()) add(item.name)
+                        }.joinToString(" ") + if (item.teacher.isNotBlank()) " -- ${item.teacher}" else ""
+                        Text(
+                            text = line,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+        }
+        if (swapNotices.isNotEmpty()) {
+            NoticeCollapseCard(
+                title = "换课通知（${swapNotices.size}）",
+                expanded = showSwaps,
+                onToggle = { showSwaps = !showSwaps },
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 160.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    swapNotices.forEach { notice ->
+                        Text(
+                            text = notice,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoticeCollapseCard(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val colorScheme = MiuixTheme.colorScheme
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onToggle() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (expanded) "收起" else "展开",
+                    fontSize = 12.sp,
+                    color = colorScheme.primary,
+                )
+            }
+            AnimatedExpand(visible = expanded) {
+                Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 课程详情底部面板：Miuix Card 表面 + 滑入/淡入动画（遵守减弱动效）。
+ *
+ * Miuix GlassBottomSheet 在真机虚拟屏上会出现玻璃面板透明（与设置项玻璃下拉同类自采样问题），
+ * 因此这里用不透明的 Miuix Card + 自绘底部滑入/淡出动画（miuix 无可用可靠底部面板组件时的最小封装）。
+ */
+@Composable
+private fun CourseDetailSheetHost(
+    show: Boolean,
+    course: ScheduleCourse?,
+    displayName: String?,
+    isRenamed: Boolean,
+    periods: Map<Int, SchedulePeriod>,
+    bottomInset: Dp,
+    onDismiss: () -> Unit,
+    onRename: (ScheduleCourse, String) -> Unit,
+    onResetName: (ScheduleCourse) -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    // 退场动画期间 course / displayName 已置空，保留最后一次的值用于渲染
+    var lastCourse by remember { mutableStateOf<ScheduleCourse?>(course) }
+    if (course != null) lastCourse = course
+    var lastDisplayName by remember { mutableStateOf<String?>(displayName) }
+    if (displayName != null) lastDisplayName = displayName
+    val c = course ?: lastCourse ?: return
+    val shownName = displayName ?: lastDisplayName ?: c.name
+    val colorScheme = MiuixTheme.colorScheme
+
+    var renaming by remember(c.stableKey()) { mutableStateOf(false) }
+    val nameField = rememberTextFieldState(initialText = shownName)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = show,
+            enter = fadeIn(tween(if (reduceMotion) 0 else 180)),
+            exit = fadeOut(tween(if (reduceMotion) 0 else 160)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onDismiss() },
+            )
+        }
+        AnimatedVisibility(
+            visible = show,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = if (reduceMotion) {
+                fadeIn(tween(0))
+            } else {
+                slideInVertically(
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+                ) { it } + fadeIn(tween(200))
+            },
+            exit = if (reduceMotion) {
+                fadeOut(tween(0))
+            } else {
+                slideOutVertically(animationSpec = tween(220)) { it } + fadeOut(tween(160))
+            },
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = bottomInset + 12.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { },
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 16.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = shownName,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!renaming) {
+                            TextButton(
+                                text = "重命名",
+                                onClick = {
+                                    nameField.setTextAndPlaceCursorAtEnd(shownName)
+                                    renaming = true
+                                },
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                        }
+                    }
+                    if (isRenamed) {
+                        Text(
+                            text = "原名：${c.name}",
+                            fontSize = 12.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DetailField("时间", formatCourseTime(c, periods))
+                        if (c.location.isNotBlank()) {
+                            DetailField("地点", c.location)
+                        }
+                        if (c.teacher.isNotBlank()) {
+                            DetailField("教师", c.teacher)
+                        }
+                        DetailField("周次", formatWeeks(c.weeks))
+                        if (c.courseCode.isNotBlank()) {
+                            DetailField(
+                                "课程编号",
+                                buildString {
+                                    append(c.courseCode)
+                                    if (c.section.isNotBlank()) append(" · ${c.section}班")
+                                },
+                            )
+                        }
+                        AnimatedExpand(visible = renaming) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TextField(
+                                    state = nameField,
+                                    label = "课程名称",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    TextButton(
+                                        text = "保存",
+                                        onClick = {
+                                            onRename(c, nameField.text.toString())
+                                            renaming = false
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                                    )
+                                    TextButton(
+                                        text = "取消",
+                                        onClick = { renaming = false },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.size(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (isRenamed && !renaming) {
+                            TextButton(
+                                text = "还原默认名",
+                                onClick = { onResetName(c) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        TextButton(
+                            text = "关闭",
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailField(label: String, value: String) {
+    val colorScheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.width(64.dp),
+        )
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            color = colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+private fun formatCourseTime(course: ScheduleCourse, periods: Map<Int, SchedulePeriod>): String {
+    val out = StringBuilder()
+    out.append(WEEKDAY_LABELS[course.dayOfWeek.coerceIn(1, 7) - 1])
+    out.append(" ")
+    out.append(
+        if (course.startPeriod == course.endPeriod) "第 ${course.startPeriod} 节"
+        else "第 ${course.startPeriod}-${course.endPeriod} 节",
+    )
+    val s = periods[course.startPeriod]?.start.orEmpty()
+    val e = periods[course.endPeriod]?.end.orEmpty()
+    if (s.isNotBlank() && e.isNotBlank()) out.append("（$s-$e）")
+    return out.toString()
 }
 
 /** miuix 无对应可用组件（Miuix OverlayDialog 真机不显示）：页内遮罩 + Miuix Card 最小封装（已验证可用）。 */

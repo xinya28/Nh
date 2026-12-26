@@ -263,11 +263,16 @@ fun DashboardScreen(
     val waterExpired = waterCode != null && (waterExpireAt == null || System.currentTimeMillis() >= waterExpireAt)
     val waterSummary = when {
         !waterState.configured -> "用水码接口未配置"
-        waterCode != null -> formatWaterCode(waterCode) + " · " +
-            if (waterExpired) "已过期，点击刷新" else "有效至 ${ElectricStore.formatTime(waterExpireAt ?: 0L)}"
+        waterCode != null -> buildString {
+            append(formatWaterCode(waterCode))
+            waterState.usableTimes?.takeIf { it > 0 }?.let { append(" · 可用 $it 次") }
+            append(" · ")
+            append(if (waterExpired) "已过期，点击刷新" else "有效至 ${ElectricStore.formatTime(waterExpireAt ?: 0L)}")
+        }
         waterState.loading -> "正在查询…"
         waterState.needsCardLogin -> waterState.error ?: "请先登录校园卡"
-        waterState.needAcquire -> waterState.error ?: "当前没有有效用水码"
+        waterState.needAcquire -> waterState.error ?: if (waterState.remainTimes == 0) "今日获取次数已用完" else "当前没有有效用水码"
+        waterState.remainTimes == 0 -> waterState.error ?: "今日获取次数已用完"
         else -> waterState.error ?: "尚未获取到用水码"
     }
 

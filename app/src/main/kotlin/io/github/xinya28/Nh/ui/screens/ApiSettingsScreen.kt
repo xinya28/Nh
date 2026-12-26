@@ -520,6 +520,12 @@ private fun ScheduleFields(s: ScheduleEndpoint, editable: Boolean) {
     ConfigTextField("timetablePath（课表接口路径）", s.timetablePath, editable) { v ->
         onEdit { it.copy(timetablePath = v) }
     }
+    ConfigTextField("changePath（换课/调课接口路径，可选）", s.changePath, editable) { v ->
+        onEdit { it.copy(changePath = v) }
+    }
+    ConfigTextField("unscheduledPath（未排节次课程路径，可选）", s.unscheduledPath, editable) { v ->
+        onEdit { it.copy(unscheduledPath = v) }
+    }
     ConfigTextField("extraHeadersJson（可选 JSON 对象）", s.extraHeadersJson, editable, singleLine = false) { v ->
         onEdit { it.copy(extraHeadersJson = v) }
     }

@@ -27,8 +27,10 @@ data class WaterCodeState(
     val validMinutes: Int? = null,
     /** ranIntervalTime（秒）：两次获取用水码的最小间隔。 */
     val intervalSeconds: Int? = null,
-    /** ranGetTimes：今日剩余获取次数。 */
+    /** ranGetTimes：今日剩余获取次数（还能获取/重新获取新码几次）。 */
     val remainTimes: Int? = null,
+    /** ranValidTimes：当前用水码的可用次数。 */
+    val usableTimes: Int? = null,
     /** 当前没有有效用水码，需用户到官方「生活用水」页面点击获取（不是错误）。 */
     val needAcquire: Boolean = false,
     /** 正在调用 createRanCode（用户主动点击获取中）。 */
@@ -97,6 +99,7 @@ object WaterCodeController {
                     fetchedAtMillis = cached?.fetchedAtMillis,
                     validMinutes = cached?.validMinutes,
                     remainTimes = cached?.remainTimes,
+                    usableTimes = cached?.usableTimes,
                     needAcquire = cached?.fetchedAtMillis != null && cached?.code == null,
                 )
             }
@@ -213,6 +216,7 @@ object WaterCodeController {
                 fetchedAtMillis = now,
                 validMinutes = result.validMinutes,
                 remainTimes = result.remainTimes,
+                usableTimes = result.usableTimes,
             )
             lastErrorAtMs = 0L
             _state.value = WaterCodeState(
@@ -225,9 +229,10 @@ object WaterCodeController {
                 validMinutes = result.validMinutes,
                 intervalSeconds = result.intervalSeconds,
                 remainTimes = result.remainTimes,
+                usableTimes = result.usableTimes,
                 needAcquire = !hasCode,
             )
-            AppLogger.i("WaterCode", "查询成功 code=${if (hasCode) "有码(${result.code?.length}位)" else "无码"} validMinutes=${result.validMinutes} remainTimes=${result.remainTimes}")
+            AppLogger.i("WaterCode", "查询成功 code=${if (hasCode) "有码(${result.code?.length}位)" else "无码"} validMinutes=${result.validMinutes} remainTimes=${result.remainTimes} usableTimes=${result.usableTimes}")
         } catch (e: WaterCodeException.SessionExpired) {
             AppLogger.w("WaterCode", "会话过期: ${e.message}")
             lastErrorAtMs = System.currentTimeMillis()
@@ -260,6 +265,10 @@ object WaterCodeController {
         val app = appContext ?: return
         val c = client ?: return
         if (_state.value.acquiring || _state.value.loading) return
+        if (_state.value.remainTimes == 0) {
+            _state.value = _state.value.copy(acquireError = "今日获取次数已用完，请明天再来")
+            return
+        }
         val cfg = ApiConfigStore.resolve(app, ApiFeature.WATER).water
         if (!cfg.isConfigured()) {
             _state.value = _state.value.copy(configured = false, acquireError = "用水码接口未配置")
@@ -276,6 +285,7 @@ object WaterCodeController {
                     fetchedAtMillis = now,
                     validMinutes = result.validMinutes,
                     remainTimes = result.remainTimes,
+                    usableTimes = result.usableTimes,
                 )
                 lastErrorAtMs = 0L
                 lastRequestAtMs = now
@@ -289,12 +299,13 @@ object WaterCodeController {
                     validMinutes = result.validMinutes,
                     intervalSeconds = result.intervalSeconds,
                     remainTimes = result.remainTimes,
+                    usableTimes = result.usableTimes,
                     needAcquire = result.code.isNullOrBlank(),
                     acquiring = false,
                     acquireError = if (result.code.isNullOrBlank()) "获取成功但未返回用水码，请稍后再试" else null,
                     needsCardLogin = false,
                 )
-                AppLogger.i("WaterCode", "获取用水码结果: ${if (result.code.isNullOrBlank()) "无码" else "成功(${result.code.length}位)"}")
+                AppLogger.i("WaterCode", "获取用水码结果: ${if (result.code.isNullOrBlank()) "无码" else "成功(${result.code.length}位)"} remainTimes=${result.remainTimes} usableTimes=${result.usableTimes} validMinutes=${result.validMinutes}")
             } catch (e: WaterCodeException.SessionExpired) {
                 _state.value = _state.value.copy(
                     acquiring = false,

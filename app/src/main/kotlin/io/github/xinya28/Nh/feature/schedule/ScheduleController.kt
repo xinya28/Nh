@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.auth.AuthSessionStore
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
@@ -29,10 +30,16 @@ data class ScheduleUiState(
     val termName: String = "",
     /** 课表数据源是否已配置 */
     val sourceAvailable: Boolean = false,
-    /** 当前学期全部课程（按周过滤后展示） */
+    /** 当前学期全部课程（已应用调课/停课/补课调整，按周过滤后展示） */
     val courses: List<ScheduleCourse> = emptyList(),
     /** 节次时间（cxjcsj.do），空时用默认 12 节 */
     val periods: List<SchedulePeriod> = emptyList(),
+    /** 调课 / 停课 / 补课记录（xsdkkc.do） */
+    val changes: List<ScheduleChange> = emptyList(),
+    /** 网络、集中实践等未排节次课程（xswpkc.do） */
+    val unscheduled: List<ScheduleUnscheduled> = emptyList(),
+    /** 当前学期的自定义课名：stableKey -> 名称 */
+    val courseRenames: Map<String, String> = emptyMap(),
     val refreshing: Boolean = false,
     /** 最近一次成功拉取时间（毫秒） */
     val fetchedAt: Long = 0L,
@@ -45,18 +52,22 @@ data class ScheduleUiState(
 
     fun todayCourses(week: Int, dayOfWeek: Int): List<ScheduleCourse> =
         courses.filter { it.dayOfWeek == dayOfWeek && it.activeIn(week) }.sortedBy { it.startPeriod }
+
+    /** 课程展示名（优先用户自定义名称）。 */
+    fun displayName(c: ScheduleCourse): String = courseRenames[c.stableKey()] ?: c.name
 }
 
 /**
  * 课表页状态机：
  * - 统一认证会话（ehallapp Cookie）持久化在 AuthSessionStore；
  * - 课表快照持久化在 ScheduleStore（避免每次进页面都请求，缓存 12 小时内不自动刷新）；
- * - 拉取流程：当前学期 → 今天所在周 → 节次时间 → 学期课表。
+ * - 拉取流程：当前学期 → 今天所在周 → 节次时间 → 整学期课表 → 调课 → 未排节次课程。
  */
 class ScheduleController(context: Context) {
     private val appContext = context.applicationContext
     private val sessionStore = AuthSessionStore(appContext)
     private val snapshotStore = ScheduleStore(appContext)
+    private val nameStore = ScheduleNameStore(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var state by mutableStateOf(ScheduleUiState())
@@ -76,7 +87,9 @@ class ScheduleController(context: Context) {
             val now = System.currentTimeMillis()
             val needAuto = available && loggedIn && !state.refreshing &&
                 (snap.fetchedAt <= 0L || now - snap.fetchedAt > ScheduleStore.REFRESH_TTL_MS)
-            Loaded(loggedIn, available, snap, week, needAuto)
+            val adjusted = adjustCourses(snap.courses, snap.changes)
+            val renames = nameStore.loadForTerm(snap.term)
+            Loaded(loggedIn, available, snap, week, needAuto, adjusted, renames)
         }
         state = state.copy(
             loggedIn = loaded.loggedIn,
@@ -84,8 +97,11 @@ class ScheduleController(context: Context) {
             term = loaded.snap.term,
             termName = loaded.snap.termName,
             maxWeek = loaded.snap.maxWeek,
-            courses = loaded.snap.courses,
+            courses = loaded.adjusted,
             periods = loaded.snap.periods,
+            changes = loaded.snap.changes,
+            unscheduled = loaded.snap.unscheduled,
+            courseRenames = loaded.renames,
             fetchedAt = loaded.snap.fetchedAt,
             week = loaded.week,
             currentWeek = loaded.week,
@@ -117,6 +133,8 @@ class ScheduleController(context: Context) {
         val snap: ScheduleSnapshot,
         val week: Int,
         val needAuto: Boolean,
+        val adjusted: List<ScheduleCourse>,
+        val renames: Map<String, String>,
     )
 
     suspend fun refreshConfig() = start()
@@ -156,10 +174,15 @@ class ScheduleController(context: Context) {
                 ScheduleParser.WeekInfo(fallbackWeek, state.maxWeek)
             }
             val periods = if (old.periods.isNotEmpty()) old.periods else fetchPeriods(api, ep)
-            var courses = fetchCourses(api, ep, term.term, weekInfo.week)
+            // 拉整学期课表（不传 SKZC）；若为空再退回带当前周。
+            var courses = fetchCourses(api, ep, term.term, null)
             if (courses.isEmpty()) {
-                courses = fetchCourses(api, ep, term.term, null)
+                courses = fetchCourses(api, ep, term.term, weekInfo.week)
             }
+            val changes = runCatching { fetchChanges(api, ep, term.term) }.getOrDefault(emptyList())
+            val unscheduled = runCatching { fetchUnscheduled(api, ep, term.term) }.getOrDefault(emptyList())
+            val adjusted = adjustCourses(courses, changes)
+            val renames = nameStore.loadForTerm(term.term)
             val now = System.currentTimeMillis()
             val snap = ScheduleSnapshot(
                 term = term.term,
@@ -170,6 +193,8 @@ class ScheduleController(context: Context) {
                 fetchedAt = now,
                 week = weekInfo.week,
                 weekEpochDay = today.toEpochDay(),
+                changes = changes,
+                unscheduled = unscheduled,
             )
             snapshotStore.save(snap)
             state = state.copy(
@@ -178,14 +203,21 @@ class ScheduleController(context: Context) {
                 term = snap.term,
                 termName = snap.termName,
                 maxWeek = snap.maxWeek,
-                courses = snap.courses,
+                courses = adjusted,
                 periods = snap.periods,
+                changes = changes,
+                unscheduled = unscheduled,
+                courseRenames = renames,
                 week = weekInfo.week.coerceIn(1, snap.maxWeek),
                 currentWeek = weekInfo.week.coerceIn(1, snap.maxWeek),
                 fetchedAt = now,
                 error = null,
                 notice = if (courses.isEmpty()) "当前学期暂无课程数据" else null,
                 sessionExpired = false,
+            )
+            AppLogger.i(
+                "Schedule",
+                "课表刷新完成 raw=${courses.size} adjusted=${adjusted.size} changes=${changes.size} unscheduled=${unscheduled.size}",
             )
         } catch (e: ScheduleFetchException) {
             state = state.copy(
@@ -256,6 +288,20 @@ class ScheduleController(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    private fun wrapRows(key: String, rows: List<org.json.JSONObject>): String =
+        org.json.JSONObject().apply {
+            put("code", "0")
+            put(
+                "datas",
+                org.json.JSONObject().apply {
+                    put(
+                        key,
+                        org.json.JSONObject().apply { put("rows", org.json.JSONArray(rows)) },
+                    )
+                },
+            )
+        }.toString()
+
     private suspend fun fetchCourses(
         api: ScheduleApi,
         ep: ScheduleEndpoint,
@@ -266,20 +312,56 @@ class ScheduleController(context: Context) {
         params["XNXQDM"] = term
         if (week != null) params["SKZC"] = week.toString()
         val rows = api.fetchRows(ep, ep.timetablePath, params)
-        // 复用解析逻辑：把 rows 重新封装为原响应结构
-        val body = org.json.JSONObject().apply {
-            put("code", "0")
-            put(
-                "datas",
-                org.json.JSONObject().apply {
-                    put(
-                        "xscxkb",
-                        org.json.JSONObject().apply { put("rows", org.json.JSONArray(rows)) },
-                    )
-                },
-            )
-        }.toString()
-        return ScheduleParser.parseCourses(body)
+        return ScheduleParser.parseCourses(wrapRows("xscxkb", rows))
+    }
+
+    /** 我的调课 / 换课（xsdkkc.do）。请求失败由调用方吞掉。 */
+    private suspend fun fetchChanges(
+        api: ScheduleApi,
+        ep: ScheduleEndpoint,
+        term: String,
+    ): List<ScheduleChange> {
+        if (ep.changePath.isBlank()) return emptyList()
+        val params = if (term.isNotBlank()) mapOf("XNXQDM" to term) else emptyMap()
+        var rows = api.fetchRows(ep, ep.changePath, params)
+        if (rows.isEmpty() && params.isNotEmpty()) {
+            rows = api.fetchRows(ep, ep.changePath, emptyMap())
+        }
+        return ScheduleParser.parseChanges(wrapRows("xsdkkc", rows))
+    }
+
+    /** 未排节次课程（xswpkc.do）。请求失败由调用方吞掉。 */
+    private suspend fun fetchUnscheduled(
+        api: ScheduleApi,
+        ep: ScheduleEndpoint,
+        term: String,
+    ): List<ScheduleUnscheduled> {
+        if (ep.unscheduledPath.isBlank()) return emptyList()
+        val params = if (term.isNotBlank()) mapOf("XNXQDM" to term) else emptyMap()
+        var rows = api.fetchRows(ep, ep.unscheduledPath, params)
+        if (rows.isEmpty() && params.isNotEmpty()) {
+            rows = api.fetchRows(ep, ep.unscheduledPath, emptyMap())
+        }
+        return ScheduleParser.parseUnscheduled(wrapRows("xswpkc", rows))
+    }
+
+    /** 自定义课程名（trim；空或等于原名视为还原）。 */
+    fun renameCourse(course: ScheduleCourse, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty() || trimmed == course.name.trim()) {
+            resetCourseName(course)
+            return
+        }
+        val key = course.stableKey()
+        nameStore.setCustomName(state.term, key, trimmed)
+        state = state.copy(courseRenames = state.courseRenames + (key to trimmed))
+    }
+
+    /** 还原课程名。 */
+    fun resetCourseName(course: ScheduleCourse) {
+        val key = course.stableKey()
+        nameStore.clearCustomName(state.term, key)
+        state = state.copy(courseRenames = state.courseRenames - key)
     }
 
     /** 统一认证返回后保存会话。 */
@@ -302,6 +384,7 @@ class ScheduleController(context: Context) {
     fun logout() {
         sessionStore.clearScheduleSession()
         snapshotStore.clear()
+        // 注意：不清 ScheduleNameStore，用户自定义课名跨登录保留。
         state = ScheduleUiState(
             loggedIn = false,
             sourceAvailable = ApiConfigStore.isFeatureConfigured(appContext, ApiFeature.SCHEDULE),

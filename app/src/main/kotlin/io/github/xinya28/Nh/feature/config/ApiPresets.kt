@@ -143,6 +143,9 @@ internal val NNU_SCHEDULE = ScheduleEndpoint(
     currentTermPath = "$NNU_WDKB_PATH/cxdqxnxq.do",
     periodsPath = "$NNU_WDKB_PATH/cxjcsj.do",
     weekByDatePath = "$NNU_WDKB_PATH/cxrqdydzcxq.do",
+    // 我的调课在 wdkbxq 模块（注意不是 wdkb）
+    changePath = "/jwapp/sys/wdkbMobile/modules/wdkbxq/xsdkkc.do",
+    unscheduledPath = "$NNU_WDKB_PATH/xswpkc.do",
 )
 
 /**
