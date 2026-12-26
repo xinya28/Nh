@@ -33,6 +33,11 @@
 
 ## 已完成（关键里程碑）
 
+### 发布与日志脱敏（2026-12-26）
+
+- [x] 发布工作流改造（`.github/workflows/release.yml`）：新资产命名 `Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`，Release 正文由 `.github/scripts/release-notes.sh` 生成（上一 tag..HEAD 提交）并附 SHA-256；正式 release 只放 release 包，debug 包只进 prerelease（tag `<TAG>-debug`，`prerelease: true`）
+- [x] 日志脱敏与安全提示：新增 `debug/LogRedactor.kt`（`AppLogger` 写缓冲 / 文件 / 导出前统一脱敏），调试页顶部安全提示卡 + 导出 / 分享前确认弹层，真机验证通过
+
 ### 权限引导真机复核（2026-12-26）
 
 - [x] 真机走通 OOBE「系统权限」步骤：通知运行时权限弹窗（POST_NOTIFICATIONS）授权；桌面快捷方式走 MIUI 权限编辑页 →「其他权限」→「桌面快捷方式」→「始终允许」（AppOps 10017 = allow）。从系统页返回后 OOBE 行状态、完成摘要与设置页「待授权项 0 项」均随 ON_RESUME 刷新，`logcat -b crash` 无输出

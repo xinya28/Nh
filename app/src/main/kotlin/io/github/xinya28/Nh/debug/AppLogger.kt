@@ -128,7 +128,8 @@ object AppLogger {
             runCatching { android.util.Log.println(androidPriority, tag, msg) }
         }
         if (level.priority < this.level.priority || this.level == Level.OFF) return 0
-        val text = if (tr != null) "$msg\n${tr.stackTraceToString()}" else msg
+        val raw = if (tr != null) "$msg\n${tr.stackTraceToString()}" else msg
+        val text = LogRedactor.redact(raw)
         val entry = Entry(System.currentTimeMillis(), level, tag, text)
         synchronized(lock) {
             if (buffer.size >= MAX_BUFFER) buffer.removeFirst()
@@ -163,7 +164,8 @@ object AppLogger {
             val ctx = appContext ?: return
             runCatching {
                 val file = logFile(ctx)
-                file.appendText(formatEntry(Entry(System.currentTimeMillis(), level, tag, msg)) + "\n")
+                val safeMsg = LogRedactor.redact(msg)
+                file.appendText(formatEntry(Entry(System.currentTimeMillis(), level, tag, safeMsg)) + "\n")
             }
         }
     }
@@ -210,7 +212,8 @@ object AppLogger {
             content.appendLine("---- 文件日志（尾部 400 行）----")
             runCatching { file.readLines().takeLast(400).forEach { content.appendLine(it) } }
         }
-        return content.toString()
+        // 兜底再脱敏一次（幂等），确保导出/分享文件不出现明文敏感信息
+        return LogRedactor.redact(content.toString())
     }
 
     /** 导出到系统「下载/NNUHelper」目录（Android 10+ 走 MediaStore，无需存储权限）。 */

@@ -74,6 +74,7 @@ io/github/xinya28/Nh/
 ├─ net/                     DirectNetwork（直连校园网）、ElectricApi、NnuApiSigner（时间戳签名）
 ├─ security/                SecurePrefs（Keystore AES/GCM 加密 SharedPreferences）、WebSessionCleaner
 ├─ widget/                  ElectricWidgetProvider：电费桌面小组件
+├─ debug/                  AppLogger（环形缓冲 + 滚动文件 + 崩溃捕获）、LogRedactor（统一脱敏）
 └─ ui/
    ├─ SplashScreen.kt       启动动画：Nh 方块字标 → NNU Helper 字标展开
    ├─ HomeScreen.kt         主壳：4 Tab Pager + 三档底栏 / 宽屏侧栏 + NavDisplay 路由 + TopLayer
@@ -217,7 +218,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 - `network_security_config.xml` 默认禁明文；仅对校园域名与 `202.119.107.126` 放行。
 - `SecureScreen`（`FLAG_SECURE`）用于用水码页与校园卡页；离开页面移除。
 - 复制用水码 / 接口配置时给 `ClipData` 打 `EXTRA_IS_SENSITIVE`。
-- 日志脱敏：`AuthWebViewDialog` 输出 URL 前去掉 query / fragment。
+- 日志脱敏：`debug/LogRedactor.kt` 在 `AppLogger` 写缓冲 / 文件 / 导出前统一脱敏（学号、姓名、手机号、身份证、邮箱、密码、token、Cookie、Authorization、URL 敏感查询参数等）；`AuthWebViewDialog` 输出 URL 前去掉 query / fragment。调试页（`DebugScreen`）顶部有安全提示卡，导出 / 分享日志前有确认弹层。**以后新增日志入口必须走 `AppLogger`，不得绕过脱敏。**
 - 小组件：移除外部可广播触发的刷新 action。
 - 签名盐值与 UWC 固定口令只存在于本地 `secrets.properties` 与构建产物 `BuildConfig`，**不要写回源码或文档**。
 
@@ -232,7 +233,14 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 - [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler)：OS3 OOBE 光效背景与设备信息读取逻辑参考。
 - [wxxsfxyzm/InstallerX-Revived](https://github.com/wxxsfxyzm/InstallerX-Revived)：关于页滚动折叠规范参考。
 
-## 11. 协作约定
+## 11. 发布规范
+
+- 工作流：`.github/workflows/release.yml`（tag `v*` 或手动触发）；更新内容生成脚本 `.github/scripts/release-notes.sh`（取上一 tag..HEAD 的提交，无上一 tag 时回退最近 20 条）。
+- Release 正文必须写更新内容，并贴出每个 APK 的 SHA-256。
+- 正式 release 只放 release 包；debug 包只放 prerelease（tag `<TAG>-debug`，`prerelease: true`）。
+- 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。
+
+## 12. 协作约定
 
 - 提交信息统一使用中文（如 `修复：...`、`文档：...`、`界面：...`）。
 - `*NOTES.md` 是开发过程笔记，已被 `.gitignore` 排除；对外长期有效的内容请写入本文件或 `TASKS.md`。

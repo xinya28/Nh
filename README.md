@@ -92,6 +92,8 @@ NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课
 
 产物：`app/build/outputs/apk/debug/app-debug.apk`
 
+GitHub Release 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`（正式 release 只含 release 包，debug 包仅进 prerelease）。
+
 部分环境使用 `toolchain.env` 设置 `JAVA_HOME` / `ANDROID_HOME` / `GRADLE_USER_HOME`，该文件与 `local.properties`、`secrets.properties` 均不入库。
 
 签名盐值与协议固定口令通过仓库根目录的 `secrets.properties`（或同名环境变量）在构建期注入 `BuildConfig`，不要提交该文件：

@@ -2,12 +2,17 @@ package io.github.xinya28.Nh.ui.screens
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -35,6 +40,9 @@ import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
+import io.github.xinya28.Nh.ui.component.WarningCard
+import io.github.xinya28.Nh.ui.component.WarningLevel
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Button as Button
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import top.yukonga.miuix.kmp.basic.TextButton as TextButton
@@ -75,6 +83,8 @@ fun DebugScreen(onBack: () -> Unit) {
     }
     var notice by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // 导出/分享前确认弹层目标：null / "export" / "share"
+    var confirmAction by remember { mutableStateOf<String?>(null) }
     val logs by AppLogger.entries.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -86,6 +96,40 @@ fun DebugScreen(onBack: () -> Unit) {
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     val dark = isInDarkTheme()
 
+    val doExport: () -> Unit = {
+        if (!busy) {
+            busy = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { AppLogger.exportToDownloads(context) }
+                        .getOrElse { "导出失败：${it.message ?: it.javaClass.simpleName}" }
+                }
+                busy = false
+                notice = "日志已导出到 $result"
+            }
+        }
+    }
+    val doShare: () -> Unit = {
+        runCatching {
+            scope.launch {
+                val file = withContext(Dispatchers.IO) { AppLogger.writeShareFile(context) }
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    context.packageName + ".fileprovider",
+                    file,
+                )
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "NNU Helper 诊断日志")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(send, "分享日志"))
+            }
+        }.onFailure { notice = "分享失败：${it.message}" }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MiuixTheme.colorScheme.background,
         topBar = {
@@ -118,6 +162,15 @@ contentScrolledSignal = { scrollState.value > 0 },
                 .padding(top = 4.dp, bottom = 28.dp),
         ) {
             AnimatedItem(index = 0) {
+                Column {
+                    WarningCard(
+                        message = "日志可能包含账号、学号、设备与网络等敏感信息，已自动脱敏处理；导出或分享前请确认内容已遮盖个人信息，切勿公开发布或发送给不可信对象。",
+                        level = WarningLevel.Notice,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(top = 4.dp, bottom = 8.dp),
+                    )
                 MiuixSettingsGroup(title = "日志") {
                     val levels = AppLogger.Level.entries
                     MilletDropdownPreference(
@@ -134,6 +187,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                         },
                     )
                 }
+                }
             }
 
             AnimatedItem(index = 1) {
@@ -146,50 +200,26 @@ contentScrolledSignal = { scrollState.value > 0 },
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = {
-                                if (!busy) {
-                                    busy = true
-                                    scope.launch {
-                                        val result = withContext(Dispatchers.IO) {
-                                            runCatching { AppLogger.exportToDownloads(context) }
-                                                .getOrElse { "导出失败：${it.message ?: it.javaClass.simpleName}" }
-                                        }
-                                        busy = false
-                                        notice = "日志已导出到 $result"
-                                    }
-                                }
-                            },
+                            onClick = { if (!busy) confirmAction = "export" },
                             enabled = !busy,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(if (busy) "正在导出…" else "导出日志")
                         }
                         Button(
-                            onClick = {
-                                runCatching {
-                                    scope.launch {
-                                        val file = withContext(Dispatchers.IO) { AppLogger.writeShareFile(context) }
-                                        val uri = FileProvider.getUriForFile(
-                                            context,
-                                            context.packageName + ".fileprovider",
-                                            file,
-                                        )
-                                        val send = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            putExtra(Intent.EXTRA_SUBJECT, "NNU Helper 诊断日志")
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(Intent.createChooser(send, "分享日志"))
-                                    }
-                                }.onFailure { notice = "分享失败：${it.message}" }
-                            },
+                            onClick = { if (!busy) confirmAction = "share" },
                             enabled = !busy,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text("分享日志")
                         }
                     }
+                    Text(
+                        text = "导出/分享前会再确认一次；日志已自动脱敏，但仍请检查并谨慎分享。",
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -264,6 +294,71 @@ contentScrolledSignal = { scrollState.value > 0 },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+        // 页内确认遮罩：miuix 无对应可用组件（Miuix OverlayDialog 真机不显示），Foundation 最小封装
+        if (confirmAction != null) {
+            val isExport = confirmAction == "export"
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { confirmAction = null },
+                contentAlignment = Alignment.Center,
+            ) {
+                Card(
+                    modifier = Modifier
+                        .padding(24.dp)
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = if (isExport) "导出日志？" else "分享日志？",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "日志可能包含账号、学号、设备与网络等敏感信息（已自动脱敏）。请确认内容不含你不想公开的个人信息，不要公开发布或发送给不可信对象。",
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            TextButton(
+                                text = "取消",
+                                onClick = { confirmAction = null },
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                text = if (isExport) "继续导出" else "继续分享",
+                                onClick = {
+                                    val action = confirmAction
+                                    confirmAction = null
+                                    if (action == "export") doExport() else if (action == "share") doShare()
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
                         }
                     }
                 }

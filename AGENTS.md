@@ -20,6 +20,8 @@
 - **设置页结构**（`ui/screens/SettingsScreen.kt`，XMillet 风格）：外观分组（折叠的「外观与主题」含深色模式下拉 +「个性化与主题」入口）+ 通用分组（账号信息、通知、隐私与权限）+ 更多分组（其他、调试、关于）。功能放进各自二级页；账号信息使用独立页面，不要复用 OOBE。
 - **遵守 HANDOFF「踩过的坑」**：模糊顶栏不得进入 `layerBackdrop` / `popupBackdrop` 录制范围（RenderThread 递归崩溃）；切换预测性返回需 `Activity.recreate()`；默认底栏为 Miuix 玻璃（1），注意旧默认值一次性迁移；宽屏侧栏默认值区分新装与升级；`MiuixScrollBehavior` 每 Tab 独立；`OverlayDialog` 真机不显示，确认弹层用 `GlassBottomSheet` / `MiuixConfirmDialog` 或页内遮罩。
 - 不要提交 `*NOTES.md`、`local.properties`、`toolchain.env`、`secrets.properties`、任何 token / 密钥 / 账号信息；不要在 remote URL 里带 token。
+- **发布规范**：GitHub Release 正文必须包含更新内容并附 APK 的 SHA-256；正式 release 只含 release 包（debug 包只能进 `prerelease`，tag `<TAG>-debug`）；资产命名 `Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`；流程见 `.github/workflows/release.yml` 与 `.github/scripts/release-notes.sh`。
+- **日志**：必须保留 `LogRedactor` 脱敏与调试页导出 / 分享前安全提示；新增日志入口必须走 `AppLogger`，不得绕过脱敏落敏感日志。
 - 改动后至少构建一次；界面改动要在设备上验证并看 `logcat -b crash` 与 `dumpsys gfxinfo`。
 - 不要删除或修改其它应用的数据目录；不要改系统级设置而不恢复（详见 HANDOFF 的「踩过的坑」）。
 - 应用以 **GPL-3.0-only** 发布（见 `LICENSE`）；新增代码/资源须保持 GPL-3.0 兼容，移植第三方代码要确认许可证并保留署名。

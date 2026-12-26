@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -39,7 +42,7 @@ jobs:
 
       - name: Use official Gradle distribution
         run: |
-          sed -i 's#^distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip#' gradle/wrapper/gradle-wrapper.properties
+          sed -i 's#^distributionUrl=.*#distributionUrl=https\\:\/\/services.gradle.org\/distributions\/gradle-9.9.4-bin.zip#' gradle/wrapper/gradle-wrapper.properties
           grep distributionUrl gradle/wrapper/gradle-wrapper.properties
           chmod +x gradlew
 
@@ -50,22 +53,65 @@ jobs:
           NNU_UWC_MERCHANT_KEY: ${{ secrets.NNU_UWC_MERCHANT_KEY }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Collect APK
-        id: collect
-        run: |
-          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
-          TAG="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/NNUHelper-${VERSION}.apk"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          ls -l dist
+      - name: Build debug APK (prerelease only)
+        run: ./gradlew --no-daemon :app:assembleDebug
 
-      - name: Publish GitHub Release
+      - name: Collect APKs and generate release notes
+        id: prepare
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
+          if [ -z "$VERSION" ]; then
+            echo "Failed to read versionName from app/build.gradle.kts" >&2
+            exit 1
+          fi
+          TAG="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            echo "Release tag is empty" >&2
+            exit 1
+          fi
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          DEBUG_TAG="${TAG}-debug"
+          RELEASE_APK="Nh-${VERSION}-${SHORT_SHA}-release.apk"
+          DEBUG_APK="Nh-${VERSION}-${SHORT_SHA}-debug.apk"
+
+          rm -rf dist
+          mkdir -p dist/release dist/debug
+          cp app/build/outputs/apk/release/app-release.apk "dist/release/${RELEASE_APK}"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/debug/${DEBUG_APK}"
+
+          bash .github/scripts/release-notes.sh release "$TAG" "$VERSION" "$SHORT_SHA" \
+            "dist/release/${RELEASE_APK}" dist/release-notes.md
+          bash .github/scripts/release-notes.sh debug "$TAG" "$VERSION" "$SHORT_SHA" \
+            "dist/debug/${DEBUG_APK}" dist/debug-notes.md
+
+          {
+            echo "tag=$TAG"
+            echo "debug_tag=$DEBUG_TAG"
+            echo "version=$VERSION"
+            echo "short_sha=$SHORT_SHA"
+            echo "release_apk=$RELEASE_APK"
+            echo "debug_apk=$DEBUG_APK"
+          } >> "$GITHUB_OUTPUT"
+
+          ls -lR dist
+
+      - name: Publish formal GitHub Release (release APK only)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.collect.outputs.tag }}
-          name: NNU Helper ${{ steps.collect.outputs.tag }}
-          files: dist/*.apk
-          generate_release_notes: true
+          tag_name: ${{ steps.prepare.outputs.tag }}
+          name: NNU Helper ${{ steps.prepare.outputs.tag }}
+          body_path: dist/release-notes.md
+          files: dist/release/${{ steps.prepare.outputs.release_apk }}
+          prerelease: false
+          fail_on_unmatched_files: true
+
+      - name: Publish debug prerelease (debug APK only)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prepare.outputs.debug_tag }}
+          name: NNU Helper ${{ steps.prepare.outputs.tag }} debug
+          body_path: dist/debug-notes.md
+          files: dist/debug/${{ steps.prepare.outputs.debug_apk }}
+          prerelease: true
           fail_on_unmatched_files: true
