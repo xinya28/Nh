@@ -3,10 +3,8 @@ package io.github.xinya28.Nh.ui.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -83,75 +81,61 @@ fun StatusHeroCard(
         }
     }
 
-    Row(
-        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically,
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.defaultColors(color = bg, contentColor = titleColor),
+        pressFeedbackType = PressFeedbackType.Tilt,
+        onClick = onClick,
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.defaultColors(color = bg, contentColor = titleColor),
-            pressFeedbackType = PressFeedbackType.Tilt,
-            onClick = onClick,
-        ) {
-            Box {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(end = 14.dp, bottom = 10.dp),
-                    contentAlignment = Alignment.BottomEnd,
-                ) {
-                    Icon(
-                        modifier = Modifier.size(84.dp),
-                        imageVector = if (status == HeroStatus.LoggedIn) XMilletIcons.StatusOkOutline else AppSymbol.AuthCheck,
-                        tint = iconTint,
-                        contentDescription = null,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp, 12.dp),
-                    contentAlignment = Alignment.BottomStart,
-                ) {
+        Box {
+            // 右下角状态图标：按内容自然高度定位，不再依赖 IntrinsicSize 撑卡片高度。
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 14.dp, bottom = 10.dp),
+            ) {
+                Icon(
+                    modifier = Modifier.size(84.dp),
+                    imageVector = if (status == HeroStatus.LoggedIn) XMilletIcons.StatusOkOutline else AppSymbol.AuthCheck,
+                    tint = iconTint,
+                    contentDescription = null,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 12.dp),
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = titleColor,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = subtitle,
+                        text = account,
+                        modifier = Modifier.weight(1f, fill = false),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
                         color = subColor,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    StatusTagMiuix(
+                        label = badge,
+                        contentColor = tagContent,
+                        backgroundColor = tagBg,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp, 14.dp),
-                    contentAlignment = Alignment.TopStart,
-                ) {
-                    Column {
-                        Text(
-                            text = title,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = titleColor,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = account,
-                                modifier = Modifier.weight(1f, fill = false),
-                                fontSize = 12.sp,
-                                color = subColor,
-                                maxLines = 1,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            StatusTagMiuix(
-                                label = badge,
-                                contentColor = tagContent,
-                                backgroundColor = tagBg,
-                            )
-                        }
-                        Spacer(Modifier.height(28.dp))
-                    }
-                }
+                // 与原先底部对齐副标题的视觉间距保持一致（14dp + 12sp 副标题 + 12dp 底距）。
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = subColor,
+                )
             }
         }
     }

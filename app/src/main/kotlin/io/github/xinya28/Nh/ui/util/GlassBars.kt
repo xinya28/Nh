@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
@@ -143,10 +144,15 @@ fun MilletTopAppBar(
     // 不再叠加累计型 contentOffset < 0f，避免边缘越界或外层 overScrollVertical 拦截 fling 后 contentOffset 无法归零导致玻璃态锁死。
     // 菜单展开只抬该按钮的 popup 锚点，不改变整条顶栏的浮起态。
     val scrollState = scrollBehavior?.state
-    val collapsedFraction = scrollState?.collapsedFraction ?: 0f
-    val contentScrolled = contentScrolledSignal() ||
-        collapsedFraction > 0f ||
-        (scrollState != null && scrollState.overscrollOffset < -1f)
+    val latestContentScrolledSignal = rememberUpdatedState(contentScrolledSignal)
+    // 滚动状态每帧变化，放在 derivedStateOf 里只在「是否已被内容遮挡」布尔翻转时才触发重组，
+    // 避免滚动时每帧重组整条玻璃顶栏。
+    val contentScrolled by remember(scrollBehavior) {
+        derivedStateOf {
+            latestContentScrolledSignal.value() ||
+                (scrollState != null && (scrollState.collapsedFraction > 0f || scrollState.overscrollOffset < -1f))
+        }
+    }
     val floating = progressive && contentScrolled
     CompositionLocalProvider(
         LocalBarGlassFloating provides floating,

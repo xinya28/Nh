@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.xinya28.Nh.ui.theme.keyColorOptions
 import io.github.xinya28.Nh.ui.util.LazySheetMount
+import io.github.xinya28.Nh.ui.util.PopupBackdropDemandEffect
 import io.github.xinya28.Nh.ui.util.PopupBackdropHolder
 import io.github.xinya28.Nh.ui.util.rememberSheetProgressiveBlur
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -236,6 +237,8 @@ private fun MiuixColorPickerSheetMounted(
     }
 
     val backdrop = PopupBackdropHolder.current
+    // 面板挂载期间向根层申请整屏 backdrop 录制；卸载（含收起动画结束）后自动释放。
+    PopupBackdropDemandEffect(backdrop != null)
     val progressiveBlur = rememberSheetProgressiveBlur(backdrop)
 
     GlassBottomSheet(

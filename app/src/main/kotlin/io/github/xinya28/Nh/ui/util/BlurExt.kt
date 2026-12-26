@@ -3,8 +3,10 @@ package io.github.xinya28.Nh.ui.util
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -122,3 +124,34 @@ object PopupBackdropHolder {
  * 弹出菜单专用的背景采样源（与「背景模糊」开关解耦，只要弹窗或玻璃弹出菜单任一需要且设备支持 RuntimeShader 即提供）。
  */
 val LocalPopupMenuBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/**
+ * 根层整屏 layerBackdrop 的按需需求计数。
+ *
+ * 根层整屏录制（把 NavDisplay 内容录一份给弹窗采样）开销大，没有弹窗时不应挂载；
+ * 玻璃弹出菜单 / 下拉面板 / 底部面板在挂载期间通过 [PopupBackdropDemandEffect] acquire，
+ * 卸载（含收起动画结束）时 release，根层据此按需添加或撤销 `Modifier.layerBackdrop`。
+ */
+object PopupBackdropDemand {
+    private var count by mutableIntStateOf(0)
+
+    /** 当前是否存在需要根层录制的弹窗（组合期读取以驱动根层重组）。 */
+    val active: Boolean get() = count > 0
+
+    fun acquire() {
+        count++
+    }
+
+    fun release() {
+        if (count > 0) count--
+    }
+}
+
+/** 在 [active] 为 true 期间向根层申请整屏 backdrop 录制；离开组合或 active 变 false 时自动释放。 */
+@Composable
+fun PopupBackdropDemandEffect(active: Boolean) {
+    DisposableEffect(active) {
+        if (active) PopupBackdropDemand.acquire()
+        onDispose { if (active) PopupBackdropDemand.release() }
+    }
+}

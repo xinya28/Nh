@@ -102,6 +102,7 @@ import io.github.xinya28.Nh.ui.util.LocalRailTitleAlpha
 import io.github.xinya28.Nh.ui.util.LocalTopLayer
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
+import io.github.xinya28.Nh.ui.util.PopupBackdropDemand
 import io.github.xinya28.Nh.ui.util.PopupBackdropHolder
 import io.github.xinya28.Nh.ui.util.TopLayerHost
 import io.github.xinya28.Nh.ui.util.TopLayerState
@@ -330,11 +331,8 @@ fun HomeScreen(
         LocalTopLayer provides topLayer,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (popupBackdropNeeded) Modifier.layerBackdrop(popupBackdrop) else Modifier),
-            ) {
+            // 根层整屏 backdrop 仅在玻璃弹窗/面板挂载期间按需录制（见 PopupBackdropDemand）。
+            PopupBackdropHost(backdrop = if (popupBackdropNeeded) popupBackdrop else null) {
             NavDisplay(
                 backStack = backStack,
                 modifier = Modifier.fillMaxSize(),
@@ -589,6 +587,25 @@ fun HomeScreen(
             }
             TopLayerHost(topLayer)
         }
+    }
+}
+
+/**
+ * 根层内容录制宿主：只有存在弹窗需求（[PopupBackdropDemand]）时才给内容挂
+ * `Modifier.layerBackdrop`，无弹窗时彻底移除整屏离屏录制。
+ */
+@Composable
+private fun PopupBackdropHost(
+    backdrop: LayerBackdrop?,
+    content: @Composable () -> Unit,
+) {
+    val activeBackdrop = backdrop?.takeIf { PopupBackdropDemand.active }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
+    ) {
+        content()
     }
 }
 

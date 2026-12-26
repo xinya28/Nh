@@ -3,7 +3,6 @@ package io.github.xinya28.Nh.ui.screens
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -46,8 +47,10 @@ import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.feature.schedule.ScheduleController
 import io.github.xinya28.Nh.feature.schedule.ScheduleCourse
+import io.github.xinya28.Nh.feature.schedule.SchedulePeriod
 import io.github.xinya28.Nh.feature.schedule.ScheduleUiState
 import io.github.xinya28.Nh.feature.water.WaterCodeController
+import io.github.xinya28.Nh.feature.water.WaterCodeState
 import io.github.xinya28.Nh.ui.component.DataSummaryCard
 import io.github.xinya28.Nh.ui.component.HeroStatus
 import io.github.xinya28.Nh.ui.component.StatusHeroCard
@@ -113,28 +116,40 @@ private fun formatWaterCode(code: String): String = when {
     else -> code
 }
 
+private val ClockRegex = Regex("""^(\d{1,2}):(\d{2})""")
+
 /** 解析 "HH:mm" 为当天分钟数；格式异常返回 null。 */
 private fun parseClockMinutes(text: String): Int? {
-    val m = Regex("""^(\d{1,2}):(\d{2})""").find(text.trim()) ?: return null
+    val m = ClockRegex.find(text.trim()) ?: return null
     val h = m.groupValues[1].toIntOrNull() ?: return null
     val min = m.groupValues[2].toIntOrNull() ?: return null
     if (h !in 0..23 || min !in 0..59) return null
     return h * 60 + min
 }
 
+/** 预解析后的节次时间区间（分钟数），避免每次刷新重复解析与创建正则。 */
+private class PeriodRange(val index: Int, val start: Int, val end: Int)
+
+private fun parsePeriodRanges(periods: List<SchedulePeriod>): List<PeriodRange> =
+    periods.mapNotNull { p ->
+        val start = parseClockMinutes(p.start) ?: return@mapNotNull null
+        val end = parseClockMinutes(p.end) ?: return@mapNotNull null
+        PeriodRange(p.index, start, end)
+    }
+
 /**
  * 当前正在上的课程：用真实 currentWeek（而非用户浏览的 week）取今天课程，
  * 按 periods 的起止时间判断当前节次，再取 startPeriod 排序第一门覆盖该节次的课程。
  * periods 为空或无法解析时间时返回 null。
  */
-private fun currentCourseAt(state: ScheduleUiState, now: LocalDateTime): ScheduleCourse? {
-    if (state.periods.isEmpty()) return null
+private fun currentCourseAt(
+    state: ScheduleUiState,
+    periods: List<PeriodRange>,
+    now: LocalDateTime,
+): ScheduleCourse? {
+    if (periods.isEmpty()) return null
     val minute = now.hour * 60 + now.minute
-    val activePeriod = state.periods.firstOrNull { p ->
-        val start = parseClockMinutes(p.start) ?: return@firstOrNull false
-        val end = parseClockMinutes(p.end) ?: return@firstOrNull false
-        minute in start..end
-    }?.index ?: return null
+    val activePeriod = periods.firstOrNull { minute in it.start..it.end }?.index ?: return null
     return state.todayCourses(state.currentWeek, now.dayOfWeek.value)
         .firstOrNull { activePeriod in it.startPeriod..it.endPeriod }
 }
@@ -143,6 +158,102 @@ private fun currentCourseAt(state: ScheduleUiState, now: LocalDateTime): Schedul
 private fun shortErrorText(message: String?, fallback: String): String {
     val line = message?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() } ?: return fallback
     return if (line.length > 28) line.take(28) + "…" else line
+}
+
+/** 两张统计小卡的固定高度：替代 IntrinsicSize.Min 等高测量，避免测量期反复 intrinsic 传递。 */
+private val SummaryCardHeight = 128.dp
+
+/**
+ * 「今日课程」小卡：把 ticker / 当前课程 derivedStateOf 收敛到叶子，
+ * 当前课程变化时只重组这张卡，不波及整页 LazyColumn。
+ */
+@Composable
+private fun TodayCourseCard(
+    scheduleController: ScheduleController,
+    scheduleConfigured: Boolean,
+    ticker: State<Long>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheduleState = scheduleController.state
+    val periodRanges = remember(scheduleState.periods) { parsePeriodRanges(scheduleState.periods) }
+    val currentCourseName by remember(scheduleConfigured, scheduleState, periodRanges) {
+        derivedStateOf {
+            when {
+                !scheduleConfigured || !scheduleState.loggedIn -> "--"
+                scheduleState.periods.isEmpty() -> "--"
+                else -> {
+                    val now = Instant.ofEpochMilli(ticker.value)
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDateTime()
+                    currentCourseAt(scheduleState, periodRanges, now)
+                        ?.let { scheduleState.displayName(it) }
+                        ?: "当前无课"
+                }
+            }
+        }
+    }
+    DataSummaryCard(
+        title = "今日课程",
+        value = currentCourseName,
+        onClick = onClick,
+        modifier = modifier,
+        valueFontSize = 20.sp,
+        valueMaxLines = 2,
+    )
+}
+
+/**
+ * 「用水码」小卡：过期状态基于 ticker 的 derivedStateOf 仅在过期翻转时重组，
+ * 不在根作用域用 System.currentTimeMillis() 采样或每秒整页重组。
+ */
+@Composable
+private fun WaterCodeCard(
+    waterState: WaterCodeState,
+    ticker: State<Long>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val waterCode = waterState.code
+    val waterExpireAt = waterState.expireAtMillis
+    val waterExpired by remember(waterCode, waterExpireAt) {
+        derivedStateOf {
+            waterCode != null && (waterExpireAt == null || ticker.value >= waterExpireAt)
+        }
+    }
+    val waterValue = when {
+        !waterState.configured -> "--"
+        waterCode != null -> formatWaterCode(waterCode)
+        waterState.loading -> "查询中"
+        waterState.needsCardLogin -> "需登录"
+        waterState.needAcquire || waterState.remainTimes == 0 -> "无码"
+        else -> "--"
+    }
+    val waterCardSummary = when {
+        !waterState.configured -> "用水码接口未配置"
+        waterCode != null -> buildString {
+            waterState.usableTimes?.takeIf { it > 0 }?.let { append("可用 $it 次") }
+            val expireText = if (waterExpired) "已过期" else "有效至 ${ElectricStore.formatTime(waterExpireAt ?: 0L)}"
+            if (isNotEmpty()) append(" · ")
+            append(expireText)
+        }
+        waterState.loading -> "正在查询…"
+        waterState.needsCardLogin -> shortErrorText(waterState.error, "请先登录校园卡")
+        waterState.needAcquire -> shortErrorText(
+            waterState.error,
+            if (waterState.remainTimes == 0) "今日获取次数已用完" else "当前没有有效用水码",
+        )
+        waterState.remainTimes == 0 -> shortErrorText(waterState.error, "今日获取次数已用完")
+        else -> shortErrorText(waterState.error, "尚未获取到用水码")
+    }
+    DataSummaryCard(
+        title = "用水码",
+        value = waterValue,
+        summary = waterCardSummary,
+        onClick = onClick,
+        modifier = modifier,
+        valueFontSize = 22.sp,
+    )
 }
 
 /**
@@ -195,24 +306,8 @@ fun DashboardScreen(
         authStore.casUser().ifBlank { cardStore.studentId() }
     }
 
-    // 低开销时钟：仅课表小卡通过 derivedStateOf 读取，每 15 秒刷新当前课程状态
+    // 低开销时钟：仅两个时间相关小卡在各自叶子通过 derivedStateOf 读取，每 15 秒刷新当前课程/水码过期状态
     val ticker = rememberTickerMillis(15_000L)
-    val currentCourseName by remember(scheduleConfigured, scheduleState) {
-        derivedStateOf {
-            when {
-                !scheduleConfigured || !scheduleState.loggedIn -> "--"
-                scheduleState.periods.isEmpty() -> "--"
-                else -> {
-                    val now = Instant.ofEpochMilli(ticker.value)
-                        .atZone(ZoneId.systemDefault())
-                        .toLocalDateTime()
-                    currentCourseAt(scheduleState, now)
-                        ?.let { scheduleState.displayName(it) }
-                        ?: "当前无课"
-                }
-            }
-        }
-    }
 
     // 电费缓存变化（电费页刷新 / 小组件刷新 / 首页自动刷新）时即时重读
     var electricRevision by remember { mutableIntStateOf(0) }
@@ -306,33 +401,21 @@ fun DashboardScreen(
             room.updatedAt?.let { append(" · ").append(ElectricStore.formatTime(it)) }
         }
     }
-    val waterCode = waterState.code
-    val waterExpireAt = waterState.expireAtMillis
-    val waterExpired = waterCode != null && (waterExpireAt == null || System.currentTimeMillis() >= waterExpireAt)
-    val waterValue = when {
-        !waterState.configured -> "--"
-        waterCode != null -> formatWaterCode(waterCode)
-        waterState.loading -> "查询中"
-        waterState.needsCardLogin -> "需登录"
-        waterState.needAcquire || waterState.remainTimes == 0 -> "无码"
-        else -> "--"
-    }
-    val waterCardSummary = when {
-        !waterState.configured -> "用水码接口未配置"
-        waterCode != null -> buildString {
-            waterState.usableTimes?.takeIf { it > 0 }?.let { append("可用 $it 次") }
-            val expireText = if (waterExpired) "已过期" else "有效至 ${ElectricStore.formatTime(waterExpireAt ?: 0L)}"
-            if (isNotEmpty()) append(" · ")
-            append(expireText)
-        }
-        waterState.loading -> "正在查询…"
-        waterState.needsCardLogin -> shortErrorText(waterState.error, "请先登录校园卡")
-        waterState.needAcquire -> shortErrorText(
-            waterState.error,
-            if (waterState.remainTimes == 0) "今日获取次数已用完" else "当前没有有效用水码",
-        )
-        waterState.remainTimes == 0 -> shortErrorText(waterState.error, "今日获取次数已用完")
-        else -> shortErrorText(waterState.error, "尚未获取到用水码")
+    // 稳定回调引用：避免携带不稳定 lambda 导致卡片无法跳过重组。
+    val latestOpenSettings = rememberUpdatedState(onOpenSettings)
+    val latestOpenSchedule = rememberUpdatedState(onOpenSchedule)
+    val latestOpenCampusCard = rememberUpdatedState(onOpenCampusCard)
+    val latestOpenElectricity = rememberUpdatedState(onOpenElectricity)
+    val latestOpenApi = rememberUpdatedState(onOpenApi)
+    val latestOpenWater = rememberUpdatedState(onOpenWater)
+    val openSettings: () -> Unit = remember { { latestOpenSettings.value() } }
+    val openSchedule: () -> Unit = remember { { latestOpenSchedule.value() } }
+    val openCampusCard: () -> Unit = remember { { latestOpenCampusCard.value() } }
+    val openElectricity: () -> Unit = remember { { latestOpenElectricity.value() } }
+    val openApi: () -> Unit = remember { { latestOpenApi.value() } }
+    val openWater: () -> Unit = remember { { latestOpenWater.value() } }
+    val openHero: () -> Unit = remember(loggedIn) {
+        { if (loggedIn) latestOpenSettings.value() else latestOpenCampusCard.value() }
     }
 
     PullToRefresh(
@@ -354,63 +437,58 @@ fun DashboardScreen(
             overscrollEffect = null,
         ) {
             // 照搬 millet HomeScreenMiuix：首项留 0dp 占位（大标题由顶栏承担）
-            item {
+            item(key = "top_spacer") {
                 Spacer(Modifier.height(0.dp))
             }
 
             // 1. 顶部状态卡片（对齐 KernelSU HomeMiuix 绿 / 黄 / 灰三态卡片）
-            item {
+            item(key = "hero") {
                 StatusHeroCard(
                     status = hero,
                     title = heroTitle,
                     account = heroAccount,
                     subtitle = heroSubtitle,
                     badge = heroBadge,
-                    onClick = {
-                        if (loggedIn) onOpenSettings() else onOpenCampusCard()
-                    },
+                    onClick = openHero,
                 )
             }
 
             if (!configured) {
-                item {
+                item(key = "warning") {
                     WarningCard(
                         message = "南师大 (NNU) 接口尚未配置，点击前往「接口设置」应用南师大预设。",
                         level = WarningLevel.Notice,
-                        onClick = onOpenApi,
+                        onClick = openApi,
                     )
                 }
             }
 
             // 2. 统计看板卡片组（今日课程·当前课程 / 用水码，并排两卡等高）
-            item {
+            item(key = "summary") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
+                        .height(SummaryCardHeight),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    DataSummaryCard(
-                        title = "今日课程",
-                        value = currentCourseName,
-                        onClick = onOpenSchedule,
+                    TodayCourseCard(
+                        scheduleController = scheduleController,
+                        scheduleConfigured = scheduleConfigured,
+                        ticker = ticker,
+                        onClick = openSchedule,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        valueFontSize = 20.sp,
-                        valueMaxLines = 2,
                     )
-                    DataSummaryCard(
-                        title = "用水码",
-                        value = waterValue,
-                        summary = waterCardSummary,
-                        onClick = onOpenWater,
+                    WaterCodeCard(
+                        waterState = waterState,
+                        ticker = ticker,
+                        onClick = openWater,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        valueFontSize = 22.sp,
                     )
                 }
             }
 
             // 3. 宿舍电费 / 校园卡余额：Miuix Card + BasicComponent 行（无右侧箭头，整行可点击）
-            item {
+            item(key = "electricity") {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = "宿舍电费",
@@ -423,7 +501,7 @@ fun DashboardScreen(
                                 tint = scheme.onBackground,
                             )
                         },
-                        onClick = onOpenElectricity,
+                        onClick = openElectricity,
                     )
                     BasicComponent(
                         title = "校园卡余额",
@@ -436,13 +514,13 @@ fun DashboardScreen(
                                 tint = scheme.onBackground,
                             )
                         },
-                        onClick = onOpenCampusCard,
+                        onClick = openCampusCard,
                     )
                 }
             }
 
             // 4. 系统信息卡片（照搬 KernelSU InfoCard 结构，行使用 BasicComponent）
-            item {
+            item(key = "info") {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = "接口配置",

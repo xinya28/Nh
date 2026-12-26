@@ -132,6 +132,8 @@ private fun GlassListPopup(
     }
     if (!mounted.value) return
     val popupBackdrop = LocalPopupMenuBackdrop.current
+    // 挂载期间向根层申请整屏 backdrop 录制（收起动画结束卸载后自动释放）。
+    PopupBackdropDemandEffect(popupBackdrop != null)
     // 玻璃弹窗是内联合成、按窗口坐标定位的，留在页面里会被顶栏、侧栏、底栏盖住，
     // 因此提升到根层 TopLayer 渲染。
     TopLayer {
@@ -339,6 +341,7 @@ fun MilletGlassDropdownPreference(
         }
     }
     val popupBackdrop = LocalPopupMenuBackdrop.current
+    PopupBackdropDemandEffect(popupBackdrop != null)
     TopLayer {
         // 等行完成首次布局拿到窗口坐标后再挂载面板，避免动画从 (0,0) 起跳。
         if (show && rowBounds == Rect.Zero) return@TopLayer

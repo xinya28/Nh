@@ -20,12 +20,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalMotion
@@ -127,9 +128,10 @@ fun RotatingRefreshIcon(
     tint: Color = Color.Unspecified,
 ) {
     val reduce = LocalReduceMotion.current
-    val angle = if (refreshing && !reduce) {
+    // 角度以 State 形式交给 graphicsLayer 在绘制阶段读取，旋转动画期间不触发重组。
+    val angleState: State<Float>? = if (refreshing && !reduce) {
         val transition = rememberInfiniteTransition(label = "refreshSpin")
-        val a by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -138,15 +140,14 @@ fun RotatingRefreshIcon(
             ),
             label = "refreshAngle",
         )
-        a
     } else {
-        0f
+        null
     }
     Icon(
         imageVector = AppSymbol.Refresh,
         contentDescription = "刷新",
         tint = tint,
-        modifier = modifier.rotate(angle),
+        modifier = modifier.graphicsLayer { rotationZ = angleState?.value ?: 0f },
     )
 }
 
