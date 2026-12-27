@@ -81,10 +81,12 @@ private fun logLineColor(level: AppLogger.Level): Color = when (level) {
 }
 
 /**
- * 调试页：日志等级（关闭 / 错误 / 警告 / 信息 / 调试 / 详细）、实时日志、导出 / 分享 / 清空日志。
+ * 调试页（debug）：日志等级（关闭 / 错误 / 警告 / 信息 / 调试 / 详细）、实时日志、导出 / 分享 / 清空日志。
+ * release 下为精简诊断日志页：隐藏日志等级与最近日志列表，保留安全提示、导出 / 分享 / 清空与系统信息；日志记录行为不变。
  */
 @Composable
 fun DebugScreen(onBack: () -> Unit) {
+    val logOnly = !BuildConfig.DEBUG
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("debug_prefs", android.content.Context.MODE_PRIVATE) }
     var level by remember {
@@ -148,7 +150,7 @@ fun DebugScreen(onBack: () -> Unit) {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "调试",
+                    title = if (logOnly) "诊断日志" else "调试",
                     scrollBehavior = scrollBehavior,
 contentScrolledSignal = { scrollState.value > 0 },
                                         navigationIcon = {
@@ -183,21 +185,23 @@ contentScrolledSignal = { scrollState.value > 0 },
                             .padding(horizontal = 12.dp)
                             .padding(top = 4.dp, bottom = 8.dp),
                     )
-                MiuixSettingsGroup(title = "日志") {
-                    val levels = AppLogger.Level.entries
-                    MilletDropdownPreference(
-                        title = "日志等级",
-                        summary = "控制写入应用内日志与文件的详细程度（当前：${level.label}）",
-                        items = levels.map { it.label },
-                        selectedIndex = levels.indexOf(level).coerceAtLeast(0),
-                        onSelectedIndexChange = { idx ->
-                            levels.getOrNull(idx)?.let { picked ->
-                                level = picked
-                                AppLogger.setLevel(context, picked)
-                                notice = "日志等级已设为「${picked.label}」"
-                            }
-                        },
-                    )
+                if (!logOnly) {
+                    MiuixSettingsGroup(title = "日志") {
+                        val levels = AppLogger.Level.entries
+                        MilletDropdownPreference(
+                            title = "日志等级",
+                            summary = "控制写入应用内日志与文件的详细程度（当前：${level.label}）",
+                            items = levels.map { it.label },
+                            selectedIndex = levels.indexOf(level).coerceAtLeast(0),
+                            onSelectedIndexChange = { idx ->
+                                levels.getOrNull(idx)?.let { picked ->
+                                    level = picked
+                                    AppLogger.setLevel(context, picked)
+                                    notice = "日志等级已设为「${picked.label}」"
+                                }
+                            },
+                        )
+                    }
                 }
                 }
             }
@@ -243,10 +247,12 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 notice = "已清空应用日志"
                             },
                         )
-                        TextButton(
-                            text = "刷新列表",
-                            onClick = { notice = "共 ${logs.size} 条日志" },
-                        )
+                        if (!logOnly) {
+                            TextButton(
+                                text = "刷新列表",
+                                onClick = { notice = "共 ${logs.size} 条日志" },
+                            )
+                        }
                     }
                 }
             }
@@ -279,6 +285,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                 }
             }
 
+            if (!logOnly) {
             AnimatedItem(index = 3) {
                 MiuixSettingsGroup(title = "最近日志（${logs.size} 条）") {
                     if (logs.isEmpty()) {
@@ -309,6 +316,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                         }
                     }
                 }
+            }
             }
         }
     }

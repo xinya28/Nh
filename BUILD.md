@@ -31,6 +31,25 @@ NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
 
 `toolchain.env`、`local.properties`、`secrets.properties` 及笔记文件 `*NOTES.md` 均不入库。
 
+## 发布签名
+
+release 包使用仓库根目录 `keystore.properties` 指定的密钥库签名（格式见 `keystore.properties.example`）：
+
+```properties
+storeFile=release.keystore
+storePassword=<密钥库密码>
+keyAlias=nh
+keyPassword=<密钥库密码>
+```
+
+也可改用环境变量注入：`NH_RELEASE_STORE_FILE`、`NH_RELEASE_STORE_PASSWORD`、`NH_RELEASE_KEY_ALIAS`、`NH_RELEASE_KEY_PASSWORD`（相对路径按仓库根目录解析）。
+
+四项配置齐全且密钥库文件存在时使用 release 签名；未配置时自动回退 debug 签名并输出提示，克隆仓库后可直接 `assembleRelease`（仅适合本地测试，不可用于正式发布）。
+
+GitHub Actions 发布构建通过 4 个 Secrets 注入：`RELEASE_KEYSTORE_BASE64`（keystore 的 base64 编码）、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`；`RELEASE_KEYSTORE_BASE64` 为空时跳过并回退 debug 签名。
+
+`keystore.properties`、`*.keystore`、`*.jks` 均不入库，请自行妥善备份密钥库与密码。
+
 ## 发布规范
 
 - 分支流程：所有改动先在 `dev` 分支开发、验证，再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发。

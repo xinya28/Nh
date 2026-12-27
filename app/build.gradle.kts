@@ -21,6 +21,29 @@ fun secretField(name: String, envName: String = name): String {
     return "\"$escaped\""
 }
 
+// 发布签名：优先读取仓库根目录 keystore.properties（不入库），其次读取同名环境变量。
+// 四项齐全且密钥库文件存在时使用 release 签名；否则回退 debug 签名，保证克隆后可直接构建。
+val releaseKeystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().reader(Charsets.UTF_8).use { load(it) }
+}
+
+fun releaseSigningValue(propName: String, envName: String): String =
+    releaseKeystoreProps.getProperty(propName)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: ""
+
+val releaseStoreFileRaw = releaseSigningValue("storeFile", "NH_RELEASE_STORE_FILE")
+val releaseStorePassword = releaseSigningValue("storePassword", "NH_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = releaseSigningValue("keyAlias", "NH_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = releaseSigningValue("keyPassword", "NH_RELEASE_KEY_PASSWORD")
+val releaseKeystoreFile = releaseStoreFileRaw.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+val hasReleaseSigning = releaseKeystoreFile != null &&
+    releaseKeystoreFile.exists() &&
+    releaseStorePassword.isNotBlank() &&
+    releaseKeyAlias.isNotBlank() &&
+    releaseKeyPassword.isNotBlank()
+
 android {
     namespace = "io.github.xinya28.Nh"
     compileSdk {
@@ -33,12 +56,23 @@ android {
         applicationId = "io.github.xinya28.Nh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "0.3.1"
 
         buildConfigField("String", "NNU_SIGN_SECRET", secretField("NNU_SIGN_SECRET"))
         buildConfigField("String", "NNU_UWC_DES_KEY", secretField("NNU_UWC_DES_KEY"))
         buildConfigField("String", "NNU_UWC_MERCHANT_KEY", secretField("NNU_UWC_MERCHANT_KEY"))
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -52,8 +86,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // GitHub Actions 发布构建使用自动生成的 debug keystore 签名（无需把发布密钥放进仓库）。
-            signingConfig = signingConfigs.getByName("debug")
+            // 发布签名：本地通过根目录 keystore.properties 或 NH_RELEASE_* 环境变量提供，
+            // GitHub Actions 通过 Secrets 注入；未配置时回退 debug 签名以便克隆后直接构建。
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                logger.lifecycle("未配置发布签名，release 使用 debug 签名；见 BUILD.md")
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 

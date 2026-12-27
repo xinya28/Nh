@@ -31,6 +31,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.xinya28.Nh.AppState
+import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.feature.card.CardStore
 import io.github.xinya28.Nh.ui.component.FoldablePreferenceSection
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
@@ -231,12 +232,21 @@ fun SettingsScreen(
                             summary = "接口设置 · 小组件 · 存储 · 引导",
                             onClick = onOpenOther,
                         )
-                        ArrowPreference(
-                            title = "调试",
-                            startAction = { SettingsEntryIcon(AppSymbol.Debug) },
-                            summary = "日志等级 · 导出日志 · 系统信息",
-                            onClick = onOpenDebug,
-                        )
+                        if (BuildConfig.DEBUG) {
+                            ArrowPreference(
+                                title = "调试",
+                                startAction = { SettingsEntryIcon(AppSymbol.Debug) },
+                                summary = "日志等级 · 导出日志 · 系统信息",
+                                onClick = onOpenDebug,
+                            )
+                        } else {
+                            ArrowPreference(
+                                title = "诊断日志",
+                                startAction = { SettingsEntryIcon(AppSymbol.Debug) },
+                                summary = "导出日志 · 分享日志",
+                                onClick = onOpenDebug,
+                            )
+                        }
                         ArrowPreference(
                             title = "关于",
                             startAction = { SettingsEntryIcon(AppSymbol.Info) },

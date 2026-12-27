@@ -8,6 +8,9 @@ app/build/
 local.properties
 toolchain.env
 secrets.properties
+keystore.properties
+*.keystore
+*.jks
 
 # IDE
 .idea/
