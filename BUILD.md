@@ -36,4 +36,4 @@ NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
 - 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。
 - 正式 Release 可同时包含 release 与 debug 包；不稳定开发分支构建的产物放 prerelease。
 - 发布说明简洁明了，只含更新内容、已通过测试平台与各 APK 的 SHA-256（测试平台自动取自 README「测试环境」，更新测试设备时同步维护该表）。
-- 发版前在仓库根目录 `RELEASE_NOTES.md` 写简洁的更新要点（仅面向用户的主要变化），Release 会自动用作「更新内容」；未写或为空时脚本自动过滤文档类提交生成简洁兜底。
+- 发版前在仓库根目录 `RELEASE_NOTES.md` 写面向用户的更新内容：以功能性更新（用户可感知的功能/改进/修复）为主，不限条数，简洁表述即可，不要为凑数写无关或内部细节；Release 会自动用作「更新内容」；未写或为空时脚本自动过滤文档/内部工程类提交，保留功能性提交生成兜底（不限条数）。

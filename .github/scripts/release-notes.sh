@@ -5,7 +5,8 @@ set -euo pipefail
 # 用法: release-notes.sh <formal|prerelease> <tag> <version> <short_sha> <out_file> <apk_path> [apk_path...]
 # 在仓库根目录（已 checkout 且 fetch-depth: 0、含 tags）执行。
 # 更新内容：优先读取仓库根目录 RELEASE_NOTES.md（存在且非空时原样使用）；
-# 否则从上一 tag..HEAD 的提交记录中过滤非用户向提交（文档/发布规范等）、去掉短 hash，取最近至多 6 条。
+# 否则从上一 tag..HEAD 的提交记录中过滤非用户向提交（文档/发布规范/内部工程类等），兜底只保留功能性更新，
+# 不限制条数（简洁表述即可，优先保留用户可感知的功能/改进/修复）。
 # 「已通过测试平台」自动提取自 README.md 的「测试环境」章节；更新测试设备时只需改 README.md。
 # 所有仓库内路径均按脚本所在位置推导仓库根目录（.github/scripts/../..）。
 
@@ -41,12 +42,12 @@ else
     RAW_COMMITS="$(git log "${PREV_TAG}..HEAD" --pretty='%s' 2>/dev/null || true)"
   fi
   if [ -z "$RAW_COMMITS" ]; then
-    RAW_COMMITS="$(git log -n 30 --pretty='%s' HEAD 2>/dev/null || true)"
+    RAW_COMMITS="$(git log -n 100 --pretty='%s' HEAD 2>/dev/null || true)"
   fi
+  # 兜底过滤：剔除文档/发布规范与内部工程类提交，保留功能性提交，不限制条数
   UPDATES="$(printf '%s\n' "$RAW_COMMITS" \
-    | grep -Eiv '文档|README|发布说明|发布规则|发布规范|HANDOFF|TASKS|AGENTS|BUILD|NOTES|笔记|规范' \
+    | grep -Eiv '文档|README|发布说明|Release|发布规则|发布规范|HANDOFF|TASKS|AGENTS|BUILD|NOTES|笔记|规范|重构|单元测试|CI|workflow|Gradle|依赖升级|版本号' \
     | grep -v '^[[:space:]]*$' \
-    | head -n 6 \
     | sed 's/^[[:space:]]*/- /' || true)"
   if [ -z "$UPDATES" ]; then
     UPDATES="- 常规维护与问题修复"
