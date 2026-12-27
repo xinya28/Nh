@@ -6,8 +6,9 @@ set -euo pipefail
 # 用法: release-notes.sh <formal|prerelease> <tag> <version> <short_sha> <out_file> <apk_path> [apk_path...]
 # 在仓库根目录（已 checkout 且 fetch-depth: 0、含 tags）执行。
 # 更新内容：优先读取仓库根目录 RELEASE_NOTES.md（存在且非空时原样使用）；
+# 更新内容按需使用三级子标题 `### 更新`、`### 修复`、`### 移除`；界面/交互类改动只写“界面改进”或“交互改进”，不展开细节。
 # 否则从上一 tag..HEAD 的提交记录中过滤非用户向提交（文档/发布规范/内部工程类等），兜底只保留功能性更新，
-# 不限制条数（简洁表述即可，优先保留用户可感知的功能/改进/修复）。
+# 不限制条数（简洁表述即可，优先保留用户可感知的功能/改进/修复），兜底条目自动置于 `### 更新` 子标题下。
 # 「已通过测试平台」自动提取自 README.md 的「测试环境」章节；更新测试设备时只需改 README.md。
 # 所有仓库内路径均按脚本所在位置推导仓库根目录（.github/scripts/../..）。
 
@@ -52,6 +53,9 @@ else
     | sed 's/^[[:space:]]*/- /' || true)"
   if [ -z "$UPDATES" ]; then
     UPDATES="- 常规维护与问题修复"
+  fi
+  if ! printf '%s\n' "$UPDATES" | grep -q '^### '; then
+    UPDATES="$(printf '### 更新\n\n%s' "$UPDATES")"
   fi
 fi
 
