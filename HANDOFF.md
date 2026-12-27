@@ -187,7 +187,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 ## 11. 发布规范
 
 - 工作流：`.github/workflows/release.yml`（push tag `v*` 或手动触发）；说明脚本 `.github/scripts/release-notes.sh`（优先读取仓库根目录 `RELEASE_NOTES.md` 作为更新内容；无该文件或为空时回退到上一 tag..HEAD 提交，过滤文档/内部工程类提交，保留功能性提交、去掉短 hash，不限条数）。
-- 发版前在 `RELEASE_NOTES.md` 写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述即可，不要为凑数写无关或内部细节（不要内部技术流水账），更新内容按 `### 更新`、`### 修复`、`### 移除` 分子标题（按需）；界面/交互类改动只写“界面改进”或“交互改进”，不展开细节；Release 会自动使用；发下一版前替换为新内容。
+- 发版前在 `RELEASE_NOTES.md` 写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述即可，不要为凑数写无关或内部细节（不要内部技术流水账），更新内容按 `### 更新`、`### 改进`、`### 修复`、`### 移除` 分子标题（按需）；性能类改动归入改进，不归修复；界面/交互类改动只写“界面改进”或“交互改进”，不展开细节；Release 会自动使用；发下一版前替换为新内容。
 - Release 正文：更新内容（功能性更新为主、不限条数）+ 已通过测试平台；资产 SHA-256 由 GitHub assets 显示，不在正文重复。测试平台自动取自 README「测试环境」，更新测试设备时同步改该表即可；prerelease 顶部保留一行简短测试提示。
 - 正式 Release 可同时含 release 与 debug 包（debug 标注测试包）；不稳定开发分支（手动触发时非 `main` 或勾选 `prerelease`）发 prerelease（tag `<TAG>-pre` 或 `<TAG>-pre-<分支名>`）。
 - 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。
