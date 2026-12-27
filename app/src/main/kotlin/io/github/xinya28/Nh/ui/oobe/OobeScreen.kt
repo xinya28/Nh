@@ -58,6 +58,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,7 +100,6 @@ import io.github.xinya28.Nh.feature.auth.AuthWebMode
 import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.ui.util.BlurredBar
-import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
 import io.github.xinya28.Nh.ui.util.ShortcutPermission
 import io.github.xinya28.Nh.ui.component.StatusTagMiuix
@@ -135,7 +135,6 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
@@ -211,6 +210,12 @@ fun OobeScreen(
     var showAuth by rememberSaveable { mutableStateOf(false) }
     var loggingIn by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf<String?>(null) }
+
+    // OOBE 会话内按步骤记住阅读完成、勾选与滚到底状态：
+    // 页面在 AnimatedContent 切走后会被销毁，状态提升到这里后返回重进不再重新读秒。
+    val readingDoneSteps = remember { mutableStateMapOf<OobeStep, Boolean>() }
+    val agreedSteps = remember { mutableStateMapOf<OobeStep, Boolean>() }
+    val reachedBottomSteps = remember { mutableStateMapOf<OobeStep, Boolean>() }
 
     val displayCutoutInsets = WindowInsets.displayCutout.asPaddingValues()
     val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
@@ -335,6 +340,12 @@ fun OobeScreen(
                         },
                         onSkip = { currentStep = OobeStep.Done },
                         onCancel = onCancel,
+                        readingDone = readingDoneSteps[step] == true,
+                        agreed = agreedSteps[step] == true,
+                        reachedBottom = reachedBottomSteps[step] == true,
+                        onReadingDone = { readingDoneSteps[step] = true },
+                        onAgreedChange = { agreedSteps[step] = it },
+                        onReachedBottom = { reachedBottomSteps[step] = true },
                     )
                 }
             }
@@ -682,6 +693,12 @@ private fun OobeGuidePage(
     onLogin: () -> Unit,
     onSkip: () -> Unit,
     onCancel: (() -> Unit)? = null,
+    readingDone: Boolean,
+    agreed: Boolean,
+    reachedBottom: Boolean,
+    onReadingDone: () -> Unit,
+    onAgreedChange: (Boolean) -> Unit,
+    onReachedBottom: () -> Unit,
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
@@ -760,19 +777,22 @@ private fun OobeGuidePage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Privacy / Auth 步骤需要先阅读 5 秒说明、滚动到底并勾选同意后才允许继续
+    // Privacy / Auth 步骤需要先阅读 5 秒说明、滚动到底并勾选同意后才允许继续。
+    // 阅读完成状态由 OobeScreen 按步骤保存：本流程内读秒结束后再回来不再读秒。
     val readingSeconds = if (step == OobeStep.Privacy || step == OobeStep.Auth) 5 else 0
-    var countdown by remember(step) { mutableIntStateOf(readingSeconds) }
-    LaunchedEffect(step) {
+    var countdown by remember(step) { mutableIntStateOf(if (readingDone) 0 else readingSeconds) }
+    LaunchedEffect(step, readingDone) {
+        if (readingSeconds <= 0 || readingDone) {
+            countdown = 0
+            return@LaunchedEffect
+        }
         countdown = readingSeconds
         while (countdown > 0) {
             delay(1000)
             countdown -= 1
         }
+        onReadingDone()
     }
-    var agreed by remember(step) { mutableStateOf(false) }
-    // 滚动到底 latch：一旦确认到达过底部即保持，避免回弹或布局抖动导致门禁反复
-    var reachedBottom by remember(step) { mutableStateOf(false) }
     val permLightColors = remember { lightColorScheme() }
     MiuixTheme(colors = permLightColors) {
         val colorScheme = permLightColors
@@ -803,7 +823,7 @@ private fun OobeGuidePage(
         fun permCollapse(start: Float): Float =
             ((permHeaderProgress.value - start) / 0.15f).coerceIn(0f, 1f)
 
-        if (step == OobeStep.Privacy || step == OobeStep.Auth) {
+        if ((step == OobeStep.Privacy || step == OobeStep.Auth) && !reachedBottom) {
             LaunchedEffect(step, permListState) {
                 snapshotFlow {
                     val info = permListState.layoutInfo
@@ -811,7 +831,11 @@ private fun OobeGuidePage(
                         info.visibleItemsInfo.isNotEmpty() &&
                         !permListState.canScrollForward
                 }.collect { atEnd ->
-                    if (atEnd) reachedBottom = true
+                    if (atEnd) {
+                        // 滚动到底即视为已阅读：停止读秒并记录已读，返回重进不再读秒
+                        onReachedBottom()
+                        onReadingDone()
+                    }
                 }
             }
         }
@@ -857,13 +881,6 @@ private fun OobeGuidePage(
                             },
                             scrollBehavior = permScrollBehavior,
                             contentScrolledSignal = permContentScrolled,
-                            navigationIcon = {
-                                BarIconButton(
-                                    icon = MiuixIcons.Symbol.Back,
-                                    contentDescription = "返回上一步",
-                                    onClick = onBack,
-                                )
-                            },
                         )
                     }
                 }
@@ -997,12 +1014,12 @@ private fun OobeGuidePage(
                                 )
                                 OobeStep.Privacy -> privacyContent(
                                     agreed = agreed,
-                                    onAgreedChange = { agreed = it },
+                                    onAgreedChange = onAgreedChange,
                                 )
                                 OobeStep.Auth -> authContent(
                                     state = state,
                                     agreed = agreed,
-                                    onAgreedChange = { agreed = it },
+                                    onAgreedChange = onAgreedChange,
                                 )
                                 OobeStep.Done -> doneContent(state)
                                 OobeStep.Startup -> Unit
