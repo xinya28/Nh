@@ -1,5 +1,8 @@
 <!--markdownlint-disable MD033 MD041 -->
 
+> [!WARNING]
+> **当前是 `dev` 开发分支**：内容可能随时变动、未经完整验证、不稳定；正式版本请查看 [`main` 分支](https://github.com/xinya28/Nh/tree/main)。
+
 <div align="center">
 
 # NNU Helper
