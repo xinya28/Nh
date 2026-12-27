@@ -68,8 +68,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -79,6 +81,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
@@ -91,6 +94,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -131,6 +135,8 @@ import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
@@ -886,6 +892,7 @@ private fun OobeGuidePage(
                 }
             },
         ) { innerPadding ->
+            Box(modifier = Modifier.fillMaxSize()) {
             BgEffectBackground(
                 dynamicBackground = remember { isRuntimeShaderSupported() },
                 isOs3Effect = true,
@@ -1026,10 +1033,26 @@ private fun OobeGuidePage(
                             }
                         }
 
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                OobeBottomBar(
+                    backdrop = permBackdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .revealOnTransition(revealProgress, 0.22f),
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
                         Column(
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .revealOnTransition(revealProgress, 0.22f)
+                                .widthIn(max = 640.dp)
                                 .fillMaxWidth()
                                 .padding(
                                     start = horizontalSafeInsetsStart + displayCutoutLeft + 16.dp,
@@ -1082,6 +1105,7 @@ private fun OobeGuidePage(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -1497,6 +1521,97 @@ private fun LazyListScope.doneContent(state: AppState) {
 }
 
 /* ------------------------------ 通用组件 ------------------------------ */
+
+/**
+ * 引导页底部操作区背后的渐进模糊遮罩（与顶部 GlassTopAppBar 渐进模糊同风格）：
+ * - 背景层比内容多出上方 [OobeBottomBlurTail] 的渐隐尾部（不改变按钮区布局高度）；
+ * - 越靠底部模糊越强，向上经 [ProgressiveBlur.Bottom] + smooth 曲线平滑过渡到清晰；
+ * - 叠加由底向上渐弱的浅色 scrim（与顶部 scrim 镜像），保证浅色动态背景上的文字可读性；
+ * - 无 RuntimeShader / 无采样源时退化为纯 scrim 渐变，不绘制模糊；
+ * - 仅绘制，不挂接任何指针输入，不拦截按钮与底层列表的点击和滚动。
+ */
+private val OobeBottomBlurTail = 32.dp
+
+@Composable
+private fun OobeBottomBar(
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val surface = MiuixTheme.colorScheme.surface
+    val tailPx = with(LocalDensity.current) { OobeBottomBlurTail.roundToPx() }
+    var contentHeightPx by remember { mutableIntStateOf(0) }
+    val totalHeightPx = contentHeightPx + tailPx
+    val startFraction = if (totalHeightPx > 0) contentHeightPx / totalHeightPx.toFloat() else 0f
+    val gradient = remember(startFraction) {
+        // 底部满模糊覆盖整个操作区，只在顶部 32dp 尾部内平滑淡出到清晰。
+        ProgressiveBlur.Bottom.copy(
+            startFraction = startFraction.coerceIn(0f, 0.98f),
+            endFraction = 1f,
+            curve = 0.6f,
+        )
+    }
+    val activeBackdrop = backdrop?.takeIf { isRuntimeShaderSupported() }
+    val blurActive = activeBackdrop != null
+    val scrimBrush = remember(surface, blurActive) {
+        if (blurActive) {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.10f to surface.copy(alpha = 0.05f),
+                0.25f to surface.copy(alpha = 0.16f),
+                0.50f to surface.copy(alpha = 0.34f),
+                0.75f to surface.copy(alpha = 0.48f),
+                1.0f to surface.copy(alpha = 0.56f),
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.25f to surface.copy(alpha = 0.35f),
+                0.60f to surface.copy(alpha = 0.80f),
+                1.0f to surface.copy(alpha = 0.94f),
+            )
+        }
+    }
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (blurActive) 1f else 0f }
+                    .then(
+                        if (activeBackdrop != null) {
+                            Modifier.progressiveTextureBlur(
+                                backdrop = activeBackdrop,
+                                shape = RectangleShape,
+                                blurRadius = 32f,
+                                gradient = gradient,
+                                noiseCoefficient = 0f,
+                                enabled = true,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(brush = scrimBrush)
+                    },
+            )
+            Box(modifier = Modifier.onSizeChanged { contentHeightPx = it.height }) {
+                content()
+            }
+        },
+    ) { measurables, constraints ->
+        val contentPlaceable = measurables[1].measure(constraints)
+        val width = contentPlaceable.width
+        val height = contentPlaceable.height + tailPx
+        val backgroundPlaceable = measurables[0].measure(Constraints.fixed(width, height))
+        layout(width, height) {
+            backgroundPlaceable.placeRelative(0, 0)
+            contentPlaceable.placeRelative(0, tailPx)
+        }
+    }
+}
 
 /**
  * OOBE 底部操作区：可选「跳过」独占上一行；下方一行左「上一步」右主按钮。
