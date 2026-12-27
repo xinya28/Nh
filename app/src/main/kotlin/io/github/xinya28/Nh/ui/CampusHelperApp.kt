@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.ui.oobe.OobeScreen
+import io.github.xinya28.Nh.ui.page.MainPage
 import io.github.xinya28.Nh.ui.theme.CampusHelperTheme
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import top.yukonga.miuix.kmp.anim.folmeSpring
@@ -56,7 +57,7 @@ fun CampusHelperApp(state: AppState) {
                         },
                     )
                 } else {
-                    HomeScreen(
+                    MainPage(
                         state = state,
                         onReplayOnboarding = { state.replayOnboarding() },
                     )

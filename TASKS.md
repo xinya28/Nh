@@ -7,8 +7,7 @@
 
 ### 高
 
-- [ ] **电费桌面小组件**：桌面长按添加验证。
-- [ ] **电费选宿舍逐级查询真实接口验证**：公寓 → 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号级联与保存（需校园网环境）。
+- [ ] **电费选宿舍逐级查询真实接口验证**：公寓 → 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号级联与保存。
 - [ ] **release 构建**（部分完成）
   - [x] 开启 R8 代码压缩与资源缩减（`proguard-rules.pro`），关闭 `DEBUGGABLE`；体积 18.5MB → 2.2MB，虚拟屏核心功能验证通过
   - [ ] 配置正式发布签名（目前仍为 debug keystore）
@@ -18,15 +17,10 @@
 
 - [ ] **Baseline Profile**：生成 `assets/dexopt/baseline.prof`，缩短冷启动与首屏。
 
-### 低 / 可选
-
-- [ ] 抽出 `ui/page/MainPage.kt`（主壳逻辑目前在 `ui/HomeScreen.kt`，`ui/page/` 为空）。
-- [ ] `ElectricEndpoint.projects()` 每次解析 `projectsJson`，可加一次性缓存。
-- [ ] `gradle/wrapper/gradle-wrapper.properties` 的 `distributionUrl` 当前为本机路径 `file:/opt/downloads/gradle-9.9.4-bin.zip`；换机器/CI 需官方 https 地址。
-- [ ] 小组件「列表不显示」旧结论已过时，若复现请以当前实现重新排查并补文档。
-
 ## 已完成（关键里程碑）
 
+- [x] 电费桌面小组件：真机桌面添加验证通过。
+- [x] 重构：抽出 `ui/page/MainPage.kt` 主壳、`ElectricEndpoint.projects()` 一次解析缓存、wrapper `distributionUrl` 改官方 https。
 - [x] 真机端到端验证（真实账号）：课表（统一认证登录 → 整学期课表 → 周次切换/缓存/退出登录）、校园卡（SSO → 余额、卡片信息、最近交易）、用水码（查询与倒计时）。
 - [x] 浅色/深色全面复核：普通手机布局下走查各页面，暂未发现问题（不测试平板/折叠屏/阔屏）。
 - [x] 引导流程：Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成（无读秒）；权限按项点击后申请，桌面快捷方式经 MIUI 权限编辑页（AppOps 10017），ON_RESUME 刷新。

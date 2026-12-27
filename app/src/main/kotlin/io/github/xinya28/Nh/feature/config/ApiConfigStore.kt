@@ -51,8 +51,12 @@ data class ElectricEndpoint(
             (signMode == SIGN_MODE_NONE || signSecret.isNotBlank()) &&
             (projectsJson.isNotBlank() || (itemNum.isNotBlank() && appNum.isNotBlank()))
 
-    /** 解析多项目 JSON；若为空但填了 itemNum/appNum，则回退为单项目。 */
-    fun projects(): List<ElectricProjectSpec> {
+    private val cachedProjects: List<ElectricProjectSpec> by lazy { parseProjects() }
+
+    /** 解析多项目 JSON；若为空但填了 itemNum/appNum，则回退为单项目。结果惰性缓存一次。 */
+    fun projects(): List<ElectricProjectSpec> = cachedProjects
+
+    private fun parseProjects(): List<ElectricProjectSpec> {
         val out = ArrayList<ElectricProjectSpec>()
         val raw = projectsJson.trim()
         if (raw.isNotEmpty()) {

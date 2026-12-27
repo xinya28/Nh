@@ -1,4 +1,4 @@
-package io.github.xinya28.Nh.ui
+package io.github.xinya28.Nh.ui.page
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -223,7 +223,7 @@ private val settingsPaneRoutes: Set<HomeRoute> = setOf(
  * - TopLayerHost / LocalPopupMenuBackdrop 下发，供玻璃弹出菜单提升到根层
  */
 @Composable
-fun HomeScreen(
+fun MainPage(
     state: AppState,
     onReplayOnboarding: () -> Unit,
 ) {

@@ -8,7 +8,7 @@
 - 包名 `io.github.xinya28.Nh`；`versionName 1.1.0` / `versionCode 2`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
 - 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
-- 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码），浅色/深色复核未发现问题；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，签名仍为 debug keystore，无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
+- 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，签名仍为 debug keystore，无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
 
 ## 2. 技术栈
 
@@ -39,7 +39,7 @@ pm install -r /data/local/tmp/nnuhelper-debug.apk
 am force-stop io.github.xinya28.Nh
 ```
 
-- `gradle/wrapper/gradle-wrapper.properties` 当前指向本地 `file:/opt/downloads/gradle-9.9.4-bin.zip`；换机器改为 `https://services.gradle.org/distributions/gradle-9.9.4-bin.zip` 或直接用已装 Gradle 9.9.4。
+- `gradle/wrapper/gradle-wrapper.properties` 已指向官方 https 地址 `https://services.gradle.org/distributions/gradle-9.9.4-bin.zip`；本地/离线可直接用已装 Gradle 9.9.4（如 `/opt/gradle/bin/gradle`）。
 - aarch64 上 `build-tools/*/aapt2` 为 x86-64 ELF，AGP 会自动拉取 `linux_arm64` 版到缓存。
 - `miuix-blur` 声明 minSdk 33，Manifest 已用 `<uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur"/>` 放行。
 - **密钥注入**：`app/build.gradle.kts` 从根目录 `secrets.properties`（或同名环境变量）读取 `NNU_SIGN_SECRET`、`NNU_UWC_DES_KEY`、`NNU_UWC_MERCHANT_KEY` 生成 `BuildConfig`；`ApiPresets.kt`、`UwcClient.kt` 仅引用 `BuildConfig`。缺失时对应预设为空，电费/用水码不可用。`secrets.properties`、`local.properties`、`toolchain.env`、`*NOTES.md` 均不入库。
@@ -63,7 +63,7 @@ io/github/xinya28/Nh/
 ├─ widget/                 ElectricWidgetProvider（电费小组件）
 ├─ debug/                  AppLogger（环形缓冲+滚动文件+崩溃捕获）、LogRedactor（统一脱敏）
 └─ ui/
-   ├─ SplashScreen.kt / HomeScreen.kt / AppTheme.kt
+   ├─ SplashScreen.kt / AppTheme.kt
    ├─ theme/               XMilletTheme（UiThemeState、CampusHelperTheme、LocalBlurMode/PopupMaterial、预测性返回）、
    │                       BlurMode、Colors、PopupMaterial、AppearanceUpgradeRules、UiPrefsKeys、MotionTokens
    ├─ util/                GlassBars、BlurExt、PopupMenus、TopLayer、DualPane、CardClickLock、TextUtil、
@@ -76,7 +76,7 @@ io/github/xinya28/Nh/
    ├─ screens/             Dashboard/Schedule/CampusCard/Electricity/WaterCode/Settings/Account/NotificationSettings/
    │                       PrivacyPermissions/OtherSettings/Debug/About/Appearance/ApiSettings/Vpn
    ├─ oobe/OobeScreen.kt   Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成（无读秒）
-   ├─ page/                空目录（主壳逻辑仍在 ui/HomeScreen.kt）
+   ├─ page/MainPage.kt     主壳（MainPage）
    └─ icons/AppSymbol.kt
 ```
 
@@ -87,7 +87,7 @@ io/github/xinya28/Nh/
 | 路径 | 内容 |
 |---|---|
 | `BUILD.md` | 构建与发布：环境要求、构建命令、密钥配置、发布规范 |
-| `app/src/main/kotlin/.../` | 根组合（`CampusHelperApp`、`MainActivity`、`AppState`）、主壳 `HomeScreen.kt`、`SplashScreen`、`AppTheme.kt` |
+| `app/src/main/kotlin/.../` | 根组合（`CampusHelperApp`、`MainActivity`、`AppState`）、主壳 `ui/page/MainPage.kt`、`SplashScreen`、`AppTheme.kt` |
 | `ui/theme/` | `XMilletTheme.kt`、`BlurMode`、`Colors`、`PopupMaterial`、`AppearanceUpgradeRules`、`UiPrefsKeys`、`MotionTokens` |
 | `ui/util/` | `GlassBars`、`BlurExt`、`NaturalGradientBlur`、`PopupMenus`、`TopLayer`、`DualPane`、`CardClickLock`、`TextUtil`、`PredictiveBackController`、`AboutPhoneUtils`、`Motion`、`SecureScreen`、`Ticker`、`TopAppBarScroll`、`ShortcutPermission`、`ClipExt` |
 | `ui/component/` | `BottomBarMiuix`、`FloatingBottomBar`（+ `liquid/`）、`MiuixWidgets`、`MiuixSettings`、`FoldablePreferenceCard`、`ProgressiveDialogLayout`、`DialogBackHandler`、`ColorPickerSheetMiuix`、`XMilletIcons`、`HomeCards`、`effect/`（光效） |
@@ -103,7 +103,7 @@ io/github/xinya28/Nh/
 
 - **状态**：`AppState` 管全局配置；各功能用 Controller + Store（SharedPreferences），在 `MainActivity` 创建并随生命周期 `start()/stop()`。`WaterCodeController` 轮询跟随前后台（`onStart/onStop`），页面不各自 `stop()`；后台停轮询但保留状态缓存。`CardController`、`ScheduleController` 为进程级单例（`shared()`）。
 - **敏感存储**：`SecurePrefs` 用 Keystore AES/GCM（别名 `nnuhelper_secure_prefs_key`）加密字符串（前缀 `enc1:`），带 SecretKey 缓存与 64 条明文 LRU。
-- **主壳（HomeScreen.kt）**：4 Tab `HorizontalPager`（主页/课表/校园卡/电费），每 Tab 独立 `MiuixScrollBehavior`。底栏样式 `FloatingBottomBarStyle`（0 经典 / 1 Miuix 玻璃默认 / 2 iOS 液态玻璃）；代码保留宽屏侧栏与设置双栏（≥600dp 等），但当前只适配普通手机布局、不做平板/折叠屏/阔屏验收。二级页用 `NavDisplay`（返回动画三档、横移返回、预测性返回）；`TopLayerHost` 把玻璃弹层提升到根层，`LocalPopupMenuBackdrop` 录制弹出菜单采样源。
+- **主壳（ui/page/MainPage.kt）**：4 Tab `HorizontalPager`（主页/课表/校园卡/电费），每 Tab 独立 `MiuixScrollBehavior`。底栏样式 `FloatingBottomBarStyle`（0 经典 / 1 Miuix 玻璃默认 / 2 iOS 液态玻璃）；代码保留宽屏侧栏与设置双栏（≥600dp 等），但当前只适配普通手机布局、不做平板/折叠屏/阔屏验收。二级页用 `NavDisplay`（返回动画三档、横移返回、预测性返回）；`TopLayerHost` 把玻璃弹层提升到根层，`LocalPopupMenuBackdrop` 录制弹出菜单采样源。
 - **主题系统（ui/theme/XMilletTheme.kt）**：`UiThemeState` 持久化在 `campus_helper_prefs`，键名见 `UiPrefsKeys`（`ui_theme_dark_mode`、`ui_key_color`、`ui_enable_blur`、`ui_floating_bar_style`、`ui_wide_screen_rail`、`ui_predictive_back`、`ui_back_animation` 等）。旧 `appearance` 由 `AppearanceUpgradeRules` 迁移；旧默认底栏落盘值一次性回收。取色支持 Monet + 16 预设色 + HSV 色盘 + 10 调色板风格 + Spec2021/2025 + AMOLED 纯黑。模糊档位统一读 `LocalBlurMode`，菜单材质读 `LocalPopupMaterial`。切换「预测性返回」后 `Activity.recreate()`。
 - **设置结构（SettingsScreen）**：照 XMillet `SettingsScreenMiuix` 重写——外观（折叠「外观与主题」含深色模式下拉 +「个性化与主题」入口）、通用（账号信息、通知、隐私与权限）、更多（其他、调试、关于）。隐私与权限页支持申请未授予权限，ON_RESUME 刷新；账号信息页独立，不复用 OOBE。
 - **主题设置页（ui/screen/ThemeSettingsScreen.kt）**：导航栏与外观 / 颜色与深色模式 / 返回与手势三组；`AppearanceScreen` 仅作旧入口转发。
@@ -127,7 +127,7 @@ io/github/xinya28/Nh/
 - 主题入口 `CampusHelperTheme(themeState = state.themeState)`，根节点 `MiuixTheme`；颜色取 `MiuixTheme.colorScheme`，文字取 `MiuixTheme.textStyles`。
 - 控件直接用 Miuix 原生组件（`Button`/`TextButton`/`IconButton`/`TextField`/`Switch`/`Checkbox`/`RadioButton`/`Card`/`BasicComponent`/`ArrowPreference`/`SwitchPreference`/`OverlayDropdownPreference`/`SmallTitle` 等）。
 - XMillet 移植层：`ui/util/`（`GlassBars`、`BlurExt`、`PopupMenus`、`TopLayer`、`DualPane` 等）；`ui/component/`（`BottomBarMiuix`、`FloatingBottomBar` + `liquid/`、`MiuixWidgets`、`MiuixSettings`、`FoldablePreferenceCard`、`ProgressiveDialogLayout`、`DialogBackHandler`、`ColorPickerSheetMiuix`、`XMilletIcons`、`HomeCards`、`effect/`）。
-- 页面顶栏统一 `BlurredBar + MilletTopAppBar + contentScrolledSignal`；弹出菜单走 `Placement`/`PopupMenus` + `LocalPopupMenuBackdrop`/`LocalTopLayer`（`TopLayerHost` 在 `HomeScreen` 根层）。
+- 页面顶栏统一 `BlurredBar + MilletTopAppBar + contentScrolledSignal`；弹出菜单走 `Placement`/`PopupMenus` + `LocalPopupMenuBackdrop`/`LocalTopLayer`（`TopLayerHost` 在 `MainPage` 根层）。
 - 新设置项写入 `UiThemeState`（`ui_*` 键），模糊档位读 `LocalBlurMode`，菜单材质读 `LocalPopupMaterial`。
 - 每个主 Tab 独立 `MiuixScrollBehavior`，顶栏放在 `layerBackdrop` 录制范围之外。
 - 仅当 Miuix 无对应组件时才允许最小封装（如课表网格、Splash 动画、OOBE 圆形玻璃按钮），并注释原因；确认弹层因 `OverlayDialog` 真机不显示可保留页内遮罩并注释。
