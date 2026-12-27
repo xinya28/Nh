@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 生成简洁的 GitHub Release 说明（更新内容 + 已通过测试平台 + APK SHA-256）
+# 生成简洁的 GitHub Release 说明（更新内容 + 已通过测试平台）
+# 资产 SHA-256 由 GitHub Release assets 区自动显示，不在正文重复。
 # 用法: release-notes.sh <formal|prerelease> <tag> <version> <short_sha> <out_file> <apk_path> [apk_path...]
 # 在仓库根目录（已 checkout 且 fetch-depth: 0、含 tags）执行。
 # 更新内容：优先读取仓库根目录 RELEASE_NOTES.md（存在且非空时原样使用）；
@@ -77,14 +78,6 @@ extract_test_platforms() {
 }
 TEST_PLATFORMS="$(extract_test_platforms || true)"
 
-sha256_of() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{print $1}'
-  else
-    shasum -a 256 "$1" | awk '{print $1}'
-  fi
-}
-
 mkdir -p "$(dirname "$OUT")"
 
 {
@@ -103,17 +96,6 @@ mkdir -p "$(dirname "$OUT")"
   else
     echo "- 暂未记录（见仓库 README「测试环境」）"
   fi
-  echo
-  echo "## SHA-256"
-  echo
-  for apk in "$@"; do
-    APK_NAME="$(basename "$apk")"
-    SHA256="$(sha256_of "$apk")"
-    case "$APK_NAME" in
-      *-debug.apk) echo "- \`${APK_NAME}\`（测试包）：\`${SHA256}\`" ;;
-      *) echo "- \`${APK_NAME}\`：\`${SHA256}\`" ;;
-    esac
-  done
 } > "$OUT"
 
 echo "Generated $OUT (kind=$KIND, tag=$TAG, version=$VERSION, sha=$SHORT_SHA, apks=$#)"

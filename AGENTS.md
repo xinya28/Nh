@@ -20,7 +20,7 @@
 - **只适配普通手机布局**，不测试平板 / 折叠屏 / 阔屏，不新增相关适配承诺。
 - **遵守 HANDOFF「踩过的坑」**：模糊顶栏不得进入 `layerBackdrop` / `popupBackdrop` 录制范围（RenderThread 递归崩溃）；切换预测性返回需 `Activity.recreate()`；默认底栏为 Miuix 玻璃（1），注意旧默认值一次性迁移；宽屏侧栏默认值区分新装与升级；`MiuixScrollBehavior` 每 Tab 独立；`OverlayDialog` 真机不显示，确认弹层用 `GlassBottomSheet` / `MiuixConfirmDialog` 或页内遮罩。
 - 不要提交 `*NOTES.md`、`local.properties`、`toolchain.env`、`secrets.properties`、任何 token / 密钥 / 账号信息；不要在 remote URL 带 token。
-- **发布规范**：Release 正文简洁，只含「更新内容」、已通过测试平台与每个 APK 的 SHA-256（测试平台自动取自 README「测试环境」，更新测试设备时同步维护该表）；发版前在 `RELEASE_NOTES.md` 写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述即可，不要为凑数写无关或内部细节；Release 自动使用，为空时脚本自动过滤文档/内部工程类提交兜底（保留功能性提交，不限条数）；正式 Release 可同时含 release 与 debug 包（debug 标注测试包），不稳定开发分支产物走 `prerelease`；资产命名 `Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`；流程见 `.github/workflows/release.yml` 与 `.github/scripts/release-notes.sh`。
+- **发布规范**：Release 正文：更新内容（功能性更新为主、不限条数）+ 已通过测试平台；资产 SHA-256 由 GitHub assets 显示，不在正文重复（测试平台自动取自 README「测试环境」，更新测试设备时同步维护该表）；发版前在 `RELEASE_NOTES.md` 写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述即可，不要为凑数写无关或内部细节；Release 自动使用，为空时脚本自动过滤文档/内部工程类提交兜底（保留功能性提交，不限条数）；正式 Release 可同时含 release 与 debug 包（debug 标注测试包），不稳定开发分支产物走 `prerelease`；资产命名 `Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`；流程见 `.github/workflows/release.yml` 与 `.github/scripts/release-notes.sh`。
 - **日志**：保留 `LogRedactor` 脱敏与调试页导出/分享前安全提示；新增日志必须走 `AppLogger`，不得绕过脱敏。
 - 改动后至少构建一次；界面改动在设备验证并看 `logcat -b crash` 与 `dumpsys gfxinfo`。
 - 不要删除或修改其它应用数据目录；不要改系统级设置而不恢复（见 HANDOFF 踩坑）。
