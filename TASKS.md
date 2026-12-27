@@ -47,7 +47,7 @@
 
 ### 发布与日志脱敏（2026-12-26）
 
-- [x] 发布工作流改造（`.github/workflows/release.yml`）：新资产命名 `Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`，Release 正文由 `.github/scripts/release-notes.sh` 生成（上一 tag..HEAD 提交）并附 SHA-256；正式 release 只放 release 包，debug 包只进 prerelease（tag `<TAG>-debug`，`prerelease: true`）
+- [x] 发布工作流改造（`.github/workflows/release.yml`）：新资产命名 `Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`，Release 正文由 `.github/scripts/release-notes.sh` 生成（上一 tag..HEAD 提交，简洁更新内容 + SHA-256 + 简短安装提示）；正式 Release 同时含 release 与 debug 包，不稳定开发分支构建走 prerelease（tag `<TAG>-pre`，`prerelease: true`）
 - [x] 日志脱敏与安全提示：新增 `debug/LogRedactor.kt`（`AppLogger` 写缓冲 / 文件 / 导出前统一脱敏），调试页顶部安全提示卡 + 导出 / 分享前确认弹层，真机验证通过
 
 ### 权限引导真机复核（2026-12-26）

@@ -10,6 +10,11 @@ on:
         description: 'Release tag (e.g. v1.1.0)'
         required: true
         default: 'v1.1.0'
+      prerelease:
+        description: 'Publish as prerelease (auto true on non-main branch)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,7 +47,7 @@ jobs:
 
       - name: Use official Gradle distribution
         run: |
-          sed -i 's#^distributionUrl=.*#distributionUrl=https\\:\/\/services.gradle.org\/distributions\/gradle-9.9.4-bin.zip#' gradle/wrapper/gradle-wrapper.properties
+          sed -i 's#^distributionUrl=.*#distributionUrl=https\:\/\/services.gradle.org\/distributions\/gradle-9.9.4-bin.zip#' gradle/wrapper/gradle-wrapper.properties
           grep distributionUrl gradle/wrapper/gradle-wrapper.properties
           chmod +x gradlew
 
@@ -53,7 +58,7 @@ jobs:
           NNU_UWC_MERCHANT_KEY: ${{ secrets.NNU_UWC_MERCHANT_KEY }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Build debug APK (prerelease only)
+      - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
 
       - name: Collect APKs and generate release notes
@@ -65,29 +70,53 @@ jobs:
             echo "Failed to read versionName from app/build.gradle.kts" >&2
             exit 1
           fi
-          TAG="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
-          if [ -z "$TAG" ]; then
+          BASE_TAG="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
+          if [ -z "$BASE_TAG" ]; then
             echo "Release tag is empty" >&2
             exit 1
           fi
           SHORT_SHA=$(git rev-parse --short=7 HEAD)
-          DEBUG_TAG="${TAG}-debug"
+
+          # 不稳定开发分支或手动勾选 prerelease 时发布 prerelease
+          IS_PRERELEASE=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.prerelease }}" = "true" ] || [ "${GITHUB_REF_NAME}" != "main" ]; then
+              IS_PRERELEASE=true
+            fi
+          fi
+
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            # 非 main 分支附加分支名，避免不同分支 prerelease tag 冲突
+            if [ "${GITHUB_REF_NAME}" != "main" ]; then
+              BRANCH_SLUG=$(printf '%s' "${GITHUB_REF_NAME}" | tr '/' '-' | tr -cd 'A-Za-z0-9._-')
+              TAG="${BASE_TAG}-pre-${BRANCH_SLUG}"
+            else
+              TAG="${BASE_TAG}-pre"
+            fi
+            RELEASE_KIND="prerelease"
+            RELEASE_NAME="NNU Helper ${TAG}"
+          else
+            TAG="$BASE_TAG"
+            RELEASE_KIND="formal"
+            RELEASE_NAME="NNU Helper ${TAG}"
+          fi
+
           RELEASE_APK="Nh-${VERSION}-${SHORT_SHA}-release.apk"
           DEBUG_APK="Nh-${VERSION}-${SHORT_SHA}-debug.apk"
 
           rm -rf dist
-          mkdir -p dist/release dist/debug
-          cp app/build/outputs/apk/release/app-release.apk "dist/release/${RELEASE_APK}"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/debug/${DEBUG_APK}"
+          mkdir -p dist/apk
+          cp app/build/outputs/apk/release/app-release.apk "dist/apk/${RELEASE_APK}"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/apk/${DEBUG_APK}"
 
-          bash .github/scripts/release-notes.sh release "$TAG" "$VERSION" "$SHORT_SHA" \
-            "dist/release/${RELEASE_APK}" dist/release-notes.md
-          bash .github/scripts/release-notes.sh debug "$TAG" "$VERSION" "$SHORT_SHA" \
-            "dist/debug/${DEBUG_APK}" dist/debug-notes.md
+          bash .github/scripts/release-notes.sh "$RELEASE_KIND" "$TAG" "$VERSION" "$SHORT_SHA" \
+            dist/release-notes.md "dist/apk/${RELEASE_APK}" "dist/apk/${DEBUG_APK}"
 
           {
             echo "tag=$TAG"
-            echo "debug_tag=$DEBUG_TAG"
+            echo "release_kind=$RELEASE_KIND"
+            echo "release_name=$RELEASE_NAME"
+            echo "is_prerelease=$IS_PRERELEASE"
             echo "version=$VERSION"
             echo "short_sha=$SHORT_SHA"
             echo "release_apk=$RELEASE_APK"
@@ -96,22 +125,14 @@ jobs:
 
           ls -lR dist
 
-      - name: Publish formal GitHub Release (release APK only)
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prepare.outputs.tag }}
-          name: NNU Helper ${{ steps.prepare.outputs.tag }}
+          name: ${{ steps.prepare.outputs.release_name }}
           body_path: dist/release-notes.md
-          files: dist/release/${{ steps.prepare.outputs.release_apk }}
-          prerelease: false
-          fail_on_unmatched_files: true
-
-      - name: Publish debug prerelease (debug APK only)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.prepare.outputs.debug_tag }}
-          name: NNU Helper ${{ steps.prepare.outputs.tag }} debug
-          body_path: dist/debug-notes.md
-          files: dist/debug/${{ steps.prepare.outputs.debug_apk }}
-          prerelease: true
+          files: |
+            dist/apk/${{ steps.prepare.outputs.release_apk }}
+            dist/apk/${{ steps.prepare.outputs.debug_apk }}
+          prerelease: ${{ steps.prepare.outputs.is_prerelease }}
           fail_on_unmatched_files: true
