@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 生成简洁的 GitHub Release 说明（更新内容 + APK SHA-256 + 已通过测试平台 + 简短安装提示）
+# 生成简洁的 GitHub Release 说明（更新内容 + 已通过测试平台 + APK SHA-256）
 # 用法: release-notes.sh <formal|prerelease> <tag> <version> <short_sha> <out_file> <apk_path> [apk_path...]
 # 在仓库根目录（已 checkout 且 fetch-depth: 0、含 tags）执行。
+# 更新内容：优先读取仓库根目录 RELEASE_NOTES.md（存在且非空时原样使用）；
+# 否则从上一 tag..HEAD 的提交记录中过滤非用户向提交（文档/发布规范等）、去掉短 hash，取最近至多 6 条。
 # 「已通过测试平台」自动提取自 README.md 的「测试环境」章节；更新测试设备时只需改 README.md。
-# 需要依赖 README.md 时以脚本所在位置推导仓库根目录（.github/scripts/../..）。
+# 所有仓库内路径均按脚本所在位置推导仓库根目录（.github/scripts/../..）。
 
 KIND="${1:?kind required: formal|prerelease}"
 TAG="${2:?tag required}"
@@ -24,21 +26,32 @@ for apk in "$@"; do
   [ -f "$apk" ] || { echo "APK not found: $apk" >&2; exit 1; }
 done
 
-# 找上一个版本 tag（排除当前 tag 本身），取上一个 tag 到 HEAD 的提交记录
-PREV_TAG="$(git describe --tags --abbrev=0 --exclude="$TAG" HEAD 2>/dev/null || true)"
-COMMITS=""
-if [ -n "$PREV_TAG" ]; then
-  COMMITS="$(git log "${PREV_TAG}..HEAD" --pretty='- %s (%h)' 2>/dev/null || true)"
-fi
-if [ -z "$COMMITS" ]; then
-  COMMITS="$(git log -n 20 --pretty='- %s (%h)' HEAD 2>/dev/null || true)"
-fi
-if [ -z "$COMMITS" ]; then
-  COMMITS="- 暂无提交记录"
-fi
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-README_PATH="${README_PATH:-${SCRIPT_DIR}/../../README.md}"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+README_PATH="${README_PATH:-${REPO_ROOT}/README.md}"
+NOTES_PATH="${RELEASE_NOTES_PATH:-${REPO_ROOT}/RELEASE_NOTES.md}"
+
+UPDATES=""
+if [ -f "$NOTES_PATH" ] && [ -n "$(tr -d '[:space:]' < "$NOTES_PATH")" ]; then
+  UPDATES="$(cat "$NOTES_PATH")"
+else
+  PREV_TAG="$(git describe --tags --abbrev=0 --exclude="$TAG" HEAD 2>/dev/null || true)"
+  RAW_COMMITS=""
+  if [ -n "$PREV_TAG" ]; then
+    RAW_COMMITS="$(git log "${PREV_TAG}..HEAD" --pretty='%s' 2>/dev/null || true)"
+  fi
+  if [ -z "$RAW_COMMITS" ]; then
+    RAW_COMMITS="$(git log -n 30 --pretty='%s' HEAD 2>/dev/null || true)"
+  fi
+  UPDATES="$(printf '%s\n' "$RAW_COMMITS" \
+    | grep -Eiv '文档|README|发布说明|发布规则|发布规范|HANDOFF|TASKS|AGENTS|BUILD|NOTES|笔记|规范' \
+    | grep -v '^[[:space:]]*$' \
+    | head -n 6 \
+    | sed 's/^[[:space:]]*/- /' || true)"
+  if [ -z "$UPDATES" ]; then
+    UPDATES="- 常规维护与问题修复"
+  fi
+fi
 
 extract_test_platforms() {
   [ -f "$README_PATH" ] || return 0
@@ -63,34 +76,24 @@ extract_test_platforms() {
 }
 TEST_PLATFORMS="$(extract_test_platforms || true)"
 
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
+
 mkdir -p "$(dirname "$OUT")"
 
 {
-  echo "# NNU Helper ${TAG}"
-  echo
   if [ "$KIND" = "prerelease" ]; then
-    echo "> 测试构建（prerelease），仅供测试，请勿用于正式分发。"
+    echo "> 测试构建，仅供测试。"
     echo
   fi
   echo "## 更新内容"
   echo
-  echo "$COMMITS"
-  echo
-  echo "## 校验"
-  echo
-  echo "- 版本：${VERSION}（Commit \`${SHORT_SHA}\`）"
-  for apk in "$@"; do
-    APK_NAME="$(basename "$apk")"
-    SHA256="$(
-      if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum "$apk" | awk '{print $1}'
-      else
-        shasum -a 256 "$apk" | awk '{print $1}'
-      fi
-    )"
-    APK_SIZE="$(wc -c < "$apk" | tr -d ' ')"
-    echo "- \`${APK_NAME}\`（${APK_SIZE} 字节）：\`${SHA256}\`"
-  done
+  echo "$UPDATES"
   echo
   echo "## 已通过测试平台"
   echo
@@ -100,10 +103,16 @@ mkdir -p "$(dirname "$OUT")"
     echo "- 暂未记录（见仓库 README「测试环境」）"
   fi
   echo
-  echo "## 安装"
+  echo "## SHA-256"
   echo
-  echo "- 下载对应 APK，可用 \`sha256sum <文件名>\` 校验上方 SHA-256 后覆盖安装（首次安装需允许「安装未知来源应用」）。"
-  echo "- \`debug\` 为测试包；\`release\` 为正式包。"
+  for apk in "$@"; do
+    APK_NAME="$(basename "$apk")"
+    SHA256="$(sha256_of "$apk")"
+    case "$APK_NAME" in
+      *-debug.apk) echo "- \`${APK_NAME}\`（测试包）：\`${SHA256}\`" ;;
+      *) echo "- \`${APK_NAME}\`：\`${SHA256}\`" ;;
+    esac
+  done
 } > "$OUT"
 
-echo "Generated $OUT (kind=$KIND, tag=$TAG, apks=$#)"
+echo "Generated $OUT (kind=$KIND, tag=$TAG, version=$VERSION, sha=$SHORT_SHA, apks=$#)"

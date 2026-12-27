@@ -15,3 +15,4 @@ secrets.properties
 
 # Internal development notes
 *NOTES.md
+!RELEASE_NOTES.md
