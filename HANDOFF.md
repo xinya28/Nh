@@ -8,7 +8,7 @@
 - 包名 `io.github.xinya28.Nh`；`versionName 1.1.0` / `versionCode 2`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
 - 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
-- 当前状态：功能已实现、可编译安装；虚拟屏冒烟验证通过；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，签名仍为 debug keystore，无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
+- 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码），浅色/深色复核未发现问题；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，签名仍为 debug keystore，无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
 
 ## 2. 技术栈
 
