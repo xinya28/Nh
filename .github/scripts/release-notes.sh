@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 生成简洁的 GitHub Release 说明（更新内容 + APK SHA-256 + 简短安装提示）
+# 生成简洁的 GitHub Release 说明（更新内容 + APK SHA-256 + 已通过测试平台 + 简短安装提示）
 # 用法: release-notes.sh <formal|prerelease> <tag> <version> <short_sha> <out_file> <apk_path> [apk_path...]
 # 在仓库根目录（已 checkout 且 fetch-depth: 0、含 tags）执行。
+# 「已通过测试平台」自动提取自 README.md 的「测试环境」章节；更新测试设备时只需改 README.md。
+# 需要依赖 README.md 时以脚本所在位置推导仓库根目录（.github/scripts/../..）。
 
 KIND="${1:?kind required: formal|prerelease}"
 TAG="${2:?tag required}"
@@ -35,6 +37,32 @@ if [ -z "$COMMITS" ]; then
   COMMITS="- 暂无提交记录"
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+README_PATH="${README_PATH:-${SCRIPT_DIR}/../../README.md}"
+
+extract_test_platforms() {
+  [ -f "$README_PATH" ] || return 0
+  awk '
+    /^##[[:space:]]+测试环境/ { in_sec=1; next }
+    in_sec && /^##[[:space:]]/ { exit }
+    in_sec && /^\|/ {
+      if (!header_seen) { header_seen=1; next }
+      if ($0 ~ /^[|[:space:]:-]+$/) next
+      line=$0
+      sub(/^\|/, "", line)
+      sub(/\|[[:space:]]*$/, "", line)
+      n=split(line, cells, "|")
+      out=""
+      for (i=1; i<=n; i++) {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", cells[i])
+        if (cells[i] != "") out = out (out == "" ? "" : " / ") cells[i]
+      }
+      if (out != "") print "- " out
+    }
+  ' "$README_PATH"
+}
+TEST_PLATFORMS="$(extract_test_platforms || true)"
+
 mkdir -p "$(dirname "$OUT")"
 
 {
@@ -63,6 +91,14 @@ mkdir -p "$(dirname "$OUT")"
     APK_SIZE="$(wc -c < "$apk" | tr -d ' ')"
     echo "- \`${APK_NAME}\`（${APK_SIZE} 字节）：\`${SHA256}\`"
   done
+  echo
+  echo "## 已通过测试平台"
+  echo
+  if [ -n "$TEST_PLATFORMS" ]; then
+    echo "$TEST_PLATFORMS"
+  else
+    echo "- 暂未记录（见仓库 README「测试环境」）"
+  fi
   echo
   echo "## 安装"
   echo

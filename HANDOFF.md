@@ -187,7 +187,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 ## 11. 发布规范
 
 - 工作流：`.github/workflows/release.yml`（push tag `v*` 或手动触发）；说明脚本 `.github/scripts/release-notes.sh`（取上一 tag..HEAD 提交，无则回退最近 20 条）。
-- Release 正文简洁：更新内容 + 每个 APK 的 SHA-256 + 简短安装提示。
+- Release 正文简洁：更新内容 + 每个 APK 的 SHA-256 + 已通过测试平台 + 简短安装提示；测试平台自动取自 README「测试环境」，更新测试设备时同步改该表即可。
 - 正式 Release 可同时含 release 与 debug 包（debug 标注测试包）；不稳定开发分支（手动触发时非 `main` 或勾选 `prerelease`）发 prerelease（tag `<TAG>-pre` 或 `<TAG>-pre-<分支名>`）。
 - 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。
 - `*NOTES.md`、secrets、local、toolchain 等不入库。
