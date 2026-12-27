@@ -163,9 +163,40 @@ private fun hostOf(url: String): String = runCatching { Uri.parse(url).host.orEm
  * - Card：全屏 Miuix 弹窗内 WebView 加载学校真实认证页（含多因子认证：短信 / APP 确认），
  *   进入校园卡业务域后从 localStorage / Cookie 抓取 etToken + AccNum，回调 loginWithWebToken。
  */
-@SuppressLint("SetJavaScriptEnabled")
+/**
+ * 统一认证登录统一入口：未读过登录说明时先展示前置说明弹窗，确认写入已读后立即进入 WebView；
+ * 已读（OOBE 读完勾选或应用内确认过）则直接进入 WebView。
+ */
 @Composable
 fun UnifiedAuthWebViewDialog(
+    mode: AuthWebMode,
+    onResult: (AuthWebResult) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var noticeRead by remember {
+        mutableStateOf(AuthLoginNoticeStore.isRead(context))
+    }
+    if (!noticeRead) {
+        AuthLoginNoticeDialog(
+            onConfirm = {
+                AuthLoginNoticeStore.markRead(context)
+                noticeRead = true
+            },
+            onDismiss = onDismiss,
+        )
+        return
+    }
+    UnifiedAuthWebViewDialogImpl(
+        mode = mode,
+        onResult = onResult,
+        onDismiss = onDismiss,
+    )
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun UnifiedAuthWebViewDialogImpl(
     mode: AuthWebMode,
     onResult: (AuthWebResult) -> Unit,
     onDismiss: () -> Unit,
