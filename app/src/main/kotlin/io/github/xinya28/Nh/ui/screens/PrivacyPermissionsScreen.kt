@@ -154,7 +154,7 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
 
     Scaffold(
-        containerColor = MiuixTheme.colorScheme.background,
+        containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
         topBar = {
             BlurredBar(backdrop, blurActive) {

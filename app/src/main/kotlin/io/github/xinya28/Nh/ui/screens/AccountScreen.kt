@@ -111,7 +111,7 @@ fun AccountScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            containerColor = MiuixTheme.colorScheme.background,
+            containerColor = MiuixTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
             topBar = {
                 BlurredBar(backdrop, blurActive) {

@@ -224,7 +224,7 @@ fun ScheduleScreen(
         displayedWeek = state.week.coerceIn(1, maxWeek)
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(colorScheme.surface)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 顶栏：居中「第 N 周」+ 上下箭头；右侧刷新 / 更多
             ScheduleTopBar(

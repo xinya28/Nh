@@ -142,7 +142,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            containerColor = MiuixTheme.colorScheme.background,
+            containerColor = MiuixTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
             topBar = {
                 BlurredBar(backdrop, blurActive) {

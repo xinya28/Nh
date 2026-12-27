@@ -131,6 +131,7 @@ io/github/xinya28/Nh/
 - 页面顶栏统一 `BlurredBar + MilletTopAppBar + contentScrolledSignal`；弹出菜单走 `Placement`/`PopupMenus` + `LocalPopupMenuBackdrop`/`LocalTopLayer`（`TopLayerHost` 在 `MainPage` 根层）。
 - 新设置项写入 `UiThemeState`（`ui_*` 键），模糊档位读 `LocalBlurMode`，菜单材质读 `LocalPopupMaterial`。
 - 每个主 Tab 独立 `MiuixScrollBehavior`，顶栏放在 `layerBackdrop` 录制范围之外。
+- **页面底色用 `surface`（`Scaffold` 默认），卡片用 `surfaceContainer`，不要用 `background` 作页面底色**：暗色/浅色下 `background` 都与 `surfaceContainer` 同色，关闭背景模糊时会导致卡片与页面背景无对比、可读性低（见 XMillet 各页面）。
 - 仅当 Miuix 无对应组件时才允许最小封装（如课表网格、Splash 动画、OOBE 圆形玻璃按钮），并注释原因；确认弹层因 `OverlayDialog` 真机不显示可保留页内遮罩并注释。
 
 ## 7. 踩过的坑（重要）

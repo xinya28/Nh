@@ -813,7 +813,7 @@ private fun PickerScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val scheme = MiuixTheme.colorScheme
     Scaffold(
-        containerColor = scheme.background,
+        containerColor = scheme.surface,
         contentWindowInsets = WindowInsets.systemBars
             .add(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal),
