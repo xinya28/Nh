@@ -82,6 +82,23 @@ io/github/xinya28/Nh/
 
 旧的 `ui/components/` 与 `ui/theme/{StyledCard,UiStyle,UiStyleTokens,StyleBackdrop,StyledBars}.kt` 已删除，不要恢复。
 
+### 目录结构
+
+| 路径 | 内容 |
+|---|---|
+| `BUILD.md` | 构建与发布：环境要求、构建命令、密钥配置、发布规范 |
+| `app/src/main/kotlin/.../` | 根组合（`CampusHelperApp`、`MainActivity`、`AppState`）、主壳 `HomeScreen.kt`、`SplashScreen`、`AppTheme.kt` |
+| `ui/theme/` | `XMilletTheme.kt`、`BlurMode`、`Colors`、`PopupMaterial`、`AppearanceUpgradeRules`、`UiPrefsKeys`、`MotionTokens` |
+| `ui/util/` | `GlassBars`、`BlurExt`、`NaturalGradientBlur`、`PopupMenus`、`TopLayer`、`DualPane`、`CardClickLock`、`TextUtil`、`PredictiveBackController`、`AboutPhoneUtils`、`Motion`、`SecureScreen`、`Ticker`、`TopAppBarScroll`、`ShortcutPermission`、`ClipExt` |
+| `ui/component/` | `BottomBarMiuix`、`FloatingBottomBar`（+ `liquid/`）、`MiuixWidgets`、`MiuixSettings`、`FoldablePreferenceCard`、`ProgressiveDialogLayout`、`DialogBackHandler`、`ColorPickerSheetMiuix`、`XMilletIcons`、`HomeCards`、`effect/`（光效） |
+| `ui/navigation/`、`ui/screen/` | `BackAnimation`、`Navigator`；`ThemeSettingsScreen.kt` |
+| `ui/screens/` | 各功能页与设置子页：首页、课表、校园卡、电费、用水码、设置、账号、通知、隐私与权限、其他、调试、接口设置、VPN、关于 |
+| `ui/oobe/` | `OobeScreen` 引导页 |
+| `ui/icons/` | `AppSymbol.kt` |
+| `feature/` | 业务逻辑：`schedule`、`card`、`water`、`auth`（含 `AuthLoginNotice`、`AuthWebViewDialog`）、`config`、`vpn` |
+| `electric/`、`net/`、`security/`、`widget/`、`debug/` | 电费查询与本地存储；直连校园网与接口签名；敏感配置加密与会话清理；电费桌面小组件；日志与脱敏 |
+| `app/src/main/res/drawable/` | 应用图标与 OOBE 标志（矢量） |
+
 ## 5. 架构要点
 
 - **状态**：`AppState` 管全局配置；各功能用 Controller + Store（SharedPreferences），在 `MainActivity` 创建并随生命周期 `start()/stop()`。`WaterCodeController` 轮询跟随前后台（`onStart/onStop`），页面不各自 `stop()`；后台停轮询但保留状态缓存。`CardController`、`ScheduleController` 为进程级单例（`shared()`）。
@@ -165,11 +182,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 - [njnu-app-api](https://github.com/xinya28/njnu-app-api)：接口调研与电费小组件（GPL-3.0 脱敏归档）。
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：HyperOS 风格 Compose 组件库（Apache-2.0）。
 - [univers629/XMillet](https://github.com/univers629/XMillet)：UI 框架与交互逻辑来源（GPL-3.0）。
-- [tiann/KernelSU](https://github.com/tiann/KernelSU)：底栏、主页卡片与滚动折叠参考（GPL-3.0）。
 - [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule)：课表页样式参考。
-- [ClassIsland/ClassIsland](https://github.com/ClassIsland/ClassIsland)：README 版式参考。
-- [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler)：OOBE 光效背景与设备信息读取参考。
-- [wxxsfxyzm/InstallerX-Revived](https://github.com/wxxsfxyzm/InstallerX-Revived)：关于页滚动折叠参考。
 
 ## 11. 发布规范
 

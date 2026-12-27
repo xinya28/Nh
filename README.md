@@ -12,7 +12,7 @@
 ![ui](https://img.shields.io/badge/UI-Miuix_%26_XMillet-blue?style=flat-square)
 ![license](https://img.shields.io/badge/license-GPL--3.0--only-orange?style=flat-square&logo=gnu&logoColor=white)
 
-NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课表、校园卡、宿舍电费与生活用水码收进一个 App。<br>
+NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课表、校园卡与宿舍电费收进一个 App。<br>
 应用图标采用元素周期表 113 号元素 **Nh（Nihonium）** 的方块样式，对应仓库名 `Nh`。
 
 </div>
@@ -27,69 +27,13 @@ NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课
 
 ## 功能
 
-### 课表
-
 - [x] 自动同步教务课表（支持教务调课）
-
-### 校园卡
-
 - [x] 校园卡余额和用水码
-
-### 宿舍电费
-
 - [x] 宿舍电费查询
-
-### 生活用水码
-
-- [x] 查询当前生活用水码、剩余有效期，以及每个用水码的可用次数与今日剩余获取次数
-- [x] 获取新码前二次确认（会消耗 1 次今日获取次数；今日次数用完时不再发请求，自动路径从不调用）
 
 ## 开始使用
 
-- 系统要求：Android 8.0（API 26）及以上；当前版本 `1.1.0`（`versionCode 2`），compileSdk / targetSdk 37
-- 首次引导流程：Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成
-- 发布产物为压缩后的 release APK（已开启 R8 代码压缩与资源缩减，规则见 `app/proguard-rules.pro`）；当前仍沿用 debug keystore 签名（非正式发布密钥），正式签名与版本号策略见 [TASKS.md](TASKS.md)
-
-> [!NOTE]
-> 应用内不内置签名盐值与接口固定口令。克隆仓库后直接构建，预设中的签名密钥为空，电费与用水码等功能需要先在本地配置 `secrets.properties` 才能使用。见[构建](#构建)。
-
-## 构建
-
-需要 JDK 21 与 Android SDK（compileSdk 37）：
-
-```bash
-./gradlew --no-daemon :app:assembleDebug
-./gradlew --no-daemon :app:assembleRelease
-```
-
-产物：`app/build/outputs/apk/debug/app-debug.apk` 与 `app/build/outputs/apk/release/app-release.apk`。
-
-签名盐值与协议固定口令通过仓库根目录的 `secrets.properties`（或同名环境变量）在构建期注入 `BuildConfig`，不要提交该文件：
-
-```properties
-NNU_SIGN_SECRET=<电费接口签名盐值>
-NNU_UWC_DES_KEY=<生活用水协议 3DES key>
-NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
-```
-
-部分环境使用 `toolchain.env` 设置 `JAVA_HOME` / `ANDROID_HOME` / `GRADLE_USER_HOME`；`toolchain.env`、`local.properties`、`secrets.properties` 及笔记文件 `*NOTES.md` 均不入库。
-
-GitHub Release 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。正式 Release 可同时包含 release 与 debug 包，不稳定开发分支构建的产物放 prerelease；发布说明简洁明了，包含更新内容与 APK 的 SHA-256 校验值。
-
-## 目录
-
-| 路径 | 内容 |
-|---|---|
-| `app/src/main/kotlin/.../ui/` | 根组合（`CampusHelperApp`、`MainActivity`、`AppState`）、主壳 `HomeScreen.kt`（4 Tab Pager + 三档底栏 + NavDisplay 返回动画）、`SplashScreen`、`AppTheme.kt` |
-| `ui/theme/` | `XMilletTheme.kt`（`UiThemeState`、`CampusHelperTheme`、预测性返回）、`BlurMode`、`Colors`、`PopupMaterial`、`AppearanceUpgradeRules`、`UiPrefsKeys`、`MotionTokens` |
-| `ui/util/` | `GlassBars`、`BlurExt`、`PopupMenus`、`TopLayer`、`CardClickLock`、`TextUtil`、`PredictiveBackController`、`AboutPhoneUtils`、`Motion`、`SecureScreen`、`Ticker`、`TopAppBarScroll` |
-| `ui/component/` | `BottomBarMiuix`、`FloatingBottomBar`（+ `liquid/` 液态玻璃）、`MiuixWidgets`、`MiuixSettings`、`ProgressiveDialogLayout`、`ColorPickerSheetMiuix`、`XMilletIcons`、`HomeCards`、`effect/`（光效） |
-| `ui/navigation/`、`ui/screen/` | `BackAnimation`、`Navigator`；`ThemeSettingsScreen.kt` |
-| `ui/screens/` | 各功能页与设置子页：首页、课表、校园卡、电费、用水码、设置、账号、通知、隐私与权限、其他、调试、接口设置、VPN、关于 |
-| `ui/oobe/` | `OobeScreen` 引导页（Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成） |
-| `feature/` | 业务逻辑：`schedule`、`card`、`water`、`auth`、`config`、`vpn` |
-| `electric/`、`net/`、`security/`、`widget/` | 电费查询与本地存储；直连校园网与接口签名；敏感配置加密与会话清理；电费桌面小组件 |
-| `app/src/main/res/drawable/` | 应用图标与 OOBE 标志（元素 Nh 周期表方块，矢量） |
+- 最低要求：Android 8.0（API 26）及以上
 
 ## 开发文档
 
@@ -98,37 +42,30 @@ GitHub Release 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `
 | [HANDOFF.md](HANDOFF.md) | 交接手册：代码地图、架构、构建安装、验证方法、踩过的坑 |
 | [TASKS.md](TASKS.md) | 任务清单：未完成事项与优先级 |
 | [AGENTS.md](AGENTS.md) | 给 AI 智能体 / 新协作者的入口与硬性约定 |
+| [BUILD.md](BUILD.md) | 构建与发布：环境要求、构建命令、密钥配置、发布规范 |
 
 ## 引用
 
 | 项目 / 仓库 | 链接 | 用途 |
 |---|---|---|
 | njnu-app-api | [xinya28/njnu-app-api](https://github.com/xinya28/njnu-app-api) | 南师大 App 接口调研、脱敏接口资料与电费小组件 |
-| XMillet | [univers629/XMillet](https://github.com/univers629/XMillet) | UI 框架与交互逻辑来源（主题、底栏、玻璃顶栏、设置 / 关于页、OOBE 光效、返回动画，已整体移植） |
-| KernelSU | [tiann/KernelSU](https://github.com/tiann/KernelSU) | 底栏 / 主页卡片与滚动折叠参考 |
+| XMillet | [univers629/XMillet](https://github.com/univers629/XMillet) | UI 框架与交互逻辑参考（主题、底栏、玻璃顶栏、设置 / 关于页、OOBE 光效、返回动画） |
 | Miuix | [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) | HyperOS 风格 Compose 组件库、模糊与玻璃效果依赖 |
 | Nexio 课程表 | [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule) | 课表页面周视图网格、课程卡片与周次切换样式参考 |
-| ClassIsland | [ClassIsland/ClassIsland](https://github.com/ClassIsland/ClassIsland) | README 文档结构与版式参考 |
-| HyperCeiler | [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler) | OS3 OOBE 光效背景与设备 / 系统信息读取逻辑参考 |
-| InstallerX-Revived | [wxxsfxyzm/InstallerX-Revived](https://github.com/wxxsfxyzm/InstallerX-Revived) | 关于页滚动折叠与 Miuix 关于页规范参考 |
 
 ## 开源许可
 
-本项目以 **GNU General Public License v3.0（GPL-3.0-only）** 发布，全文见 [LICENSE](LICENSE)。
+本项目以 **GNU General Public License v3.0 only（GPL-3.0-only）** 发布，全文见 [LICENSE](LICENSE)。
 
-- 界面与交互框架移植或改写自 [XMillet](https://github.com/univers629/XMillet) 与 [KernelSU](https://github.com/tiann/KernelSU)（均为 GPL-3.0），因此本项目按 GPL-3.0 分发并保留署名。
-- 第三方依赖保持各自许可证：[Miuix](https://github.com/compose-miuix-ui/miuix)（Apache-2.0）、Jetpack Compose（Apache-2.0）等；`material3` 仅用于壁纸动态取色。
-- 图标字形来自 Roboto Flex（SIL Open Font License 1.1）。
+- 允许自由使用、修改和分发本项目；分发衍生作品时须保留版权与许可声明，并以相同许可公开源码。
+- 本项目按“现状”提供，不附带任何明示或暗示的担保。
+- 第三方依赖与字体、参考项目各自保留其许可：Miuix、AndroidX、Jetpack Compose、Kotlin 为 Apache-2.0，Roboto Flex 为 SIL Open Font License 1.1，XMillet 与 njnu-app-api 为 GPL-3.0，Nexio 课程表为 AGPL-3.0（仅样式参考）。
 
 ## 致谢
 
-- **XMillet**：提供完整的 UI 框架与交互逻辑（主题系统、三档悬浮底栏与液态玻璃、玻璃顶栏、设置 / 关于页、OOBE 光效背景、返回动画与预测性返回）。
-- **KernelSU**：提供 Miuix 管理器界面与滚动折叠等交互参考。
+- **XMillet**：提供 UI 框架与交互逻辑参考（主题系统、三档悬浮底栏与液态玻璃、玻璃顶栏、设置 / 关于页、OOBE 光效背景、返回动画与预测性返回）。
 - **Miuix**：提供 HyperOS 风格 Compose 组件与模糊、玻璃效果。
 - **Nexio 课程表**：提供课表页周视图与课程卡片样式参考。
-- **ClassIsland**：提供 README 文档结构与版式参考。
-- **HyperCeiler**：提供 OS3 OOBE 光效背景与设备信息读取逻辑参考。
-- **InstallerX-Revived**：提供关于页滚动折叠与 Miuix 关于页规范参考。
 - **Roboto Flex**：提供元素 Nh 图标使用的字形轮廓（OFL-1.1）。
 
 > 提交信息（commit message）统一使用中文，详见 [AGENTS.md](AGENTS.md)。

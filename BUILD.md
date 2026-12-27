@@ -1,0 +1,38 @@
+# 构建与发布
+
+## 环境要求
+
+- JDK 21
+- Android SDK（compileSdk 37，targetSdk 37）
+
+部分环境使用 `toolchain.env` 设置 `JAVA_HOME` / `ANDROID_HOME` / `GRADLE_USER_HOME`。
+
+## 构建
+
+```bash
+./gradlew --no-daemon :app:assembleDebug
+./gradlew --no-daemon :app:assembleRelease
+```
+
+产物：
+
+- `app/build/outputs/apk/debug/app-debug.apk`
+- `app/build/outputs/apk/release/app-release.apk`
+
+## 密钥配置
+
+签名盐值与协议固定口令通过仓库根目录的 `secrets.properties`（或同名环境变量）在构建期注入 `BuildConfig`。应用内不内置这些值，克隆仓库后直接构建时预设为空，电费与用水码等功能需先在本地配置才能使用。不要提交该文件：
+
+```properties
+NNU_SIGN_SECRET=<电费接口签名盐值>
+NNU_UWC_DES_KEY=<生活用水协议 3DES key>
+NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
+```
+
+`toolchain.env`、`local.properties`、`secrets.properties` 及笔记文件 `*NOTES.md` 均不入库。
+
+## 发布规范
+
+- 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。
+- 正式 Release 可同时包含 release 与 debug 包；不稳定开发分支构建的产物放 prerelease。
+- 发布说明简洁明了，包含更新内容与各 APK 的 SHA-256 校验值。

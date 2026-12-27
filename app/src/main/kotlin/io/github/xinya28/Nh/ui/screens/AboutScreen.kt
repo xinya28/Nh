@@ -173,11 +173,11 @@ private val LICENSE_SECTIONS = listOf(
                 url = "https://github.com/univers629/XMillet",
             ),
             LicenseProject(
-                name = "KernelSU",
+                name = "njnu-app-api",
                 license = "GPL-3.0",
-                author = "tiann",
-                description = "Miuix 管理器界面与主题设置参考",
-                url = "https://github.com/tiann/KernelSU",
+                author = "xinya28",
+                description = "南师大 App 接口调研与脱敏接口资料",
+                url = API_REPO_URL,
             ),
             LicenseProject(
                 name = "Nexio 课程表",
@@ -185,27 +185,6 @@ private val LICENSE_SECTIONS = listOf(
                 author = "HaoZai000",
                 description = "课表页周视图与课程卡片样式参考",
                 url = "https://github.com/HaoZai000/NexioSchedule",
-            ),
-            LicenseProject(
-                name = "ClassIsland",
-                license = "GPL-3.0",
-                author = "ClassIsland",
-                description = "README 文档结构与版式参考",
-                url = "https://github.com/ClassIsland/ClassIsland",
-            ),
-            LicenseProject(
-                name = "HyperCeiler",
-                license = "AGPL-3.0",
-                author = "ReChronoRain",
-                description = "OS3 OOBE 光效背景与设备信息读取逻辑参考",
-                url = "https://github.com/ReChronoRain/HyperCeiler",
-            ),
-            LicenseProject(
-                name = "InstallerX-Revived",
-                license = "GPL-3.0",
-                author = "wxxsfxyzm",
-                description = "关于页滚动折叠与 Miuix 关于页规范参考",
-                url = "https://github.com/wxxsfxyzm/InstallerX-Revived",
             ),
         ),
     ),
@@ -284,7 +263,7 @@ private fun AboutMainPage(
     var overscrollPx by remember { mutableFloatStateOf(0f) }
 
     // 滚动进度：0f = 停留在顶部，1f = 头部区域完全收起。
-    // 分母取占位项（见下方 logoSpacer）的实际高度，与 InstallerX 的 MiuixAboutPage 同一口径。
+    // 分母取占位项（见下方 logoSpacer）的实际高度，遵循 Miuix 关于页规范。
     val scrollProgressState = remember {
         derivedStateOf {
             if (logoHeightPx <= 0) {
@@ -642,7 +621,7 @@ private fun AboutMainPage(
                                 )
                             },
                             title = "开源代码许可",
-                            summary = "致敬开源社区 · 第三方组件许可",
+                            summary = "GPL-3.0-only · 第三方组件许可",
                             onClick = onOpenLicenses,
                         )
                         ArrowPreference(
@@ -768,8 +747,8 @@ internal fun AboutLicensesPage(
                                 tint = colorScheme.onSurface,
                             )
                         },
-                        title = "致敬开源社区",
-                        summary = "NNU Helper 的构建与界面交互离不开以下开源项目与上游库，点击卡片可跳转对应项目主页。"
+                        title = "开源许可",
+                        summary = "本项目以 GNU General Public License v3.0 only（GPL-3.0-only）开源，完整条款见仓库 LICENSE。下列第三方依赖与参考项目各自保留其许可，点击卡片可跳转项目主页。"
                     )
                 }
             }
@@ -935,15 +914,15 @@ internal fun AboutRepoPage(
                 ) {
                     BasicComponent(
                         title = "开源协议",
-                        summary = "GNU General Public License v3.0 (GPL-3.0)"
+                        summary = "GNU General Public License v3.0 only（GPL-3.0-only）"
                     )
                     BasicComponent(
                         title = "核心技术栈",
-                        summary = "Kotlin · Jetpack Compose · Miuix · Material 3"
+                        summary = "Kotlin · Jetpack Compose · Miuix"
                     )
                     BasicComponent(
                         title = "开发理念",
-                        summary = "面向南京师范大学的校园助手：一个 App 聚合课表、校园卡、电费与用水码，界面支持 Miuix 与 Material 3 双样式，数据仅保存在本机。"
+                        summary = "面向南京师范大学的校园助手：课表、校园卡与宿舍电费查询，数据仅保存在本机。"
                     )
                     BasicComponent(
                         title = "相关仓库",
