@@ -33,6 +33,7 @@ NNU_UWC_MERCHANT_KEY=<生活用水签名 merchantKey>
 
 ## 发布规范
 
+- 分支流程：所有改动先在 `dev` 分支开发、验证，再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发。
 - 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。
 - 正式 Release 可同时包含 release 与 debug 包；不稳定开发分支构建的产物放 prerelease。
 - Release 正文：更新内容（功能性更新为主、不限条数）+ 已通过测试平台；资产 SHA-256 由 GitHub assets 显示，不在正文重复（测试平台自动取自 README「测试环境」，更新测试设备时同步维护该表）。

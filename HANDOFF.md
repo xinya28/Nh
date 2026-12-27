@@ -195,6 +195,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 
 ## 12. 协作约定
 
+- 所有改动先在 `dev` 分支开发、验证，再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发。
 - 提交信息统一中文（如 `修复：...`、`文档：...`、`界面：...`）。
 - `*NOTES.md` 是过程笔记，已 `.gitignore`；长期有效内容写入 HANDOFF 或 TASKS。
 - 不要把 token / 密码 / 凭据写入仓库、remote URL、文档或记忆。
