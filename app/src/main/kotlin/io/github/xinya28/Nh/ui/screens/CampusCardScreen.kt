@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,6 +83,7 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
     val scope = rememberCoroutineScope()
     val state = controller.state
     var showAuth by remember { mutableStateOf(false) }
+    var qrReloadKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(apiConfig) {
         controller.refreshConfig()
@@ -135,6 +137,9 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
             .padding(bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
+        MiuixSettingsGroup(title = "校园码") {
+            CampusQrCard(reloadKey = qrReloadKey, onRequestLogin = { showAuth = true })
+        }
         if (!state.loggedIn) {
             MiuixSettingsGroup(title = "统一身份认证") {
                 UnifiedAuthLoginCard(
@@ -239,6 +244,7 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
             onResult = { result ->
                 scope.launch {
                     controller.loginWithWebToken(result.etToken, result.accNum, result.epid)
+                    qrReloadKey++
                     if (controller.state.loggedIn) showAuth = false
                 }
             },

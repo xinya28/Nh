@@ -116,6 +116,7 @@ io/github/xinya28/Nh/
 - **电费选宿舍**：`OverlayDropdownPreference` 逐级下拉——公寓（仙林默认 / 随园）→ 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号，按拼音排序，L1/L2 自动解析与单项跳过，选定后「添加并查询电量」保存。
 - **网络**：多数接口仅校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 仅为校园域名与 `202.119.107.126` 放行明文。
 - **统一认证**：只通过 `AuthWebViewDialog` 走 CAS，不保存统一认证密码；退出时 `WebSessionCleaner.clearAll()` 清 WebView 数据。校园卡走统一认证 SSO（`easytong_app/h5/h5FunctionList/SSO2H5`），从一卡通 H5 会话取 etToken。
+- **校园码**：校园卡页顶部「校园码」使用 ehallapp 轻服务 `http://ehallapp.nnu.edu.cn/qljfw/sys/lwPsXykApp/qrcode.do`，隐藏 WebView 加载页面后 hook `XMLHttpRequest` 捕获 `WisCardViewController/queryCommonQrCode.do` 的 `data.QRCODE`，zxing 生成二维码；页面自带 60s 自动刷新、点击二维码立即刷新；会话过期停在 authserver 时显示统一认证登录按钮。
 - **课表数据**：`xscxkb.do`（不传 SKZC 拉整学期）→ `courses`；`xsdkkc.do`（「我的调课」01 换课/02 停课/03 补课）→ `changes`；`xswpkc.do` → `unscheduled`。`ScheduleEndpoint` 含 `changePath`/`unscheduledPath`（旧配置一次性迁移）。`ScheduleSnapshot` 存原始数据，运行时 `ScheduleAdjuster.adjustCourses()` 计算实际课程；`stableKey()` = `KCH|KXH`（回退 `name|teacher`）；解析清洗 `"null"`、去重、教师去 `/工号`。自定义名存 `schedule_name_prefs`（键 `"$term|$stableKey"`），不随登出清除；颜色按 stableKey 取色。
 - **课表会话**：`ScheduleUiState.sessionValid = loggedIn && !sessionExpired`，过期以黄色横幅提示（不遮挡课程）；首页与账号页同步显示。直连请求用 `DirectHttpClient.requestFollowing` 跟随 3xx 并合并 `Set-Cookie` 回写 `AuthSessionStore`；`ScheduleParser.classifyResponse` 仅认证跳转/401/403/明确登录页判 `AUTH_EXPIRED`，空响应/5xx/非 JSON 归 `TRANSIENT`，JSON 非 0/1 归 `API_ERROR`；失败时先 WebView 同源 fetch 兜底。`ScheduleController.ensureFresh()` 每 10 分钟静默 GET 保活（单探测、不改缓存、普通错误不置过期）。日志只记接口名、HTTP code、host、长度、分类与 Cookie 条数。
 - **小组件**：`ElectricWidgetProvider`（RemoteViews），仅由系统 `APPWIDGET_UPDATE` 与内部 `updateAll()` 触发（已移除外部广播入口）。
@@ -151,6 +152,7 @@ io/github/xinya28/Nh/
 13. **课表 Cookie 回写 / 静默续期**：见 §5「课表会话」；日志禁止输出 Cookie 值或响应 body。
 14. **新增依赖后首次构建需联网**，`--offline` 会缺缓存。
 15. **`git commit` 不要带 `*NOTES.md`**；不要写明文盐值、口令、Cookie、token。
+16. **ehallapp 瑞数 WAF**：会给 XHR 追加动态参数 `ua6R2Qbf`，外部直连返回 403，必须通过已加载页面的 WebView 上下文发请求；校园码 `QRCODE` 属于敏感付款码，不要在日志里打印。
 
 ## 8. 验证方法（真机）
 

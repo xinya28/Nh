@@ -153,6 +153,13 @@ private val LICENSE_SECTIONS = listOf(
                 url = "https://github.com/JetBrains/kotlin",
             ),
             LicenseProject(
+                name = "ZXing Core",
+                license = "Apache-2.0",
+                author = "ZXing",
+                description = "二维码生成（校园码）",
+                url = "https://github.com/zxing/zxing",
+            ),
+            LicenseProject(
                 name = "Roboto Flex",
                 license = "OFL-1.1",
                 author = "Google",
