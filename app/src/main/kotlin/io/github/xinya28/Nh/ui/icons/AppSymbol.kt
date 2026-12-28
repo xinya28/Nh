@@ -8,11 +8,13 @@ import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
+import top.yukonga.miuix.kmp.icon.symbol.Repair1
 import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
 import top.yukonga.miuix.kmp.icon.symbol.Settings
@@ -25,11 +27,11 @@ import io.github.xinya28.Nh.ui.component.XMilletIcons
 object AppSymbol {
     val Schedule: ImageVector by lazy { MiuixIcons.Symbol.BookCourseSchedule.toImageVector() }
     val CampusCard: ImageVector by lazy { MiuixIcons.Symbol.BankCard.toImageVector() }
-    val Electricity: ImageVector by lazy { MiuixIcons.Symbol.Power.toImageVector() }
+    val Electricity: ImageVector by lazy { XMilletIcons.ProcessBolt }
     val Water: ImageVector by lazy { XMilletIcons.WaterDrop }
     /** 组件分类入口页专用：HyperOS 3 设置 28dp 自包含彩色分类图标（不改动其它页面的 BankCard / Power 语义）。 */
     val CampusCardSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsNfcPayment }
-    val ElectricitySettings: ImageVector by lazy { XMilletIcons.HyperosSettingsBattery }
+    val ElectricitySettings: ImageVector by lazy { XMilletIcons.HyperosSettingsElectricity }
     val WaterSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsWater }
     val VpnSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsVpn }
     val SettingsArrow: ImageVector by lazy { XMilletIcons.HyperosSettingsArrowRight }
@@ -46,4 +48,9 @@ object AppSymbol {
     val AuthCheck: ImageVector by lazy { MiuixIcons.Symbol.AuthenticityCheck.toImageVector() }
     val Refresh: ImageVector by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
     val Debug: ImageVector by lazy { MiuixIcons.Symbol.Log1.toImageVector() }
+    val Biometric: ImageVector by lazy { MiuixIcons.Symbol.FingerprintFacePassword.toImageVector() }
+    val Brush: ImageVector by lazy { XMilletIcons.Brush }
+    val Language: ImageVector by lazy { XMilletIcons.Globe }
+    val ClearCache: ImageVector by lazy { MiuixIcons.Symbol.Delete.toImageVector() }
+    val Developer: ImageVector by lazy { MiuixIcons.Symbol.Repair1.toImageVector() }
 }

@@ -17,14 +17,14 @@
     <string name="stg_language_title">语言</string>
     <string name="stg_language_current">当前：%1$s</string>
     <string name="stg_general">通用</string>
-    <string name="stg_general_summary">通知 · 隐私与权限</string>
+    <string name="stg_general_summary">个性化 · 语言 · 通知</string>
     <string name="stg_notifications">通知</string>
     <string name="stg_state_on">已开启</string>
     <string name="stg_state_off">未开启</string>
     <string name="stg_privacy_permissions">隐私与权限</string>
     <string name="stg_privacy_summary">数据仅保存在本机 · 待授权项 %1$d 项</string>
-    <string name="stg_others">其他</string>
-    <string name="stg_others_summary">接口设置 · 小组件 · 存储 · 诊断日志 · 引导</string>
+    <string name="stg_others">高级</string>
+    <string name="stg_others_summary">开发者选项 · 关于</string>
     <string name="stg_about">关于</string>
     <string name="stg_about_summary">版本信息 · 开源许可 · 开源地址</string>
 
@@ -190,4 +190,27 @@
     <string name="stg_schedule_reminder_setting">课程表通知设置</string>
     <string name="stg_schedule_reminder_current">当前：提前 %1$d 分钟提醒</string>
     <string name="stg_schedule_reminder_item">提前 %1$d 分钟</string>
+
+    <string name="stg_data_privacy">数据与隐私</string>
+    <string name="stg_biometric_title">生物验证</string>
+    <string name="stg_biometric_summary_on">已启用 · 访问受保护设置前需验证</string>
+    <string name="stg_biometric_summary_off">未启用</string>
+    <string name="stg_biometric_switch_title">启用生物验证</string>
+    <string name="stg_biometric_usage_title">用途说明</string>
+    <string name="stg_biometric_usage_body">开启后，在访问本机敏感设置或受保护内容前，需要通过系统生物识别或锁屏密码验证。关闭时无需验证，可随时关闭，不会造成无法进入设置。</string>
+    <string name="stg_biometric_status_title">设备状态</string>
+    <string name="stg_biometric_status_available">设备支持生物识别或锁屏验证</string>
+    <string name="stg_biometric_status_unavailable">未设置锁屏或生物识别，无法开启生物验证</string>
+    <string name="stg_biometric_verify_title">验证身份</string>
+    <string name="stg_biometric_verify_desc">请通过系统生物识别或锁屏密码完成验证</string>
+    <string name="stg_biometric_verify_cancel">取消</string>
+    <string name="stg_biometric_verify_failed">验证未通过，生物验证保持关闭</string>
+    <string name="stg_biometric_enabled_feedback">已开启生物验证</string>
+    <string name="stg_privacy_tab_privacy">隐私</string>
+    <string name="stg_privacy_tab_permissions">权限</string>
+    <string name="stg_notification_type">通知类型</string>
+    <string name="stg_notification_type_current">当前：%1$s</string>
+    <string name="stg_notification_type_dialog_title">选择通知类型</string>
+    <string name="stg_notification_type_normal">普通</string>
+    <string name="stg_notification_type_live">安卓原生实时通知</string>
 </resources>

@@ -73,8 +73,8 @@ object XMilletIcons {
     }
 
     /**
-     * 「宿舍电表」HyperOS 3 设置首页 28dp 自包含分类图标（绿底超椭圆 + 白色电池 glyph）。
-     * 直接复制 com.android.settings APK res/drawable/ic_battery_settings.xml 完整 28dp vector。
+     * 「宿舍电表」HyperOS 3 设置首页 28dp 自包含分类图标（绿底超椭圆 + 白色小闪电 glyph）。
+     * 背景取真实设置图标通用超椭圆 pathData；glyph 用圆角小闪电（24dp 视口，scale 0.75 + translate 5,5 居中到 28dp）。
      */
     val HyperosSettingsBattery: ImageVector by lazy {
         ImageVector.Builder(
@@ -86,13 +86,80 @@ object XMilletIcons {
         ).addPath(
             pathData = addPathNodes(HyperosSettingsIconBackgroundPath),
             fill = SolidColor(Color(0xFF1DCD3A)),
+        ).addGroup(
+            name = "glyph",
+            scaleX = 0.75f,
+            scaleY = 0.75f,
+            translationX = 5f,
+            translationY = 5f,
         ).addPath(
             pathData = addPathNodes(
-                "M5.278,10.103C4.964,10.718 4.964,11.523 4.964,13.133V14.868C4.964,16.478 4.964,17.283 5.278,17.898C5.553,18.439 5.993,18.879 6.534,19.155C7.149,19.468 7.954,19.468 9.564,19.468H16.101C17.712,19.468 18.517,19.468 19.132,19.155C19.673,18.879 20.112,18.439 20.388,17.898C20.701,17.283 20.701,16.478 20.701,14.868V13.133C20.701,11.523 20.701,10.718 20.388,10.103C20.112,9.562 19.673,9.122 19.132,8.847C18.517,8.533 17.712,8.533 16.101,8.533H9.564C7.954,8.533 7.149,8.533 6.534,8.847C5.993,9.122 5.553,9.562 5.278,10.103ZM21.571,11.851C21.524,11.956 21.524,12.09 21.524,12.358V15.644C21.524,15.912 21.524,16.046 21.571,16.15C21.624,16.269 21.719,16.364 21.838,16.418C21.943,16.465 22.077,16.465 22.345,16.465C22.613,16.465 22.747,16.465 22.852,16.418C22.971,16.364 23.066,16.269 23.119,16.15C23.166,16.046 23.166,15.912 23.166,15.644V12.358C23.166,12.09 23.166,11.956 23.119,11.851C23.066,11.732 22.971,11.637 22.852,11.583C22.747,11.536 22.613,11.536 22.345,11.536C22.077,11.536 21.943,11.536 21.838,11.583C21.719,11.637 21.624,11.732 21.571,11.851Z"
+                "M13.2,3.0C13.7,2.4 14.2,3.0 14.4,3.8L13.3,10.4C13.25,10.85 13.5,11.1 13.9,11.1H16.9C17.7,11.1 17.9,11.8 17.35,12.5L10.8,20.9C10.25,21.55 9.7,21.0 9.75,20.1L10.7,13.4C10.75,12.95 10.5,12.7 10.1,12.7H7.1C6.3,12.7 6.1,12.0 6.65,11.3Z"
             ),
             fill = SolidColor(Color.White),
-            pathFillType = PathFillType.EvenOdd,
+            pathFillType = PathFillType.NonZero,
+        ).clearGroup().build()
+    }
+
+    /** 「宿舍电表」图标语义别名（与 [HyperosSettingsBattery] 相同）。 */
+    val HyperosSettingsElectricity: ImageVector
+        get() = HyperosSettingsBattery
+
+    /** 「个性化」刷子图标（Material Symbols brush 填充路径，24dp 视口，主体 2.6..21.4 光学框内）。 */
+    val Brush: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Brush",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).addPath(
+            pathData = addPathNodes(
+                "M7,14c-1.66,0 -3,1.34 -3,3 0,1.31 -1.16,2 -2,2 0.92,1.22 2.49,2 4,2 2.21,0 4,-1.79 4,-4 0,-1.66 -1.34,-3 -3,-3z" +
+                    "M20.71,4.63l-1.34,-1.34c-0.39,-0.39 -1.02,-0.39 -1.41,0L9,12.25 11.75,15l8.96,-8.96c0.39,-0.39 0.39,-1.02 0,-1.41z"
+            ),
+            fill = SolidColor(Color.Black),
         ).build()
+    }
+
+    /** 「语言」地球图标：圆 + 经线 + 纬线，1.6dp 圆头描边（24dp 视口，[3.4..20.6] 光学框）。 */
+    val Globe: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Globe",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.6f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // 外圆
+                moveTo(12f, 3.4f)
+                curveTo(7.25f, 3.4f, 3.4f, 7.25f, 3.4f, 12f)
+                curveTo(3.4f, 16.75f, 7.25f, 20.6f, 12f, 20.6f)
+                curveTo(16.75f, 20.6f, 20.6f, 16.75f, 20.6f, 12f)
+                curveTo(20.6f, 7.25f, 16.75f, 3.4f, 12f, 3.4f)
+                close()
+                // 经线（竖向椭圆）
+                moveTo(12f, 3.4f)
+                curveTo(9.3f, 5.3f, 7.9f, 8.3f, 7.9f, 12f)
+                curveTo(7.9f, 15.7f, 9.3f, 18.7f, 12f, 20.6f)
+                curveTo(14.7f, 18.7f, 16.1f, 15.7f, 16.1f, 12f)
+                curveTo(16.1f, 8.3f, 14.7f, 5.3f, 12f, 3.4f)
+                close()
+                // 赤道与两条纬线
+                moveTo(3.4f, 12f)
+                lineTo(20.6f, 12f)
+                moveTo(4.8f, 7.8f)
+                lineTo(19.2f, 7.8f)
+                moveTo(4.8f, 16.2f)
+                lineTo(19.2f, 16.2f)
+            }
+        }.build()
     }
 
     /**

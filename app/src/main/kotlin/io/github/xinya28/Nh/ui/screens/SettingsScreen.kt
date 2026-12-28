@@ -126,6 +126,7 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onOpenDeveloper: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenBiometric: () -> Unit = {},
     bottomContentPadding: Dp = 0.dp,
 ) {
     val context = LocalContext.current
@@ -135,6 +136,12 @@ fun SettingsScreen(
     }
     val notifEnabled = state.notificationsEnabled && settingsHasNotificationPermission(context)
     val pendingPermissions = remember { settingsPendingPermissionCount(context) }
+    val biometricEnabled by remember {
+        mutableStateOf(
+            context.getSharedPreferences("campus_helper_prefs", Context.MODE_PRIVATE)
+                .getBoolean("biometric_enabled", false),
+        )
+    }
 
     var cacheBytes by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
@@ -213,13 +220,13 @@ fun SettingsScreen(
                             .padding(bottom = 12.dp),
                     ) {
                         ArrowPreference(
-                            startAction = { SettingsEntryIcon(AppSymbol.Settings) },
+                            startAction = { SettingsEntryIcon(AppSymbol.Brush) },
                             title = stringResource(R.string.stg_personalization),
                             summary = stringResource(R.string.stg_appearance_summary),
                             onClick = onOpenAppearance,
                         )
                         MilletDropdownPreference(
-                            startAction = { SettingsEntryIcon(AppSymbol.Settings) },
+                            startAction = { SettingsEntryIcon(AppSymbol.Language) },
                             title = stringResource(R.string.stg_language_title),
                             summary = stringResource(
                                 R.string.stg_language_current,
@@ -241,14 +248,21 @@ fun SettingsScreen(
                         )
                     }
 
-                    // ---------- 其他 ----------
-                    SmallTitle(text = stringResource(R.string.stg_others))
+                    // ---------- 数据与隐私 ----------
+                    SmallTitle(text = stringResource(R.string.stg_data_privacy))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
                             .padding(bottom = 12.dp),
                     ) {
+                        ArrowPreference(
+                            title = stringResource(R.string.stg_biometric_title),
+                            startAction = { SettingsEntryIcon(AppSymbol.Biometric) },
+                            summary = if (biometricEnabled) stringResource(R.string.stg_biometric_summary_on)
+                            else stringResource(R.string.stg_biometric_summary_off),
+                            onClick = onOpenBiometric,
+                        )
                         ArrowPreference(
                             title = stringResource(R.string.stg_privacy_permissions),
                             startAction = { SettingsEntryIcon(AppSymbol.Privacy) },
@@ -257,7 +271,7 @@ fun SettingsScreen(
                         )
                         ArrowPreference(
                             title = stringResource(R.string.stg_clear_cache),
-                            startAction = { SettingsEntryIcon(AppSymbol.Refresh) },
+                            startAction = { SettingsEntryIcon(AppSymbol.ClearCache) },
                             summary = stringResource(
                                 R.string.stg_cache_current,
                                 cacheBytes?.let { formatBytesLocal(it) } ?: stringResource(R.string.stg_calculating),
@@ -273,9 +287,19 @@ fun SettingsScreen(
                                 }
                             },
                         )
+                    }
+
+                    // ---------- 高级 ----------
+                    SmallTitle(text = stringResource(R.string.stg_others))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
                         ArrowPreference(
                             title = stringResource(R.string.stg_developer_options),
-                            startAction = { SettingsEntryIcon(AppSymbol.Settings) },
+                            startAction = { SettingsEntryIcon(AppSymbol.Developer) },
                             summary = stringResource(R.string.stg_developer_options_summary),
                             onClick = onOpenDeveloper,
                         )

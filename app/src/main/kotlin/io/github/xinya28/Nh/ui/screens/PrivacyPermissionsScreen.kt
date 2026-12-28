@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +63,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -102,6 +106,7 @@ private fun grantedPermissionsLocal(context: Context): List<PermissionEntry> {
 fun PrivacyPermissionsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var permissions by remember { mutableStateOf(grantedPermissionsLocal(context)) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     // 主动向系统申请尚未授予的运行时权限（如通知、桌面快捷方式）；已全部授予时打开系统应用设置。
     val openAppDetailsSettings: () -> Unit = { ShortcutPermission.openAppDetails(context) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -187,6 +192,7 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val fallbackTabBackdrop = rememberLayerBackdrop()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
 
@@ -222,91 +228,115 @@ contentScrolledSignal = { scrollState.value > 0 },
                 .padding(top = padding.calculateTopPadding())
                 .padding(top = 4.dp, bottom = bottomInset + 28.dp),
         ) {
-            AnimatedItem(index = 0) {
-                MiuixSettingsGroup(title = stringResource(R.string.stg_declared_permissions)) {
-                    if (permissions.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.stg_no_extra_permissions),
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                    permissions.forEach { entry ->
-                        BasicComponent(
-                            title = entry.label,
-                            summary = if (entry.granted) stringResource(R.string.stg_granted) else stringResource(R.string.stg_not_granted),
-                            startAction = {
-                                Icon(
-                                    imageVector = if (entry.granted) AppSymbol.Check else AppSymbol.Privacy,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+            GlassSegmentedTabRow(
+                tabs = listOf(
+                    stringResource(R.string.stg_privacy_tab_privacy),
+                    stringResource(R.string.stg_privacy_tab_permissions),
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                backdrop = backdrop ?: fallbackTabBackdrop,
+                surfaceAlpha = if (enableBlur) 1f else 0f,
+                trackColor = if (enableBlur) {
+                    GlassSegmentedTabRowDefaults.restingTrackColor()
+                } else {
+                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 6.dp, bottom = 8.dp),
+            )
+
+            if (selectedTab == 0) {
+                // ---------- 隐私 ----------
+                AnimatedItem(index = 0) {
+                    MiuixSettingsGroup(title = stringResource(R.string.stg_privacy_statement)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val lines = listOf(
+                                stringResource(R.string.stg_privacy_line_data),
+                                stringResource(R.string.stg_privacy_line_keystore),
+                                stringResource(R.string.stg_privacy_line_permissions),
+                                stringResource(R.string.stg_privacy_line_revoke),
+                                stringResource(R.string.stg_privacy_line_signout),
+                            )
+                            lines.forEach { line ->
+                                Text(
+                                    text = line,
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                                 )
-                            },
-                            onClick = { requestPermission(entry) },
-                        )
+                            }
+                        }
                     }
                 }
-            }
-
-            AnimatedItem(index = 1) {
-                MiuixSettingsGroup(title = stringResource(R.string.stg_privacy_statement)) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val lines = listOf(
-                            stringResource(R.string.stg_privacy_line_data),
-                            stringResource(R.string.stg_privacy_line_keystore),
-                            stringResource(R.string.stg_privacy_line_permissions),
-                            stringResource(R.string.stg_privacy_line_revoke),
-                            stringResource(R.string.stg_privacy_line_signout),
-                        )
-                        lines.forEach { line ->
+            } else {
+                // ---------- 权限 ----------
+                AnimatedItem(index = 1) {
+                    MiuixSettingsGroup(title = stringResource(R.string.stg_declared_permissions)) {
+                        if (permissions.isEmpty()) {
                             Text(
-                                text = line,
+                                text = stringResource(R.string.stg_no_extra_permissions),
                                 fontSize = 13.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                        permissions.forEach { entry ->
+                            BasicComponent(
+                                title = entry.label,
+                                summary = if (entry.granted) stringResource(R.string.stg_granted) else stringResource(R.string.stg_not_granted),
+                                startAction = {
+                                    Icon(
+                                        imageVector = if (entry.granted) AppSymbol.Check else AppSymbol.Privacy,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
+                                onClick = { requestPermission(entry) },
                             )
                         }
                     }
                 }
-            }
 
-            AnimatedItem(index = 2) {
-                MiuixSettingsGroup(title = stringResource(R.string.stg_system_settings)) {
-                    ArrowPreference(
-                        title = stringResource(R.string.stg_request_pending_permissions),
-                        startAction = {
-                            Icon(
-                                imageVector = AppSymbol.Privacy,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        },
-                        summary = stringResource(R.string.stg_request_pending_summary),
-                        onClick = requestPendingPermissions,
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.stg_system_app_settings),
-                        startAction = {
-                            Icon(
-                                imageVector = AppSymbol.Settings,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        },
-                        summary = stringResource(R.string.stg_system_app_settings_summary),
-                        onClick = {
-                            permissions = grantedPermissionsLocal(context)
-                            openAppDetailsSettings()
-                        },
-                    )
+                AnimatedItem(index = 2) {
+                    MiuixSettingsGroup(title = stringResource(R.string.stg_system_settings)) {
+                        ArrowPreference(
+                            title = stringResource(R.string.stg_request_pending_permissions),
+                            startAction = {
+                                Icon(
+                                    imageVector = AppSymbol.Privacy,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            },
+                            summary = stringResource(R.string.stg_request_pending_summary),
+                            onClick = requestPendingPermissions,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.stg_system_app_settings),
+                            startAction = {
+                                Icon(
+                                    imageVector = AppSymbol.Settings,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                    tint = MiuixTheme.colorScheme.onBackground,
+                                )
+                            },
+                            summary = stringResource(R.string.stg_system_app_settings_summary),
+                            onClick = {
+                                permissions = grantedPermissionsLocal(context)
+                                openAppDetailsSettings()
+                            },
+                        )
+                    }
                 }
             }
         }
