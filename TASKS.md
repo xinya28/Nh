@@ -26,7 +26,7 @@
 - [x] 重构：抽出 `ui/page/MainPage.kt` 主壳、`ElectricEndpoint.projects()` 一次解析缓存、wrapper `distributionUrl` 改官方 https。
 - [x] 真机端到端验证（真实账号）：课表（统一认证登录 → 整学期课表 → 周次切换/缓存/退出登录）、校园卡（SSO → 余额、卡片信息、最近交易）、用水码（查询与倒计时）。
 - [x] 浅色/深色全面复核：普通手机布局下走查各页面，暂未发现问题（不测试平板/折叠屏/阔屏）。
-- [x] 引导流程：Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成（无读秒）；权限按项点击后申请，桌面快捷方式经 MIUI 权限编辑页（AppOps 10017），ON_RESUME 刷新。
+- [x] 引导流程：Startup → 免责声明 → 隐私与协议 → 权限获取 → 完成（无读秒，无登录步骤；统一认证登录统一在「设置 → 账号 → 账号信息」，首次登录时由 `AuthLoginNoticeDialog` 展示登录说明）；权限按项点击后申请，桌面快捷方式经 MIUI 权限编辑页（AppOps 10017），ON_RESUME 刷新。
 - [x] 课表：换课/停课/补课解析与自动调整、未排节次课程、整学期拉取、课程名自定义与还原、课程详情底部面板；会话 Cookie 回写、静默续保与过期分类。
 - [x] 校园卡统一认证 SSO；用水码查询修复与 5s 轮询（跟随前后台、配置缓存）。
 - [x] 电费：选宿舍 Miuix 逐级下拉、多宿舍管理、桌面小组件。
@@ -34,5 +34,9 @@
 - [x] 发布：`.github/workflows/release.yml` + `release-notes.sh`，资产命名 `Nh-<versionName>-<commit短号7>-{release,debug}.apk`，正式含 release+debug，开发分支走 prerelease；发布签名（本地/CI 可选，缺失回退 debug）、版本号 0.3.1（versionCode 3）、release 保留诊断日志导出收尾完成。
 - [x] UI/交互整体移植 XMillet（主题系统与 `ui_*` 迁移、三档底栏与液态玻璃、模糊/菜单材质、取色定制、返回动画与预测性返回、玻璃顶栏与 `TopLayerHost`、OOBE/关于页光效、设置页重写、主题设置页）；删除旧 `ui/components/` 与 `Style*` 薄封装。
 - [x] 仓库脱敏：签名盐值与 UWC 口令移出源码，改由本地 `secrets.properties` 注入 `BuildConfig`；提交信息统一中文。
+- [x] 校园 VPN：门户登录（图形验证码 / Radius 二次认证）、保存密码与自动登录（Keystore 加密）、`CampusVpnService` 隧道、自签名证书 TOFU 指纹固定与重置。
+- [x] 设置与隐私：设置页重排为账号 / 通用 / 数据与隐私 / 高级四组；新增生物验证页（开启时本地验证，其它页面门禁待接入）；隐私与权限页分「隐私 / 权限」两分级（默认隐私）；通知设置页新增通知类型弹窗与可折叠组件通知（课程 / 电费提醒推送待实现）。
+- [x] 首页与组件交互：首页恢复 `PullToRefresh` 下拉刷新与右滑拉出校园码；组件分类页与二级页 spring 转场、子页按需懒组合且访问后常驻、二级页隐藏底栏；校园卡余额快照缓存与登录后自动刷新。
+- [x] 性能优化：异步配置加载、`LocalRootBackdrop` 复用主壳 backdrop、空闲感知预热与组件子页懒组合等（见 HANDOFF）。
 - [x] 其他：校园 VPN 页、调试页、首页卡片与自动刷新、关于页及子页、GPL-3.0 开源许可与 README。
 - [x] 多语言：应用内语言切换（跟随系统 \/ 简体中文 \/ English），全应用用户可见文案迁移字符串资源并完成英文翻译（`strings_*.xml`、`raw-en\/api_prompt.txt`）。

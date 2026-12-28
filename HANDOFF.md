@@ -4,11 +4,11 @@
 
 ## 1. 项目概览
 
-- **NNU Helper**（仓库名 `Nh`）——南京师范大学 Android 校园助手：课表、校园卡、宿舍电费、生活用水码。
+- **NNU Helper**（仓库名 `Nh`）——南京师范大学 Android 校园助手：课表、校园卡、宿舍电费、生活用水码与校园 VPN。
 - 包名 `io.github.xinya28.Nh`；`versionName 0.3.1` / `versionCode 3`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
 - 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
-- 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
+- 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；校园 VPN 支持门户登录（保存密码/自动登录）+ 系统 VPN 隧道与证书指纹固定；通知设置页的通知权限/类型与组件通知布局已实现，但课程与电费提醒目前只保存偏好、尚未实现推送；生物验证页可开启本地验证状态，尚未接入其它页面门禁；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
 
 ## 2. 技术栈
 
@@ -53,11 +53,11 @@ io/github/xinya28/Nh/
 ├─ MainActivity.kt / AppState.kt / CampusHelperApp.kt   单 Activity、全局状态（campus_helper_prefs）、根组合（OOBE/Home）
 ├─ electric/               ElectricRepository / ElectricStore：电费查询与多宿舍存储
 ├─ feature/
-│  ├─ auth/                UnifiedAuth、AuthWebViewDialog、LoopbackCallbackServer
+│  ├─ auth/                UnifiedAuth、AuthWebViewDialog、LoopbackCallbackServer、AuthLoginNotice
 │  ├─ schedule/            ScheduleApi/Controller/Models/Adjuster/NameStore：拉取、换课调整、周次、缓存、自定义课名
 │  ├─ card/                CardController / CardStore / EasytongClient
 │  ├─ water/               WaterCodeClient / Controller / Store / UwcClient(3DES)
-│  ├─ vpn/                 校园 VPN 隧道与门户登录
+│  ├─ vpn/                 CampusVpnService、VpnLoginClient、L3ipTlsClient、VpnCertPinning（TOFU）、VpnPrefs（保存密码/自动登录）
 │  └─ config/              ApiConfigStore、ApiPresets
 ├─ net/                    DirectNetwork（直连校园网）、ElectricApi、NnuApiSigner
 ├─ security/               SecurePrefs（Keystore AES/GCM）、WebSessionCleaner
@@ -75,7 +75,8 @@ io/github/xinya28/Nh/
    ├─ navigation/          BackAnimation、Navigator
    ├─ screen/ThemeSettingsScreen.kt
    ├─ screens/             Dashboard/Schedule/CampusCard/Electricity/WaterCode/Settings/Account/NotificationSettings/
-   │                       PrivacyPermissions/DeveloperOptions/Debug/About/Appearance/ApiSettings/Vpn(embedded)；ComponentsScreen 为组件 Tab
+   │                       PrivacyPermissions/BiometricSettings/DeveloperOptions/Debug/About/Appearance/ApiSettings/
+   │                       Vpn(embedded)；ComponentsScreen 为组件 Tab
    ├─ oobe/OobeScreen.kt   Startup → 免责声明 → 隐私与协议 → 权限获取 → 完成（无读秒；OOBE 内不提供登录按钮、无统一认证登录步骤）
    ├─ page/MainPage.kt     主壳（MainPage）
    └─ icons/AppSymbol.kt
@@ -93,30 +94,32 @@ io/github/xinya28/Nh/
 | `ui/util/` | `GlassBars`、`BlurExt`、`PopupMenus`、`TopLayer`、`DualPane`、`CardClickLock`、`TextUtil`、`PredictiveBackController`、`AboutPhoneUtils`、`Motion`、`SecureScreen`、`Ticker`、`TopAppBarScroll`、`ShortcutPermission`、`ClipExt` |
 | `ui/component/` | `BottomBarMiuix`、`FloatingBottomBar`（+ `liquid/`）、`MiuixWidgets`、`MiuixSettings`、`FoldablePreferenceCard`、`ProgressiveDialogLayout`、`DialogBackHandler`、`ColorPickerSheetMiuix`、`XMilletIcons`、`HomeCards`、`effect/`（光效） |
 | `ui/navigation/`、`ui/screen/` | `BackAnimation`、`Navigator`；`ThemeSettingsScreen.kt` |
-| `ui/screens/` | 各功能页与设置子页：首页、课表、校园卡、电费、用水码、设置、账号、通知、隐私与权限、开发者选项、调试（release 为诊断日志）、接口设置、VPN（嵌入组件子页）、关于 |
+| `ui/screens/` | 各功能页与设置子页：首页、课表、校园卡、电费、用水码、设置、账号、通知、隐私与权限、生物验证、开发者选项、调试（release 为诊断日志）、接口设置、VPN（嵌入组件子页）、关于 |
 | `ui/oobe/` | `OobeScreen` 引导页 |
 | `ui/icons/` | `AppSymbol.kt` |
-| `feature/` | 业务逻辑：`schedule`、`card`、`water`、`auth`（含 `AuthLoginNotice`、`AuthWebViewDialog`）、`config`、`vpn` |
+| `feature/` | 业务逻辑：`schedule`、`card`、`water`、`auth`（含 `AuthLoginNotice`、`AuthWebViewDialog`）、`config`、`vpn`（含 `CampusVpnService`、`VpnPrefs`、`VpnCertPinning`） |
 | `electric/`、`net/`、`security/`、`widget/`、`debug/` | 电费查询与本地存储；直连校园网与接口签名；敏感配置加密与会话清理；电费桌面小组件；日志与脱敏 |
 | `app/src/main/res/drawable/` | 应用图标与 OOBE 标志（矢量） |
 
 ## 5. 架构要点
 
 - **状态**：`AppState` 管全局配置；各功能用 Controller + Store（SharedPreferences），在 `MainActivity` 创建并随生命周期 `start()/stop()`。`WaterCodeController` 轮询跟随前后台（`onStart/onStop`），页面不各自 `stop()`；后台停轮询但保留状态缓存。`CardController`、`ScheduleController` 为进程级单例（`shared()`）。
-- **敏感存储**：`SecurePrefs` 用 Keystore AES/GCM（别名 `nnuhelper_secure_prefs_key`）加密字符串（前缀 `enc1:`），带 SecretKey 缓存与 64 条明文 LRU。
-- **主壳（ui/page/MainPage.kt）**：底栏 4 Tab `HorizontalPager`（主页 / 组件 / 课程表 / 设置），每 Tab 独立 `MiuixScrollBehavior`；首帧后空闲逐页预热其余 Tab（`beyondViewportPageCount` 0→3），仅 `settledPage` 保留语义与活跃副作用，切页/滚动动画期间由 `PagerScrollSemanticsGate` 临时清空 Pager 语义（停稳恢复），避免无障碍服务开启时 Compose 每帧重建语义树造成掉帧。「组件」Tab（`ui/screens/ComponentsScreen.kt`）为小米 HyperOS 设置风格「分类入口页 → 子页」：`componentSelection` = -1 时显示大标题「组件」+ 单张 20dp 圆角卡片四行入口（校园卡 / 宿舍电表 / 用水码 / 校园 VPN，28dp 自包含彩色超椭圆图标 + 17sp Medium 标题 + 10×16dp chevron，行高 min 56dp、无分隔线，还原 HyperOS 3 设置 `miuix_preference_settings_main_layout.xml` / `ic_battery_settings.xml` / `ic_vpn.xml`），0/1/2/3 时进入对应子页（CampusCardScreen→embedded、ElectricityScreen、WaterCodeScreen→embedded、VpnScreen→embedded）并提供返回按钮，系统返回键先回分类列表页再回主页；停稳在组件 Tab 时统一 `SecureScreenWhenSettled` 防截屏；选宿舍 Picker 打开时隐藏组件顶栏与底栏。底栏样式 `FloatingBottomBarStyle`（0 经典 / 1 Miuix 玻璃默认 / 2 iOS 液态玻璃）；宽屏侧栏代码保留但 `showRail=false`，只适配普通手机布局。设置作为 Tab 根页面（无返回箭头），二级页（账号信息/通知/隐私与权限/主题设置/开发者选项/接口配置/调试/关于及子页）用 `NavDisplay` push 覆盖（返回动画三档、横移返回、预测性返回）；`TopLayerHost` 把玻璃弹层提升到根层，`LocalPopupMenuBackdrop` 录制弹出菜单采样源。旧 `OtherSettingsScreen` 已删除（清除缓存/VPN/接口/诊断/OOBE 并入设置页）。
+- **敏感存储**：`SecurePrefs` 用 Keystore AES/GCM（别名 `nnuhelper_secure_prefs_key`）加密字符串（前缀 `enc1:`），带 SecretKey 缓存与 64 条明文 LRU；校园卡密码使用 `campus_card_pwd_key`。校园 VPN 保存的账号与密码存于 `vpn_portal_prefs`，密码经 SecureStrings 加密，关闭「保存密码」会同时清除账号、密码与自动登录；该数据不会随账号信息页退出登录清除。校园卡余额快照存于明文 `campus_card_cache_prefs`（仅启动首帧展示，不含密码或令牌），退出/过期清理。
+- **主壳（ui/page/MainPage.kt）**：底栏 4 Tab `HorizontalPager`（主页 / 组件 / 课程表 / 设置），每 Tab 独立 `MiuixScrollBehavior`；首帧后空闲逐页预热其余 Tab（600ms 起始、每页 450ms 间隔、切页期间暂停并做帧耗时检测，`beyondViewportPageCount` 0→3），仅 `settledPage` 保留语义与活跃副作用，切页/滚动动画期间由 `PagerScrollSemanticsGate` 临时清空 Pager 语义（停稳恢复），避免无障碍服务开启时 Compose 每帧重建语义树造成掉帧。主壳 backdrop 通过 `LocalRootBackdrop` 下发复用，主 Tab 页仅活跃时录制，不恢复页内整屏重复 `layerBackdrop`。「组件」Tab（`ui/screens/ComponentsScreen.kt`）为小米 HyperOS 设置风格「分类入口页 → 子页」：`componentSelection` = -1 时显示大标题「组件」+ 单张 20dp 圆角卡片四行入口（校园卡 / 宿舍电表 / 用水码 / 校园 VPN，28dp 自包含彩色超椭圆图标 + 17sp Medium 标题 + 10×16dp chevron，行高 min 56dp、无分隔线，还原 HyperOS 3 设置 `miuix_preference_settings_main_layout.xml` / `ic_battery_settings.xml` / `ic_vpn.xml`），0/1/2/3 时进入对应子页（CampusCardScreen→embedded、ElectricityScreen、WaterCodeScreen→embedded、VpnScreen→embedded）并提供返回按钮，系统返回键先回分类列表页再回主页；分类列表与二级页之间使用 spring 转场（列表左移淡出、二级页右侧滑入，支持反向返回动画与减少动态效果降级），子页按需懒组合、访问后常驻（非当前页清语义、吞指针并停加载/轮询）；进入组件二级页隐藏底栏并调整底部安全区 padding，返回列表恢复；停稳在组件 Tab 时统一 `SecureScreenWhenSettled` 防截屏；选宿舍 Picker 打开时隐藏组件顶栏与底栏。底栏样式 `FloatingBottomBarStyle`（0 经典 / 1 Miuix 玻璃默认 / 2 iOS 液态玻璃）；宽屏侧栏代码保留但 `showRail=false`，只适配普通手机布局。设置作为 Tab 根页面（无返回箭头），二级页（账号信息/通知/隐私与权限/生物验证/主题设置/开发者选项/接口配置/调试/关于及子页）用 `NavDisplay` push 覆盖（返回动画三档、横移返回、预测性返回）；`TopLayerHost` 把玻璃弹层提升到根层，`LocalPopupMenuBackdrop` 录制弹出菜单采样源。旧 `OtherSettingsScreen` 已删除（清除缓存/接口/诊断/启动引导已分别并入设置页与开发者选项；校园 VPN 为组件 Tab 子页，不在设置页）。
 - **主题系统（ui/theme/XMilletTheme.kt）**：`UiThemeState` 持久化在 `campus_helper_prefs`，键名见 `UiPrefsKeys`（`ui_theme_dark_mode`、`ui_key_color`、`ui_enable_blur`、`ui_floating_bar_style`、`ui_wide_screen_rail`、`ui_predictive_back`、`ui_back_animation` 等）。旧 `appearance` 由 `AppearanceUpgradeRules` 迁移；旧默认底栏落盘值一次性回收。取色支持 Monet + 16 预设色 + HSV 色盘 + 10 调色板风格 + Spec2021/2025 + AMOLED 纯黑。模糊档位统一读 `LocalBlurMode`，菜单材质读 `LocalPopupMaterial`。渐进式模糊沿用 Miuix GlassTopAppBar 内置 progressiveBlur（bandOverhang 32dp）；高斯档顶栏用 32dp tail 的 textureBlur 渐隐；OOBE 底部用 progressiveTextureBlur + scrim（不使用相册首页式自绘渐变）。切换「预测性返回」后 `Activity.recreate()`。
-- **设置结构（SettingsScreen）**：底栏「设置」Tab 根页，分三组——账号（账号信息，摘要「已登录 · 账号 XXXXXX」/「未登录 · 轻触以登录」）；通用（个性化→主题设置、语言下拉、通知→NotificationSettingsScreen）；其他（隐私与权限、清除缓存、开发者选项→二级页（接口配置/调试与诊断/重新体验启动引导，不含 VPN；不再内联折叠展开）、关于；清除缓存只更新占用摘要，不显示清除结果提示行）。通知设置页分「通知」（通知权限、全局通知开关）与「组件通知」（宿舍电表：开关+提醒阈值；课程表：开关+提前提醒时长设置），prefs 键在 `settings_extras_prefs`。debug 显示「调试」，release 显示「诊断日志」（release 隐藏日志等级与最近日志列表）。隐私与权限页点击权限项会主动向系统申请（通知走运行时权限；桌面快捷方式/小组件走 MIUI 权限编辑页或系统应用设置；已授权项点击打开系统应用设置）；ON_RESUME 刷新；账号信息页独立，不复用 OOBE、不放重播引导入口（重新体验启动引导仅在 开发者选项 二级页）。
+- **设置结构（SettingsScreen）**：底栏「设置」Tab 根页（无返回箭头），分四组——账号（账号信息→二级页，摘要「已登录 · 账号 XXXXXX」/「未登录 · 轻触以登录」）；通用（个性化→主题设置、语言下拉、通知→NotificationSettingsScreen）；数据与隐私（生物验证→二级页 BiometricSettingsScreen、隐私与权限→二级页 PrivacyPermissionsScreen、清除缓存，清除缓存只更新占用摘要、不显示清除结果提示行）；高级（开发者选项→二级页（接口配置 / 调试与诊断 / 重新体验启动引导，不含 VPN）、关于）。通知设置页分「通知」（通知权限、全局通知开关、通知类型弹窗：普通 / 安卓原生实时通知）与「组件通知」（宿舍电表、课程表各自可折叠 `FoldablePreferenceCard`，内含开关 + 提醒阈值 / 提前时长），prefs 键在 `settings_extras_prefs`；当前课程与电费提醒仅保存偏好，尚未实现推送。debug 显示「调试」，release 显示「诊断日志」（release 隐藏日志等级与最近日志列表）。隐私与权限页顶栏分「隐私 / 权限」两分级、默认隐私（隐私分级展示隐私说明，权限分级展示已声明权限；点击权限项主动向系统申请：通知走运行时权限，桌面快捷方式/小组件走 MIUI 权限编辑页或系统应用设置，已授权项点击打开系统应用设置）；ON_RESUME 刷新。生物验证页开启时要求系统生物识别或锁屏验证，仅持久化 `biometric_enabled` 与本地验证状态，尚未在其它页面接入门禁。账号信息页独立，不复用 OOBE、不放重播引导入口（重新体验启动引导仅在开发者选项二级页）。
 - **多语言（中 / 英）**：`AppLanguage`（Android 13+ 走 `LocaleManager` 应用内语言，12 及以下 `attachBaseContext` 包装 + `recreate()`）+ `AppStrings`（非 Compose 代码按当前语言取字符串）；界面文案在 `res/values/strings_*.xml`（简中默认）与 `res/values-en/strings_*.xml`（英文），key 按模块加前缀（`stg_`、`home_`、`api_`、`theme_`、`main_`、`color_`、`widget_`、`sched_`、`elec_`、`card_`、`water_`、`oobe_`、`auth_`、`vpn_`、`dbg_`）；AI 提示词在 `res/raw/api_prompt.txt` 与 `res/raw-en/api_prompt.txt`。新增用户可见文案必须同时提供中英文两份，禁止硬编码中文；日志、协议/解析常量、prefs/JSON key 不翻译。
-- **主题设置页（ui/screen/ThemeSettingsScreen.kt）**：导航栏与外观 / 颜色与深色模式 / 返回与手势三组；`AppearanceScreen` 仅作旧入口转发。
+- **主题设置页（ui/screen/ThemeSettingsScreen.kt）**：导航栏与外观 / 颜色与深色模式 / 返回与手势三组；导航栏与外观含悬浮底栏样式（经典 / Miuix 玻璃 / iOS 液态玻璃）、背景模糊（关闭 / 高斯 / 渐进式）与弹出菜单材质（玻璃 / 纯色）；`AppearanceScreen` 仅作旧入口转发。
 - **OOBE（OobeScreen）**：Startup → 免责声明 → 隐私与协议 → 权限获取 → 完成，无读秒、不含外观选择，可退出；已移除原「统一认证登录」步骤（OOBE 内不提供登录入口），登录入口统一在「设置 → 账号 → 账号信息」，首次在该页点击「统一认证登录」时由 `AuthLoginNoticeDialog` 展示登录说明并要求勾选同意；使用 `GlowBackground` / `BgEffectBackground` / `GlassCard`。引导阶段（免责声明→完成）的背景 `BgEffectBackground` 提升到步骤切换之外常驻，各步骤共享同一份光效实例与时间轴，切换步骤不重置流光/配色阶段。已移除启动/开屏动画，冷启动直接进入 OOBE 或主界面。根转场（CampusHelperApp）：OOBE 完成/退出→主页时 OOBE 向左滑出并淡出、主页淡入；从主页重播引导时 OOBE 从左侧滑入；减少动态效果时直接切换。权限步骤不自动弹窗，用户点击对应项后才申请：通知权限走 `POST_NOTIFICATIONS`；桌面快捷方式在 MIUI/HyperOS 打开权限编辑页由用户开启（AppOps 10017）；永久拒绝时引导去系统设置；ON_RESUME 刷新状态。
 - **关于页**：`BgEffectBackground` / `GlassCard` / `MilletSmallTopAppBar` / `contentScrolledSignal`，含系统与环境、内容与许可、开源地址与隐私说明子页。
-- **首页（DashboardScreen）**：StatusHeroCard（账号状态→账号信息）→ 两张 DataSummaryCard（今日课程→课程表 Tab / 用水码→组件-用水码）→ 宿舍电表、校园卡（→组件对应子页）→ 接口配置（→接口设置页）、设备型号（`AboutPhoneUtils.getDeviceModel()`）、关于 Nh（直接 push 关于页，不切 Tab，返回回到来源 Tab）；列表在顶部时下拉显示一卡通二维码（超过阈值松手触发校园码弹层，未超阈值回弹取消；数据仍自动刷新，无下拉手动刷新）；弹层显示期间 `SecureScreen` 防截屏、前台每 60 秒刷新二维码；电费经 `ElectricRepository.refreshIfStale`。
+- **首页（DashboardScreen）**：StatusHeroCard（账号状态→账号信息）→ 两张 DataSummaryCard（今日课程→课程表 Tab / 用水码→组件-用水码）→ 宿舍电表、校园卡（→组件对应子页）→ 接口配置（→接口设置页）、设备型号（`AboutPhoneUtils.getDeviceModel()`）、关于 Nh（直接 push 关于页，不切 Tab，返回回到来源 Tab）；列表使用 Miuix `PullToRefresh` 下拉刷新（`refreshHomeData(force = true)`），并做前台自动刷新（首次进入/回到前台/每 60 秒检查）；一卡通校园码改为右滑水平手势（超过 110dp 阈值提示松手并打开校园码弹层，未达阈值回弹，最大位移 220dp；拖动识别在 Initial pass 消费，不依赖列表顶部）；弹层显示期间 `SecureScreen` 防截屏、前台每 60 秒刷新二维码；电费经 `ElectricRepository.refreshIfStale`。
+- **校园卡缓存**：`CardStore` 在 `campus_card_cache_prefs` 明文缓存最近余额快照（账号、卡片、余额、更新时间）与 `has_session` 标记，`CardController` 启动首帧从缓存 hydrate 并后台静默刷新，首页余额显示 `截至 MM-dd HH:mm`；统一认证登录成功后 `loginWithWebToken` 重置加载状态并强制刷新一次校园卡快照；退出登录/会话过期清除快照。
+- **校园 VPN（VpnScreen，组件 Tab 子页 embedded）**：第一项为 VPN 手动总开关（唯一连接/断开入口，申请系统 VPN 授权后由 `CampusVpnService` 启动 specialUse 前台服务并在通知栏显示运行状态），第二项为门户登录；门户登录支持「保存密码 / 自动登录」（`VpnPrefs` 存于 `vpn_portal_prefs`，密码经 SecurePrefs Keystore AES/GCM 加密，关闭「保存密码」同时清除账号、密码与自动登录；自动登录仅自动提交门户登录，不会自动连接 VPN，图形验证码仍需手动输入）；支持 Radius 二次认证、服务器证书指纹展示与重置；门户 HTTPS 与 L3IP TLS 均使用自签名证书，采用 `VpnCertPinning` 的首次信任（TOFU）SHA-256 指纹固定校验。
 - **课表（ScheduleScreen）**：自绘 7 列周视图网格、课程卡片、周次切换（Nexio 风格，不用通用组件替代）；未登录/会话过期时仅提示并跳转「设置 → 账号 → 账号信息」，页面内不再提供登录弹窗。
-- **统一认证登录入口**：全应用唯一登录入口在「设置 → 账号 → 账号信息」的「登录状态」分组（`stg_unified_login_title`），点击弹出 `UnifiedAuthWebViewDialog(mode = AuthWebMode.Combined)`，同一 WebView/CAS 会话一次完成校园卡 + 课表两个服务登录（先跑校园卡 probe 取 etToken/AccNum，再跳到课表 service 取 Cookie，15s 超时兜底仅回校园卡结果）；已登录时同一行用于重新登录，退出登录仍在「其它操作」。课表页、校园卡页、用水码页只提示并跳转账号信息，不再各自提供登录操作；OOBE 不含登录入口。从其它页面的「前往登录」跳转到账号信息时（`loginFlowActive`），登录弹窗关闭或完成后自动返回来源页面；从设置正常进入账号信息则停留在本页。
+- **统一认证登录入口**：全应用唯一登录入口在「设置 → 账号 → 账号信息」的「登录状态」分组（`stg_unified_login_title`），点击弹出 `UnifiedAuthWebViewDialog(mode = AuthWebMode.Combined)`，同一 WebView/CAS 会话一次完成校园卡 + 课表两个服务登录（先跑校园卡 probe 取 etToken/AccNum，再跳到课表 service 取 Cookie，15s 超时兜底仅回校园卡结果）；已登录时同一行用于重新登录，退出登录仍在「其它操作」。退出登录清除校园卡/统一认证会话、校园卡保存密码与 WebView 数据（`WebSessionCleaner.clearAll()`），不清除校园 VPN 保存的账号密码。课表页、校园卡页、用水码页只提示并跳转账号信息，不再各自提供登录操作；OOBE 不含登录入口。从其它页面的「前往登录」跳转到账号信息时（`loginFlowActive`），登录弹窗关闭或完成后自动返回来源页面；从设置正常进入账号信息则停留在本页。
 - **Nh 专有能力**：课表自绘网格、电费逐级下拉、桌面小组件、`SecureScreen` 防截屏、敏感剪贴板标记、校园 VPN、调试页（release 为诊断日志页）。
 - **电费选宿舍**：`OverlayDropdownPreference` 逐级下拉——公寓（仙林默认 / 随园）→ 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号，按拼音排序，L1/L2 自动解析与单项跳过，选定后「添加并查询电量」保存。
-- **网络**：多数接口仅校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 仅为校园域名与 `202.119.107.126` 放行明文。
+- **网络**：多数接口仅校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 默认禁明文并仅信任系统 CA，仅对 `njnu.edu.cn`、`nnu.edu.cn` 与 `202.119.107.126` 放行明文；WebView 登录遇到证书错误会阻止加载；校园 VPN 门户与隧道服务器使用自签名证书，走 `VpnCertPinning` 的 TOFU 指纹固定校验。
 - **统一认证**：只通过 `AuthWebViewDialog`（唯一外部调用方 `AccountScreen`，`AuthWebMode.Combined`）走 CAS，不保存统一认证密码；退出时 `WebSessionCleaner.clearAll()` 清 WebView 数据。校园卡走统一认证 SSO（`easytong_app/h5/h5FunctionList/SSO2H5`），从一卡通 H5 会话取 etToken；`Card` / `Schedule` 模式保留可用但外部不再调用。
 - **校园码**：校园卡页顶部「校园码」来自 easytong 校园卡 H5 的 `POST /getH5QRCode`（`AccNum` + etToken 签名），响应 `qRCode` 用 zxing 生成二维码；区块默认折叠，点击标题行展开/收起（状态在分段切换后保持），仅展开时生成位图并每 60 秒自动刷新，点击二维码立即刷新；会话过期仅提示并跳转「设置 → 账号 → 账号信息」登录。
 - **课表数据**：`xscxkb.do`（不传 SKZC 拉整学期）→ `courses`；`xsdkkc.do`（「我的调课」01 换课/02 停课/03 补课）→ `changes`；`xswpkc.do` → `unscheduled`。`ScheduleEndpoint` 含 `changePath`/`unscheduledPath`（旧配置一次性迁移）。`ScheduleSnapshot` 存原始数据，运行时 `ScheduleAdjuster.adjustCourses()` 计算实际课程；`stableKey()` = `KCH|KXH`（回退 `name|teacher`）；解析清洗 `"null"`、去重、教师去 `/工号`。自定义名存 `schedule_name_prefs`（键 `"$term|$stableKey"`），不随登出清除；颜色按 stableKey 取色。
@@ -171,13 +174,17 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 - 截图/UI 树：`observe_screen(include_screenshot=true)`；操作优先 `tap_element`，坐标看截图用 normalized 坐标。
 - 虚拟屏动画卡住时可将三个动画 scale 临时置 0，结束前恢复 1.0。
 - 关键回归路径：启动 → 引导（Startup → 免责声明 → 隐私与协议 → 权限获取 → 完成）→ 主页卡片跳转 → 4 Tab 切换（主页/组件/课程表/设置）→ 组件分类列表页 → 四个组件子页（校园卡/宿舍电表/用水码/校园 VPN，返回回到分类页）→ 设置各入口 → 个性化/主题设置 → 账号信息 → 通知/隐私与权限/开发者选项二级页/关于 → 电费选宿舍下拉（隐藏组件顶栏与底栏）→ 课表/校园卡/用水码。
-- 性能基线：冷启动约 615–676 ms；切 Tab Janky <1%、Missed Vsync 0；`logcat -b crash` 为空。
+- 性能基线：虚拟屏 debug 冷启动 `am start -W` 约 0.95–1.02s；切 Tab Janky <1%、Missed Vsync 0；`logcat -b crash` 为空。
 
 ## 9. 安全设计（勿破坏）
 
 - `SecurePrefs` Keystore AES/GCM 加密敏感存储；`android:allowBackup="false"`。
-- `network_security_config.xml` 默认禁明文，仅校园域名与 `202.119.107.126` 放行。
-- `SecureScreen`（`FLAG_SECURE`）用于用水码页与校园卡页，离开页面移除。
+- `network_security_config.xml` 默认禁明文、仅信任系统 CA（不信任用户 CA），仅校园域名与 `202.119.107.126` 放行明文。
+- 校园 VPN 门户与隧道服务器使用自签名证书，`VpnCertPinning` 以叶证书 SHA-256 指纹做首次信任（TOFU）固定，指纹不一致拒绝连接；用户可在 VPN 页重置证书信任。
+- 校园 VPN 保存的账号与密码通过 SecurePrefs Keystore AES/GCM 加密存于 `vpn_portal_prefs`，关闭「保存密码」即清除账号、密码与自动登录；账号信息页退出登录不会清除该数据。
+- 校园卡余额快照（`campus_card_cache_prefs`）为明文缓存，不含密码或登录令牌，退出登录/会话过期时清除。
+- 生物验证仅持久化开关与本地验证状态，尚未接入其它页面门禁。
+- `SecureScreen`（`FLAG_SECURE`）用于组件 Tab（停稳时统一由 `SecureScreenWhenSettled` 控制）与用水码/校园卡等敏感页，离开页面移除。
 - 复制用水码/接口配置时给 `ClipData` 打 `EXTRA_IS_SENSITIVE`。
 - 日志脱敏：`debug/LogRedactor.kt` 在 `AppLogger` 写缓冲/文件/导出前统一脱敏；`AuthWebViewDialog` 输出 URL 前去掉 query/fragment；调试页顶部有安全提示卡，导出/分享前有确认弹层。新增日志入口必须走 `AppLogger`。release 下设置页隐藏「调试」入口、改为「诊断日志」，隐藏日志等级与最近日志列表，保留导出/分享/清空日志与系统信息；`AppLogger` 记录（内存缓冲、本地文件、logcat）与崩溃处理器及脱敏策略在 release 下保持不变。
 - 小组件已移除外部可广播触发的刷新 action。

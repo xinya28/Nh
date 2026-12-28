@@ -65,10 +65,10 @@
     <string name="stg_lic_njnu_desc">南师大 App 接口调研与脱敏接口资料</string>
     <string name="stg_lic_nexio_name">Nexio 课程表</string>
     <string name="stg_lic_nexio_desc">课表页周视图与课程卡片样式参考</string>
-    <string name="stg_privacy_item_data">所有个人数据（账号、课表、电费房间等）仅保存在本机应用私有目录。</string>
-    <string name="stg_privacy_item_keystore">登录凭据使用 Android Keystore 加密存储，不保存明文、不上传第三方。</string>
-    <string name="stg_privacy_item_password">不保存统一认证密码，登录在系统/学校页面完成。</string>
-    <string name="stg_privacy_item_permissions">网络、网络状态权限仅用于访问学校官方接口；通知权限仅用于提醒。</string>
+    <string name="stg_privacy_item_data">所有个人数据（账号、课表、校园卡、电费房间、用水码、VPN 保存的账号密码与各项偏好）仅保存在本机应用私有目录；校园卡余额快照为明文缓存，不含密码或令牌。</string>
+    <string name="stg_privacy_item_keystore">登录凭据与校园 VPN 保存的密码使用 Android Keystore 加密存储，不保存明文、不上传第三方。</string>
+    <string name="stg_privacy_item_password">不保存统一身份认证明文密码，登录在学校官方页面完成；校园 VPN 门户密码仅在开启「保存密码」时加密保存，可随时关闭清除。</string>
+    <string name="stg_privacy_item_permissions">网络、网络状态权限仅用于访问学校官方接口；通知权限仅用于校园 VPN 运行状态通知（通知设置中的提醒开关目前为预留项）。</string>
     <string name="stg_privacy_item_revoke">权限可随时在系统设置中关闭，不影响其它功能使用。</string>
     <string name="stg_system_environment">系统与环境</string>
     <string name="stg_device_model">设备型号</string>
@@ -89,7 +89,7 @@
     <string name="stg_license_value">GNU General Public License v3.0 only（GPL-3.0-only）</string>
     <string name="stg_core_tech">核心技术栈</string>
     <string name="stg_dev_philosophy">开发理念</string>
-    <string name="stg_dev_philosophy_summary">面向南京师范大学的校园助手：课表、校园卡与宿舍电费查询，数据仅保存在本机。</string>
+    <string name="stg_dev_philosophy_summary">面向南京师范大学的校园助手：课表、校园卡、宿舍电费、用水码与校园 VPN，数据仅保存在本机。</string>
     <string name="stg_related_repos">相关仓库</string>
     <string name="stg_data_permissions">数据与权限</string>
     <string name="stg_cannot_open_browser">无法打开浏览器：%1$s</string>
@@ -112,9 +112,9 @@
     <string name="stg_schedule_not_logged_in">未登录 · 在课表页使用统一身份认证登录</string>
     <string name="stg_other_actions">其它操作</string>
     <string name="stg_sign_out">退出登录</string>
-    <string name="stg_sign_out_summary">清除本机保存的校园卡与统一认证会话</string>
+    <string name="stg_sign_out_summary">清除本机保存的校园卡与统一认证会话（不含校园 VPN 保存的密码）</string>
     <string name="stg_sign_out_confirm_title">退出登录？</string>
-    <string name="stg_sign_out_confirm_message">将清除本机保存的校园卡会话（Token / 账号）与统一认证会话，账号与其它设置不受影响，下次使用对应功能时需重新登录。</string>
+    <string name="stg_sign_out_confirm_message">将清除本机保存的校园卡会话（Token / 账号、校园卡密码）与统一认证会话及 WebView 登录数据；不会清除校园 VPN 保存的账号密码（如需清除请在校园 VPN 页关闭「保存密码」）。账号与其它设置不受影响，下次使用对应功能时需重新登录。</string>
     <string name="stg_sign_out_confirm_action">确认退出</string>
     <string name="stg_cancel">取消</string>
     <string name="stg_signed_out_feedback">已退出登录，本机会话已清除</string>
@@ -127,12 +127,12 @@
 
     <string name="stg_notifications_reminders">通知与提醒</string>
     <string name="stg_notification_reminder">通知提醒</string>
-    <string name="stg_notif_granted_summary">系统通知权限已授予；上课、校园卡余额与电费提醒</string>
+    <string name="stg_notif_granted_summary">系统通知权限已授予；当前用于校园 VPN 运行状态通知</string>
     <string name="stg_notif_denied_summary">系统通知权限未授予，打开开关将请求授权</string>
     <string name="stg_system_notification_settings">系统通知设置</string>
     <string name="stg_system_notification_summary">在系统设置中管理通知权限与渠道</string>
     <string name="stg_low_battery_alert">电量低提醒</string>
-    <string name="stg_low_battery_summary">宿舍电费低于阈值时通知</string>
+    <string name="stg_low_battery_summary">宿舍电费低于阈值时通知（预留，尚未实现推送）</string>
     <string name="stg_low_battery_threshold">电量低提醒阈值</string>
     <string name="stg_threshold_current">当前：剩余 %1$d%% 时提醒</string>
     <string name="stg_threshold_item">剩余 %1$d%% 时提醒</string>
@@ -146,11 +146,11 @@
     <string name="stg_no_extra_permissions">未声明额外权限</string>
     <string name="stg_granted">已授权</string>
     <string name="stg_not_granted">未授权</string>
-    <string name="stg_privacy_line_data">• 个人数据仅保存在本机：账号、昵称、课表、校园卡与电费数据均存储在本机应用私有目录，不会上传到任何第三方服务器。</string>
-    <string name="stg_privacy_line_keystore">• 敏感信息使用 Android Keystore 加密：校园卡 Token、统一认证会话 Cookie 等通过 Keystore AES/GCM 加密后保存，不明文落盘。</string>
-    <string name="stg_privacy_line_permissions">• 权限仅用于对应功能：网络访问用于查询课表、校园卡与电费；通知权限用于上课、余额与低电量提醒；桌面快捷方式权限用于在桌面显示电费小组件。</string>
-    <string name="stg_privacy_line_revoke">• 可随时关闭：可在「通知」中关闭通知提醒，或在本页进入系统应用设置撤销已授权限。</string>
-    <string name="stg_privacy_line_signout">• 退出登录会清除本机保存的会话与密码，账号与设置不受影响。</string>
+    <string name="stg_privacy_line_data">• 个人数据仅保存在本机：账号、昵称、课表、校园卡、电费、用水码、校园 VPN 保存的账号密码与各项偏好均存储在本机应用私有目录，不会上传到任何第三方服务器；校园卡余额快照为明文缓存，不含密码或令牌。</string>
+    <string name="stg_privacy_line_keystore">• 敏感信息使用 Android Keystore 加密：校园卡 Token、统一认证会话 Cookie、校园 VPN 保存的密码等通过 Keystore AES/GCM 加密后保存，不明文落盘。</string>
+    <string name="stg_privacy_line_permissions">• 权限仅用于对应功能：网络访问用于查询课表、校园卡、电费、用水码与校园 VPN；通知权限当前用于校园 VPN 运行状态通知（课程与电费提醒开关目前仅保存偏好，尚未实现推送）；桌面快捷方式权限用于在桌面显示电费小组件。</string>
+    <string name="stg_privacy_line_revoke">• 可随时关闭：可在「通知」中调整通知开关与提醒偏好，或在本页进入系统应用设置撤销已授权限。</string>
+    <string name="stg_privacy_line_signout">• 退出登录会清除校园卡与统一认证会话、本机保存的校园卡密码与 WebView 登录数据；校园 VPN 保存的账号密码需在校园 VPN 页关闭「保存密码」单独清除，账号与设置不受影响。</string>
     <string name="stg_system_settings">系统设置</string>
     <string name="stg_request_pending_permissions">申请未授予的权限</string>
     <string name="stg_request_pending_summary">向系统申请尚未授予的权限（如通知）</string>
@@ -182,22 +182,22 @@
     <string name="stg_developer_options_summary">接口配置 · 调试与诊断 · 启动引导</string>
     <string name="stg_notification_permission">通知权限</string>
     <string name="stg_global_notification">全局通知开关</string>
-    <string name="stg_component_notifications">组件通知</string>
+    <string name="stg_component_notifications">组件通知（预留）</string>
     <string name="stg_electricity_meter">宿舍电表</string>
     <string name="stg_schedule">课程表</string>
     <string name="stg_switch_label">开关</string>
-    <string name="stg_schedule_reminder_summary">上课前按设定时间提醒</string>
+    <string name="stg_schedule_reminder_summary">上课前按设定时间提醒（预留，尚未实现推送）</string>
     <string name="stg_schedule_reminder_setting">课程表通知设置</string>
     <string name="stg_schedule_reminder_current">当前：提前 %1$d 分钟提醒</string>
     <string name="stg_schedule_reminder_item">提前 %1$d 分钟</string>
 
     <string name="stg_data_privacy">数据与隐私</string>
     <string name="stg_biometric_title">生物验证</string>
-    <string name="stg_biometric_summary_on">已启用 · 访问受保护设置前需验证</string>
+    <string name="stg_biometric_summary_on">已启用 · 开启时已完成本地验证</string>
     <string name="stg_biometric_summary_off">未启用</string>
     <string name="stg_biometric_switch_title">启用生物验证</string>
     <string name="stg_biometric_usage_title">用途说明</string>
-    <string name="stg_biometric_usage_body">开启后，在访问本机敏感设置或受保护内容前，需要通过系统生物识别或锁屏密码验证。关闭时无需验证，可随时关闭，不会造成无法进入设置。</string>
+    <string name="stg_biometric_usage_body">开启时需通过系统生物识别或锁屏密码完成验证；开关与本地验证状态仅保存在本机，用于访问受保护设置前的验证（当前尚未在其它页面接入门禁）。关闭时无需验证，可随时关闭，不会造成无法进入设置。</string>
     <string name="stg_biometric_status_title">设备状态</string>
     <string name="stg_biometric_status_available">设备支持生物识别或锁屏验证</string>
     <string name="stg_biometric_status_unavailable">未设置锁屏或生物识别，无法开启生物验证</string>
@@ -208,9 +208,9 @@
     <string name="stg_biometric_enabled_feedback">已开启生物验证</string>
     <string name="stg_privacy_tab_privacy">隐私</string>
     <string name="stg_privacy_tab_permissions">权限</string>
-    <string name="stg_notification_type">通知类型</string>
+    <string name="stg_notification_type">通知类型（预留）</string>
     <string name="stg_notification_type_current">当前：%1$s</string>
-    <string name="stg_notification_type_dialog_title">选择通知类型</string>
+    <string name="stg_notification_type_dialog_title">选择通知类型（当前仅保存偏好）</string>
     <string name="stg_notification_type_normal">普通</string>
     <string name="stg_notification_type_live">安卓原生实时通知</string>
 </resources>

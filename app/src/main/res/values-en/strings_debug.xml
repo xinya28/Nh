@@ -15,7 +15,7 @@
     <string name="dbg_share_subject">NNU Helper diagnostic logs</string>
     <string name="dbg_share_logs">Share logs</string>
     <string name="dbg_share_failed">Share failed: %1$s</string>
-    <string name="dbg_warning_sensitive">Logs may contain sensitive information such as your account, device, and network details. Sensitive data is redacted automatically, but please review the content before exporting or sharing. Never post it publicly or send it to untrusted parties.</string>
+    <string name="dbg_warning_sensitive">Logs may contain sensitive information such as your account, campus card, device, and network details. Sensitive data is redacted automatically, but please review the content before exporting or sharing. Never post it publicly or send it to untrusted parties.</string>
     <string name="dbg_section_logs">Logs</string>
     <string name="dbg_log_level_title">Log level</string>
     <string name="dbg_log_level_summary">Controls how much detail is written to in-app and file logs (current: %1$s)</string>
@@ -39,7 +39,7 @@
     <string name="dbg_logs_empty">No logs yet. Entries will appear here after you change the log level or use the app.</string>
     <string name="dbg_confirm_export_title">Export logs?</string>
     <string name="dbg_confirm_share_title">Share logs?</string>
-    <string name="dbg_confirm_sensitive">Logs may contain sensitive information such as your account, device, and network details (sensitive data is redacted automatically). Make sure the content does not include personal information you do not want to share, and do not post it publicly or send it to untrusted parties.</string>
+    <string name="dbg_confirm_sensitive">Logs may contain sensitive information such as your account, campus card, device, and network details (sensitive data is redacted automatically). Make sure the content does not include personal information you do not want to share, and do not post it publicly or send it to untrusted parties.</string>
     <string name="dbg_cancel">Cancel</string>
     <string name="dbg_continue_export">Export anyway</string>
     <string name="dbg_continue_share">Share anyway</string>

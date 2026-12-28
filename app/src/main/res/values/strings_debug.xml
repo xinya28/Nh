@@ -15,7 +15,7 @@
     <string name="dbg_share_subject">NNU Helper 诊断日志</string>
     <string name="dbg_share_logs">分享日志</string>
     <string name="dbg_share_failed">分享失败：%1$s</string>
-    <string name="dbg_warning_sensitive">日志可能包含账号、学号、设备与网络等敏感信息，已自动脱敏处理；导出或分享前请确认内容已遮盖个人信息，切勿公开发布或发送给不可信对象。</string>
+    <string name="dbg_warning_sensitive">日志可能包含账号、校园卡、设备与网络等敏感信息，已自动脱敏处理；导出或分享前请确认内容已遮盖个人信息，切勿公开发布或发送给不可信对象。</string>
     <string name="dbg_section_logs">日志</string>
     <string name="dbg_log_level_title">日志等级</string>
     <string name="dbg_log_level_summary">控制写入应用内日志与文件的详细程度（当前：%1$s）</string>
@@ -39,7 +39,7 @@
     <string name="dbg_logs_empty">暂无日志。调整日志等级或操作应用后会显示在这里。</string>
     <string name="dbg_confirm_export_title">导出日志？</string>
     <string name="dbg_confirm_share_title">分享日志？</string>
-    <string name="dbg_confirm_sensitive">日志可能包含账号、学号、设备与网络等敏感信息（已自动脱敏）。请确认内容不含你不想公开的个人信息，不要公开发布或发送给不可信对象。</string>
+    <string name="dbg_confirm_sensitive">日志可能包含账号、校园卡、设备与网络等敏感信息（已自动脱敏）。请确认内容不含你不想公开的个人信息，不要公开发布或发送给不可信对象。</string>
     <string name="dbg_cancel">取消</string>
     <string name="dbg_continue_export">继续导出</string>
     <string name="dbg_continue_share">继续分享</string>

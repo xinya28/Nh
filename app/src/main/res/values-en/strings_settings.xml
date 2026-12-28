@@ -65,10 +65,10 @@
     <string name="stg_lic_njnu_desc">NNU app API research and sanitized API documentation</string>
     <string name="stg_lic_nexio_name">Nexio Schedule</string>
     <string name="stg_lic_nexio_desc">Reference for the schedule week view and course card style</string>
-    <string name="stg_privacy_item_data">All personal data (account, schedule, electricity room, etc.) is stored only in the app\'s private directory on this device.</string>
-    <string name="stg_privacy_item_keystore">Sign-in credentials are encrypted with Android Keystore; nothing is stored in plain text or uploaded to third parties.</string>
-    <string name="stg_privacy_item_password">Your Unified Authentication password is never stored; sign-in happens on the system/school page.</string>
-    <string name="stg_privacy_item_permissions">Network and network state permissions are only used to access official school APIs; notification permission is only used for reminders.</string>
+    <string name="stg_privacy_item_data">All personal data (account, schedule, campus card, electricity room, water code, VPN saved account and password, and preferences) is stored only in the app\'s private directory on this device; the campus card balance snapshot is cached in plain text and contains no password or token.</string>
+    <string name="stg_privacy_item_keystore">Sign-in credentials and the password saved for Campus VPN are encrypted with Android Keystore; nothing is stored in plain text or uploaded to third parties.</string>
+    <string name="stg_privacy_item_password">Your Unified Authentication password is never stored in plain text; sign-in happens on the official school page. The Campus VPN portal password is encrypted only when Save password is on and can be cleared anytime by turning it off.</string>
+    <string name="stg_privacy_item_permissions">Network and network state permissions are only used to access official school APIs; notification permission is only used for the Campus VPN status notification (the reminder toggles in notification settings are reserved for now).</string>
     <string name="stg_privacy_item_revoke">Permissions can be turned off anytime in system settings without affecting other features.</string>
     <string name="stg_system_environment">System &amp; environment</string>
     <string name="stg_device_model">Device model</string>
@@ -89,7 +89,7 @@
     <string name="stg_license_value">GNU General Public License v3.0 only (GPL-3.0-only)</string>
     <string name="stg_core_tech">Core tech stack</string>
     <string name="stg_dev_philosophy">Design philosophy</string>
-    <string name="stg_dev_philosophy_summary">A campus assistant for Nanjing Normal University: schedule, campus card, and dorm electricity queries, with all data kept on your device.</string>
+    <string name="stg_dev_philosophy_summary">A campus assistant for Nanjing Normal University: schedule, campus card, dorm electricity, water code, and Campus VPN, with all data kept on your device.</string>
     <string name="stg_related_repos">Related repositories</string>
     <string name="stg_data_permissions">Data &amp; permissions</string>
     <string name="stg_cannot_open_browser">Couldn\'t open browser: %1$s</string>
@@ -112,9 +112,9 @@
     <string name="stg_schedule_not_logged_in">Not signed in · Sign in with Unified Authentication on the Schedule page</string>
     <string name="stg_other_actions">Other actions</string>
     <string name="stg_sign_out">Sign out</string>
-    <string name="stg_sign_out_summary">Clear the campus card and Unified Authentication sessions stored on this device</string>
+    <string name="stg_sign_out_summary">Clear the campus card and Unified Authentication sessions stored on this device (does not clear the password saved for Campus VPN)</string>
     <string name="stg_sign_out_confirm_title">Sign out?</string>
-    <string name="stg_sign_out_confirm_message">This will clear the campus card session (token / account) and Unified Authentication session stored on this device. Your account and other settings are unaffected; you will need to sign in again next time.</string>
+    <string name="stg_sign_out_confirm_message">This will clear the campus card session (token / account, campus card password), the Unified Authentication session, and WebView login data stored on this device. It does not clear the account and password saved for Campus VPN (to clear them, turn off \"Save password\" on the Campus VPN page). Your account and other settings are unaffected; you will need to sign in again next time.</string>
     <string name="stg_sign_out_confirm_action">Sign out</string>
     <string name="stg_cancel">Cancel</string>
     <string name="stg_signed_out_feedback">Signed out. Sessions on this device have been cleared.</string>
@@ -127,12 +127,12 @@
 
     <string name="stg_notifications_reminders">Notifications &amp; reminders</string>
     <string name="stg_notification_reminder">Notification reminders</string>
-    <string name="stg_notif_granted_summary">Notification permission granted; class, campus card balance, and electricity reminders</string>
+    <string name="stg_notif_granted_summary">Notification permission granted; currently used for the Campus VPN status notification</string>
     <string name="stg_notif_denied_summary">Notification permission not granted; turning this on will ask for permission</string>
     <string name="stg_system_notification_settings">System notification settings</string>
     <string name="stg_system_notification_summary">Manage notification permissions and channels in system settings</string>
     <string name="stg_low_battery_alert">Low electricity alert</string>
-    <string name="stg_low_battery_summary">Notify when dorm electricity falls below the threshold</string>
+    <string name="stg_low_battery_summary">Notify when dorm electricity falls below the threshold (reserved; push not yet implemented)</string>
     <string name="stg_low_battery_threshold">Low alert threshold</string>
     <string name="stg_threshold_current">Current: alert at %1$d%% remaining</string>
     <string name="stg_threshold_item">Alert at %1$d%% remaining</string>
@@ -146,11 +146,11 @@
     <string name="stg_no_extra_permissions">No extra permissions declared</string>
     <string name="stg_granted">Granted</string>
     <string name="stg_not_granted">Not granted</string>
-    <string name="stg_privacy_line_data">• Personal data stays on this device: account, nickname, schedule, campus card, and electricity data are stored in the app\'s private directory and never uploaded to any third-party server.</string>
-    <string name="stg_privacy_line_keystore">• Sensitive data is encrypted with Android Keystore: campus card tokens and Unified Authentication session cookies are encrypted with Keystore AES/GCM before being stored, never in plain text.</string>
-    <string name="stg_privacy_line_permissions">• Permissions are used only for their intended features: network access queries your schedule, campus card, and electricity; notification permission sends class, balance, and low electricity alerts; home screen shortcut permission displays the electricity widget.</string>
-    <string name="stg_privacy_line_revoke">• You can turn them off anytime: disable notification reminders in \"Notifications\", or revoke granted permissions via system app settings on this page.</string>
-    <string name="stg_privacy_line_signout">• Signing out clears sessions and passwords stored on this device; your account and settings are unaffected.</string>
+    <string name="stg_privacy_line_data">• Personal data stays on this device: account, nickname, schedule, campus card, electricity, water code, VPN saved account and password, and preferences are stored in the app\'s private directory and never uploaded to any third-party server; the campus card balance snapshot is cached in plain text and contains no password or token.</string>
+    <string name="stg_privacy_line_keystore">• Sensitive data is encrypted with Android Keystore: campus card tokens, Unified Authentication session cookies, and the password saved for Campus VPN are encrypted with Keystore AES/GCM before being stored, never in plain text.</string>
+    <string name="stg_privacy_line_permissions">• Permissions are used only for their intended features: network access queries your schedule, campus card, electricity, water code, and Campus VPN; notification permission is currently used for the Campus VPN status notification (the schedule and electricity reminder toggles only store preferences and push is not yet implemented); home screen shortcut permission displays the electricity widget.</string>
+    <string name="stg_privacy_line_revoke">• You can turn them off anytime: adjust the notification switch and reminder preferences in \"Notifications\", or revoke granted permissions via system app settings on this page.</string>
+    <string name="stg_privacy_line_signout">• Signing out clears the campus card and Unified Authentication sessions, the campus card password stored on this device, and WebView login data; the account and password saved for Campus VPN must be cleared separately by turning off \"Save password\" on the Campus VPN page. Your account and settings are unaffected.</string>
     <string name="stg_system_settings">System settings</string>
     <string name="stg_request_pending_permissions">Request missing permissions</string>
     <string name="stg_request_pending_summary">Ask the system for permissions not yet granted (e.g. notifications)</string>
@@ -182,22 +182,22 @@
     <string name="stg_developer_options_summary">API configuration · Debug &amp; diagnostics · Onboarding</string>
     <string name="stg_notification_permission">Notification permission</string>
     <string name="stg_global_notification">Global notifications</string>
-    <string name="stg_component_notifications">Component notifications</string>
+    <string name="stg_component_notifications">Component notifications (reserved)</string>
     <string name="stg_electricity_meter">Dorm electricity</string>
     <string name="stg_schedule">Schedule</string>
     <string name="stg_switch_label">Enable</string>
-    <string name="stg_schedule_reminder_summary">Remind before class at the selected lead time</string>
+    <string name="stg_schedule_reminder_summary">Remind before class at the selected lead time (reserved; push not yet implemented)</string>
     <string name="stg_schedule_reminder_setting">Schedule notification settings</string>
     <string name="stg_schedule_reminder_current">Current: remind %1$d min before class</string>
     <string name="stg_schedule_reminder_item">%1$d min before class</string>
 
     <string name="stg_data_privacy">Data &amp; privacy</string>
     <string name="stg_biometric_title">Biometric verification</string>
-    <string name="stg_biometric_summary_on">On · Verification required before protected settings</string>
+    <string name="stg_biometric_summary_on">On · Local verification completed when enabled</string>
     <string name="stg_biometric_summary_off">Off</string>
     <string name="stg_biometric_switch_title">Enable biometric verification</string>
     <string name="stg_biometric_usage_title">Purpose</string>
-    <string name="stg_biometric_usage_body">When enabled, accessing sensitive on-device settings or protected content requires system biometric or lock-screen credential verification. Turning it off requires no verification and can be done anytime, so you will never be locked out of settings.</string>
+    <string name="stg_biometric_usage_body">When enabled, you verify with system biometric or lock-screen credentials; the switch and local verification state are stored only on this device for verifying access to protected settings (not yet wired to other pages). Turning it off requires no verification and can be done anytime, so you will never be locked out of settings.</string>
     <string name="stg_biometric_status_title">Device status</string>
     <string name="stg_biometric_status_available">Biometric or lock-screen verification is available</string>
     <string name="stg_biometric_status_unavailable">No lock screen or biometric is set up; biometric verification cannot be enabled</string>
@@ -208,9 +208,9 @@
     <string name="stg_biometric_enabled_feedback">Biometric verification enabled</string>
     <string name="stg_privacy_tab_privacy">Privacy</string>
     <string name="stg_privacy_tab_permissions">Permissions</string>
-    <string name="stg_notification_type">Notification type</string>
+    <string name="stg_notification_type">Notification type (reserved)</string>
     <string name="stg_notification_type_current">Current: %1$s</string>
-    <string name="stg_notification_type_dialog_title">Choose notification type</string>
+    <string name="stg_notification_type_dialog_title">Choose notification type (preference only for now)</string>
     <string name="stg_notification_type_normal">Standard</string>
     <string name="stg_notification_type_live">Android live notifications</string>
 </resources>

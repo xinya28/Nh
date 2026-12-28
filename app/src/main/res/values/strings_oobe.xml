@@ -14,7 +14,7 @@
     <string name="oobe_header_privacy_title">隐私与协议</string>
     <string name="oobe_header_privacy_subtitle">请仔细阅读以下隐私政策与用户协议</string>
     <string name="oobe_header_permissions_title">权限获取</string>
-    <string name="oobe_header_permissions_subtitle">授予必要的系统权限，用于通知提醒与桌面小组件</string>
+    <string name="oobe_header_permissions_subtitle">授予必要的系统权限，用于校园 VPN 运行状态通知与桌面小组件</string>
     <string name="oobe_header_done_title">设置完成</string>
     <string name="oobe_header_done_subtitle">已完成全部设置，开始使用 NNU Helper</string>
 
@@ -26,7 +26,7 @@
     <string name="oobe_disclaimer_usage_title">二、使用规范</string>
     <string name="oobe_disclaimer_usage_body">• 请仅将本应用用于个人合法的校园学习与生活辅助，不得用于任何商业用途、营利活动或对外提供服务。\n• 禁止利用本应用进行高频请求、批量抓取、恶意刷取、绕过认证或验证机制、攻击或干扰学校信息系统，以及任何违反法律法规和学校规章制度的行为。\n• 请妥善保管自己的统一身份认证账号与设备。因账号出借、设备丢失、Root/越狱环境或第三方工具导致的账号与信息安全风险，由使用者自行承担。</string>
     <string name="oobe_disclaimer_account_title">三、账号与本机数据</string>
-    <string name="oobe_disclaimer_account_body">• 本应用不保存统一身份认证明文密码，登录会话与相关数据仅保存在本机应用私有目录，其中敏感字段使用 Android Keystore AES/GCM 加密。\n• 本应用不会将你的账号、Cookie、课表等个人数据上传到开发者自建的服务器，也不会用于广告或向第三方出售。\n• 请勿在公共设备或他人设备上保持登录状态；使用完毕后可随时在「设置 → 账号 → 账号信息」退出登录并清除本机会话。</string>
+    <string name="oobe_disclaimer_account_body">• 本应用不保存统一身份认证明文密码，登录会话与相关数据仅保存在本机应用私有目录，其中敏感字段使用 Android Keystore AES/GCM 加密；校园 VPN 门户密码仅在你于校园 VPN 页开启「保存密码」时通过同一 Keystore 加密保存，可随时关闭「保存密码」清除。\n• 本应用不会将你的账号、Cookie、课表等个人数据上传到开发者自建的服务器，也不会用于广告或向第三方出售。\n• 请勿在公共设备或他人设备上保持登录状态；使用完毕后可随时在「设置 → 账号 → 账号信息」退出登录并清除本机会话（校园 VPN 保存的账号密码需在校园 VPN 页关闭「保存密码」单独清除）。</string>
     <string name="oobe_disclaimer_liability_title">四、免责条款</string>
     <string name="oobe_disclaimer_liability_body">• 本应用按“现状”提供，不作任何明示或默示的保证，包括但不限于适销性、特定用途适用性与不侵权保证。\n• 在法律允许的最大范围内，开发者与贡献者不对因使用或无法使用本应用而产生的任何直接或间接损失承担责任，包括但不限于数据丢失、账号异常、错过通知、成绩或缴费延误等。\n• 本应用以 GPL-3.0-only 许可证开源，具体免责与许可条款以仓库根目录 LICENSE 文件为准。\n• 若你不同意本声明的任何内容，请立即停止使用并卸载本应用。</string>
     <string name="oobe_disclaimer_change_title">五、变更与停止使用</string>
@@ -36,15 +36,15 @@
     <string name="oobe_privacy_intro_title">引言与适用范围</string>
     <string name="oobe_privacy_intro_body">本隐私政策与用户协议（以下简称“本协议”）适用于 NNU Helper 应用。我们重视你的隐私与数据安全，本协议说明本应用会处理哪些信息、如何存储与保护这些信息、会向哪些服务发起网络请求，以及你享有的控制权利。请仔细阅读全文，滚动到底部并勾选同意后方可继续。</string>
     <string name="oobe_privacy_data_title">一、我们处理哪些信息</string>
-    <string name="oobe_privacy_data_body">• 账号与会话信息：统一认证账号标识、昵称、登录票据、校园服务域 Cookie，用于保持登录状态并展示账号信息。\n• 校园业务数据：课表与换课通知、校园卡余额与交易记录、宿舍电费房间与电量、生活用水码状态等，用于在本机展示与提醒。\n• 本机配置信息：接口地址配置、主题与外观偏好、通知开关等设置项，用于提供个性化体验。\n• 本应用不会收集你的通讯录、短信、精确位置、相册、麦克风、广告标识符等与校园辅助功能无关的个人信息，也不会用于广告或用户画像。</string>
+    <string name="oobe_privacy_data_body">• 账号与会话信息：统一认证账号标识、昵称、登录票据、校园服务域 Cookie，用于保持登录状态并展示账号信息。\n• 校园业务数据：课表与换课通知、校园卡余额与交易记录、宿舍电费房间与电量、生活用水码状态等，用于在本机展示。\n• 校园 VPN 信息：是否开启「保存密码 / 自动登录」、你选择保存的 VPN 门户账号与加密后的密码，仅在开启「保存密码」时保存于本机，用于门户登录；VPN 连接状态仅保存在运行期间。\n• 本机配置与偏好：接口地址配置、主题与外观偏好、通知开关与提醒偏好、生物验证开关与本地验证状态等设置项，用于提供个性化体验。\n• 本应用不会收集你的通讯录、短信、精确位置、相册、麦克风、广告标识符等与校园辅助功能无关的个人信息，也不会用于广告或用户画像。</string>
     <string name="oobe_privacy_storage_title">二、信息存储与安全</string>
-    <string name="oobe_privacy_storage_body">• 上述信息仅保存在你的设备本机应用私有目录（SharedPreferences 等），不会上传到开发者自建服务器。\n• 账号、会话、Cookie、接口配置、用水码等敏感配置通过 Android Keystore 中的 AES/GCM 密钥加密后存储（密文前缀 enc1:），应用清单已关闭系统备份（allowBackup=false），避免数据随备份外泄。\n• 校园卡、用水码等敏感页面启用防截屏/录屏保护；应用日志统一经过脱敏处理，不记录明文密码、完整 Cookie 或票据。\n• 你可以在「设置 → 账号 → 账号信息」退出登录以清除会话，也可在系统设置中清除应用数据或卸载应用以删除全部本机数据。</string>
+    <string name="oobe_privacy_storage_body">• 上述信息仅保存在你的设备本机应用私有目录（SharedPreferences 等），不会上传到开发者自建服务器。\n• 账号、会话、Cookie、接口配置、用水码、校园 VPN 保存的账号密码等敏感配置通过 Android Keystore 中的 AES/GCM 密钥加密后存储（密文前缀 enc1:），应用清单已关闭系统备份（allowBackup=false），避免数据随备份外泄。\n• 校园卡最近一次余额快照（含账号、卡片与余额、更新时间）以明文缓存于本机应用私有目录，用于启动首帧展示，不含密码或登录令牌；退出登录或会话过期时会清除。\n• 校园卡、用水码等敏感页面启用防截屏/录屏保护；应用日志统一经过脱敏处理，不记录明文密码、完整 Cookie 或票据。\n• 你可以在「设置 → 账号 → 账号信息」退出登录以清除会话（校园 VPN 保存的账号密码需在校园 VPN 页关闭「保存密码」单独清除），也可在系统设置中清除应用数据或卸载应用以删除全部本机数据。</string>
     <string name="oobe_privacy_network_title">三、网络请求与第三方</string>
-    <string name="oobe_privacy_network_body">• 本应用仅在你主动操作或功能需要时，向你配置的学校官方服务（统一身份认证、课表、校园卡、电费、用水码、校园 VPN 等）发起请求，不会向第三方广告、统计或数据分析平台上传你的个人信息。\n• 应用默认禁止明文 HTTP 流量，仅对校园相关域名放行，并对其它连接执行系统证书校验；WebView 登录遇到证书错误会阻止加载。\n• 统一认证登录在应用内嵌 WebView 中加载学校官方认证页面完成，页面内容由学校服务提供，其信息处理适用学校相关规定。\n• 电费小组件、通知提醒等功能由本机触发，不经过第三方推送服务器。</string>
+    <string name="oobe_privacy_network_body">• 本应用仅在你主动操作或功能需要时，向你配置的学校官方服务（统一身份认证、课表、校园卡、电费、用水码、校园 VPN 等）发起请求，不会向第三方广告、统计或数据分析平台上传你的个人信息。\n• 应用默认禁止明文 HTTP 流量，仅对校园相关域名（njnu.edu.cn、nnu.edu.cn 与 202.119.107.126）放行；其它连接执行系统证书校验（仅信任系统 CA，不信任用户安装的 CA）；WebView 登录遇到证书错误会阻止加载。\n• 校园 VPN 门户与隧道服务器使用自签名证书，采用首次信任的证书指纹固定（TOFU）校验；指纹不一致时会拒绝连接，可在校园 VPN 页重置证书信任。\n• 统一认证登录在应用内嵌 WebView 中加载学校官方认证页面完成，页面内容由学校服务提供，其信息处理适用学校相关规定。\n• 电费小组件等功能由本机触发与刷新，不经过第三方推送服务器；通知设置中的课程与电费提醒目前仅保存偏好，尚未实现推送。</string>
     <string name="oobe_privacy_permissions_title">四、系统权限用途</string>
-    <string name="oobe_privacy_permissions_body">• 网络访问与网络状态：用于查询课表、校园卡、电费、用水码及校园 VPN 连接。\n• 通知权限（Android 13 及以上）：用于上课提醒、校园卡余额变动与电费不足提醒，仅在你在权限步骤或设置中授权后生效。\n• 桌面快捷方式权限（MIUI / HyperOS）：用于在桌面显示宿舍电费小组件与快捷方式，由你在系统权限页或权限编辑页手动开启。\n• 前台服务（specialUse）：仅用于校园 VPN 连接期间保持隧道运行，并在通知栏显示运行状态。\n• 所有运行时权限均在你主动点击对应权限项后才向系统申请，拒绝授权不影响其它功能使用。</string>
+    <string name="oobe_privacy_permissions_body">• 网络访问与网络状态：用于查询课表、校园卡、电费、用水码及校园 VPN 连接。\n• 通知权限（Android 13 及以上）：当前用于校园 VPN 连接期间显示运行状态前台服务通知；通知设置中的课程表与电量低提醒开关目前仅保存偏好，相关提醒尚未实现，仅在你在权限步骤或设置中授权后生效。\n• 桌面快捷方式权限（MIUI / HyperOS）：用于在桌面显示宿舍电费小组件与快捷方式，由你在系统权限页或权限编辑页手动开启。\n• 前台服务（specialUse）：仅用于校园 VPN 连接期间保持隧道运行，并在通知栏显示运行状态。\n• 所有运行时权限均在你主动点击对应权限项后才向系统申请，拒绝授权不影响其它功能使用。</string>
     <string name="oobe_privacy_rights_title">五、你的权利与控制</string>
-    <string name="oobe_privacy_rights_body">• 你可以在「设置 → 隐私与权限」查看权限状态并按需授权或前往系统设置调整。\n• 你可以在「设置 → 账号 → 账号信息」退出登录，退出后会清除保存的登录会话与 WebView 登录数据。\n• 你可以不登录直接跳过统一认证，稍后在「设置 → 账号 → 账号信息」中登录。\n• 你可以通过清除应用数据或卸载应用随时删除本机保存的全部信息。</string>
+    <string name="oobe_privacy_rights_body">• 你可以在「设置 → 隐私与权限」查看权限状态并按需授权或前往系统设置调整。\n• 你可以在「设置 → 账号 → 账号信息」退出登录，退出后会清除校园卡与统一认证会话、本机保存的校园卡密码与 WebView 登录数据；校园 VPN 保存的账号密码不会随退出登录清除，需在校园 VPN 页关闭「保存密码」单独清除。\n• 你可以不登录直接跳过统一认证，稍后在「设置 → 账号 → 账号信息」中登录。\n• 你可以通过清除应用数据或卸载应用随时删除本机保存的全部信息。</string>
     <string name="oobe_privacy_risk_title">六、免责与风险提示</string>
     <string name="oobe_privacy_risk_body">• 本应用为非官方个人项目，接口与页面解析来自公开信息与客户端行为分析，可能因学校系统更新而失效；请以学校官方渠道信息为准。\n• 请勿在公共设备保持登录状态，也不要将账号凭据提供给他人或第三方工具。\n• 禁止将本应用用于商业用途、高频抓取、绕过认证或干扰学校系统的行为。\n• 本应用按“现状”提供，除法律另有规定外，开发者不对使用过程中产生的间接损失承担责任。</string>
     <string name="oobe_privacy_license_title">七、开源许可与协议更新</string>
@@ -54,7 +54,7 @@
     <!-- 权限获取 -->
     <string name="oobe_perm_system_title">系统权限</string>
     <string name="oobe_perm_notification_title">通知权限</string>
-    <string name="oobe_perm_notification_summary">用于上课提醒、校园卡余额变动与电费不足提醒</string>
+    <string name="oobe_perm_notification_summary">当前用于校园 VPN 运行状态通知；课程与电费提醒尚未实现</string>
     <string name="oobe_perm_go_settings">去设置</string>
     <string name="oobe_perm_tap_grant">点击授权</string>
     <string name="oobe_perm_shortcut_title">桌面快捷方式</string>
@@ -87,11 +87,11 @@
     <string name="auth_notice_section_how_title">一、登录方式</string>
     <string name="auth_notice_section_how_body">• 在「设置 → 账号 → 账号信息」点击「统一认证登录」后，本应用会在内嵌 WebView 中加载学校官方统一身份认证页面，你需要在官方页面中自行输入账号与密码并完成可能出现的验证码、人机验证或多因子验证。\n• 登录页面由学校官方服务提供，本应用不会自绘账号密码表单，也不会拦截或记录你输入的密码。\n• 登录成功后，应用会从已登录的校园服务页面读取所需的登录凭证与会话信息用于后续查询。</string>
     <string name="auth_notice_section_password_title">二、关于密码与会话</string>
-    <string name="auth_notice_section_password_body">• 本应用不保存统一身份认证明文密码；登录会话、账号标识、票据与校园服务域 Cookie 仅在登录成功后保存于本机应用私有目录。\n• 上述敏感数据使用 Android Keystore 的 AES/GCM 密钥加密存储，且应用已关闭系统备份（allowBackup=false）。\n• 会话仅用于向学校官方服务发起与你操作相关的查询请求，不会上传到开发者自建服务器或用于其它用途。</string>
+    <string name="auth_notice_section_password_body">• 本应用不保存统一身份认证明文密码；登录会话、账号标识、票据与校园服务域 Cookie 仅在登录成功后保存于本机应用私有目录。校园 VPN 门户密码仅在校园 VPN 页开启「保存密码」时单独通过 Keystore 加密保存，可随时关闭清除。\n• 上述敏感数据使用 Android Keystore 的 AES/GCM 密钥加密存储，且应用已关闭系统备份（allowBackup=false）。\n• 会话仅用于向学校官方服务发起与你操作相关的查询请求，不会上传到开发者自建服务器或用于其它用途。</string>
     <string name="auth_notice_section_expiry_title">三、会话过期与安全验证</string>
     <string name="auth_notice_section_expiry_body">• 学校统一认证会话存在有效期，过期或失效后需要重新登录；部分页面会提示会话已过期。\n• 登录过程中如遇到验证码、人机验证或多因子认证，请直接在官方页面中按提示完成；页面加载异常时可关闭后重试。\n• 若学校服务调整认证流程或接口，登录可能暂时失败，请以学校官方渠道为准。</string>
     <string name="auth_notice_section_logout_title">四、跳过与退出登录</string>
-    <string name="auth_notice_section_logout_body">• 如暂不登录，关闭登录说明或认证页面即可，不影响使用其它无需登录的功能。\n• 登录后可在「设置 → 账号 → 账号信息」退出登录，退出时会清除本机保存的会话并清理 WebView 登录数据。\n• 你也可以通过清除应用数据或卸载应用删除全部本机登录信息。</string>
+    <string name="auth_notice_section_logout_body">• 如暂不登录，关闭登录说明或认证页面即可，不影响使用其它无需登录的功能。\n• 登录后可在「设置 → 账号 → 账号信息」退出登录，退出时会清除本机保存的会话并清理 WebView 登录数据；校园 VPN 保存的账号密码需在校园 VPN 页面关闭「保存密码」单独清除。\n• 你也可以通过清除应用数据或卸载应用删除全部本机登录信息。</string>
     <string name="auth_notice_section_non_official_title">五、非官方说明</string>
     <string name="auth_notice_section_non_official_body">• 本应用为非官方个人工具，与学校官方无关；统一身份认证页面与账号体系由学校提供并适用学校相关规定。\n• 请勿在公共设备保持登录状态，也不要将账号出借他人或用于任何违反法律法规与学校规定的用途。</string>
 
