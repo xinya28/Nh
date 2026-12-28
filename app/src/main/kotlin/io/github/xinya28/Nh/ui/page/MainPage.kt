@@ -1,6 +1,11 @@
 package io.github.xinya28.Nh.ui.page
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -76,6 +81,7 @@ import io.github.xinya28.Nh.ui.screens.AboutScreen
 import io.github.xinya28.Nh.ui.screens.AccountScreen
 import io.github.xinya28.Nh.ui.screens.ApiSettingsScreen
 import io.github.xinya28.Nh.ui.screens.AppearanceScreen
+import io.github.xinya28.Nh.ui.screens.BiometricSettingsScreen
 import io.github.xinya28.Nh.ui.screens.ComponentsScreen
 import io.github.xinya28.Nh.ui.screens.DashboardScreen
 import io.github.xinya28.Nh.ui.screens.DebugScreen
@@ -140,6 +146,7 @@ private sealed interface HomeRoute : NavKey {
     data object AboutRepo : HomeRoute
     data object AboutPrivacy : HomeRoute
     data object Debug : HomeRoute
+    data object Biometric : HomeRoute
 }
 
 private fun HomeRoute.key(): String = when (this) {
@@ -155,6 +162,7 @@ private fun HomeRoute.key(): String = when (this) {
     HomeRoute.AboutRepo -> "about_repo"
     HomeRoute.AboutPrivacy -> "about_privacy"
     HomeRoute.Debug -> "debug"
+    HomeRoute.Biometric -> "biometric"
 }
 
 private fun homeRouteOf(key: String): HomeRoute = when (key) {
@@ -169,6 +177,7 @@ private fun homeRouteOf(key: String): HomeRoute = when (key) {
     "about_repo" -> HomeRoute.AboutRepo
     "about_privacy" -> HomeRoute.AboutPrivacy
     "debug" -> HomeRoute.Debug
+    "biometric" -> HomeRoute.Biometric
     else -> HomeRoute.Home
 }
 
@@ -295,6 +304,7 @@ fun MainPage(
                         // 不切 Tab：从主页点「关于 Nh」直接在当前页之上打开关于页，
                         // 返回时回到来源 Tab（主页仍为主页，设置仍为设置）。
                         onOpenAbout = { push(HomeRoute.About) },
+                        onOpenBiometric = { push(HomeRoute.Biometric) },
                         onOpenSettings = { tabRequest = 3 },
                     )
                 }
@@ -359,6 +369,10 @@ fun MainPage(
                 entry<HomeRoute.Api>(swipeDismiss = swipeDismiss) {
                     ApiSettingsScreen(onBack = { pop() })
                 }
+
+                entry<HomeRoute.Biometric>(swipeDismiss = swipeDismiss) {
+                    BiometricSettingsScreen(onBack = { pop() })
+                }
             }
             }
             TopLayerHost(topLayer)
@@ -401,6 +415,7 @@ private fun HomeShell(
     onOpenDeveloper: () -> Unit,
     onOpenApi: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenBiometric: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val destinations = remember { BottomBarDestination.visible() }
@@ -451,9 +466,12 @@ private fun HomeShell(
     val enableBlur = LocalEnableBlur.current
     val shaderSupported = isRuntimeShaderSupported()
     val floatingBottomBarStyle = themeState.floatingBottomBarStyle
-    val bottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() +
+    val navSafeBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
+    val bottomNavPadding = navSafeBottomPadding +
         if (floatingBottomBarStyle != 0) 96.dp else 72.dp
+    // 组件二级页隐藏底栏后只保留系统安全区 + 24dp，避免沿用 96dp 底栏占位造成底部大片空白。
+    val componentSubPageBottomPadding = navSafeBottomPadding + 24.dp
 
     var electricPickerOpen by remember { mutableStateOf(false) }
     val onPickerVisibilityChanged: (Boolean) -> Unit = remember { { electricPickerOpen = it } }
@@ -474,6 +492,7 @@ private fun HomeShell(
     val latestOnOpenDeveloper by rememberUpdatedState(onOpenDeveloper)
     val latestOnOpenApi by rememberUpdatedState(onOpenApi)
     val latestOnOpenAbout by rememberUpdatedState(onOpenAbout)
+    val latestOnOpenBiometric by rememberUpdatedState(onOpenBiometric)
     val latestOnComponentSelectionChanged by rememberUpdatedState(onComponentSelectionChanged)
     val stableOnOpenAccount: () -> Unit = remember { { latestOnOpenAccount() } }
     val stableOnOpenLogin: () -> Unit = remember { { latestOnOpenLogin() } }
@@ -483,6 +502,7 @@ private fun HomeShell(
     val stableOnOpenDeveloper: () -> Unit = remember { { latestOnOpenDeveloper() } }
     val stableOnOpenApi: () -> Unit = remember { { latestOnOpenApi() } }
     val stableOnOpenAbout: () -> Unit = remember { { latestOnOpenAbout() } }
+    val stableOnOpenBiometric: () -> Unit = remember { { latestOnOpenBiometric() } }
     val selectComponent: (Int) -> Unit = remember { { latestOnComponentSelectionChanged(it) } }
     val openSettingsTab: () -> Unit = remember(mainState) { { mainState.animateToPage(3) } }
     val openSchedule: () -> Unit = remember(mainState) { { mainState.animateToPage(2) } }
@@ -566,6 +586,16 @@ private fun HomeShell(
             }
         }
         val navInnerPadding = if (showRail) 0.dp else bottomNavPadding
+        val componentsPageIndex = remember(destinations) { destinations.indexOf(BottomBarDestination.Components) }
+        val componentSubPageActive by remember(pagerState, componentSelection, componentsPageIndex) {
+            derivedStateOf {
+                componentSelection >= 0 &&
+                    componentsPageIndex >= 0 &&
+                    pagerState.currentPage == componentsPageIndex
+            }
+        }
+        val hideBottomBar = componentSubPageActive || electricPickerOpen
+        val componentsBottomPadding = if (componentSubPageActive) componentSubPageBottomPadding else navInnerPadding
         val railTitleAlpha: () -> Float = remember(showRail, glassRail, glassRailState) {
             if (showRail && glassRail) {
                 { glassRailState.progress }
@@ -660,7 +690,7 @@ private fun HomeShell(
                                         electricScrollBehavior = electricScrollBehavior,
                                         waterScrollBehavior = waterScrollBehavior,
                                         vpnScrollBehavior = vpnScrollBehavior,
-                                        bottomContentPadding = navInnerPadding,
+                                        bottomContentPadding = componentsBottomPadding,
                                         pickerOpen = electricPickerOpen,
                                         onPickerVisibilityChanged = onPickerVisibilityChanged,
                                         onOpenLogin = stableOnOpenLogin,
@@ -680,6 +710,7 @@ private fun HomeShell(
                                         onOpenPrivacy = stableOnOpenPrivacy,
                                         onOpenDeveloper = stableOnOpenDeveloper,
                                         onOpenAbout = stableOnOpenAbout,
+                                        onOpenBiometric = stableOnOpenBiometric,
                                         bottomContentPadding = navInnerPadding,
                                     )
                                     null -> Unit
@@ -705,7 +736,7 @@ private fun HomeShell(
                     onExpandedHeight = onExpandedHeight,
                 )
 
-                if (!electricPickerOpen) {
+                if (!hideBottomBar) {
                     if (showRail) {
                         if (glassRail) {
                             MiuixGlassNavigationRail(
@@ -729,15 +760,22 @@ private fun HomeShell(
                                 blurBackdrop = if (themeState.blurMode == BlurMode.Gaussian) railSampleBackdrop else null,
                             )
                         }
-                    } else {
-                        BottomBarMiuix(
-                            mainState = mainState,
-                            blurBackdrop = backdrop,
-                            backdrop = backdrop ?: fallbackBackdrop,
-                            destinations = destinations,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
                     }
+                }
+                // 底栏独立做滑出/淡出：进入组件二级页时隐藏，返回分类列表后恢复；
+                // 选宿舍 Picker 全屏时同样隐藏。
+                AnimatedVisibility(
+                    visible = !hideBottomBar && !showRail,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    BottomBarMiuix(
+                        mainState = mainState,
+                        blurBackdrop = backdrop,
+                        backdrop = backdrop ?: fallbackBackdrop,
+                        destinations = destinations,
+                    )
                 }
             }
         }

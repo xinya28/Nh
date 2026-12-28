@@ -1,6 +1,8 @@
 package io.github.xinya28.Nh.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -25,9 +27,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +54,8 @@ import androidx.compose.ui.zIndex
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
+import io.github.xinya28.Nh.ui.theme.LocalMotion
+import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
@@ -112,6 +120,25 @@ fun ComponentsScreen(
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     val title = stringResource(R.string.main_components_title)
     val subPage = selected in 0..3
+
+    // 分类列表页 ↔ 二级页转场进度：0 = 分类列表，1 = 当前二级页。
+    // 只在列表层级切换时驱动，二级页之间切换（0/1/2/3）保持 1，不会重复播放转场。
+    val motion = LocalMotion.current
+    val reduceMotion = LocalReduceMotion.current
+    val reveal = remember { Animatable(if (subPage) 1f else 0f) }
+    LaunchedEffect(subPage) {
+        reveal.animateTo(
+            targetValue = if (subPage) 1f else 0f,
+            animationSpec = if (reduceMotion) snap() else motion.pageSpring,
+        )
+    }
+    // 二级页退场期间 selected 已变回 -1，仍需记住最后显示的二级页完成反向动画。
+    var lastSubPage by remember { mutableIntStateOf(if (selected in 0..3) selected else -1) }
+    LaunchedEffect(selected) {
+        if (selected in 0..3) lastSubPage = selected
+    }
+    val shownSubPage = if (subPage) selected else lastSubPage
+    val revealProgress: () -> Float = { reveal.value }
 
     // 分类列表页独立的滚动状态（大标题折叠跟随列表滚动）。
     val listScrollBehavior = MiuixScrollBehavior()
@@ -186,7 +213,12 @@ fun ComponentsScreen(
             val electricActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 1 } }
             val waterActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 2 } }
             val vpnActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 3 } }
-            SegmentHost(activeState = cardActive, front = selected == 0) {
+            SegmentHost(
+                activeState = cardActive,
+                visible = shownSubPage == 0,
+                front = selected == 0,
+                reveal = revealProgress,
+            ) {
                 CampusCardScreen(
                     scrollBehavior = cardScrollBehavior,
                     topContentPadding = contentTopPadding,
@@ -197,7 +229,12 @@ fun ComponentsScreen(
                     onOpenLogin = onOpenLogin,
                 )
             }
-            SegmentHost(activeState = electricActive, front = selected == 1) {
+            SegmentHost(
+                activeState = electricActive,
+                visible = shownSubPage == 1,
+                front = selected == 1,
+                reveal = revealProgress,
+            ) {
                 ElectricityScreen(
                     scrollBehavior = electricScrollBehavior,
                     topContentPadding = contentTopPadding,
@@ -205,7 +242,12 @@ fun ComponentsScreen(
                     onPickerVisibilityChanged = onPickerVisibilityChanged,
                 )
             }
-            SegmentHost(activeState = waterActive, front = selected == 2) {
+            SegmentHost(
+                activeState = waterActive,
+                visible = shownSubPage == 2,
+                front = selected == 2,
+                reveal = revealProgress,
+            ) {
                 WaterCodeScreen(
                     onBack = {},
                     onOpenLogin = onOpenLogin,
@@ -215,7 +257,12 @@ fun ComponentsScreen(
                     bottomContentPadding = bottomContentPadding,
                 )
             }
-            SegmentHost(activeState = vpnActive, front = selected == 3) {
+            SegmentHost(
+                activeState = vpnActive,
+                visible = shownSubPage == 3,
+                front = selected == 3,
+                reveal = revealProgress,
+            ) {
                 VpnScreen(
                     onBack = {},
                     embedded = true,
@@ -223,16 +270,17 @@ fun ComponentsScreen(
                     bottomContentPadding = bottomContentPadding,
                 )
             }
-            if (!subPage) {
-                // 分类列表页后组合并绘制在隐藏子页之上，保证点击与语义都落在列表上。
-                ComponentCategoryList(
-                    topPadding = contentTopPadding,
-                    bottomPadding = bottomContentPadding,
-                    scrollState = listScrollState,
-                    scrollBehavior = listScrollBehavior,
-                    onOpen = onSelect,
-                )
-            }
+            // 分类列表页常驻组合以便播放入场/退场动画；打开二级页后清空语义并吞掉指针，
+            // 由当前二级页承接交互。返回列表时二级页同样立即失活。
+            ComponentCategoryList(
+                topPadding = contentTopPadding,
+                bottomPadding = bottomContentPadding,
+                scrollState = listScrollState,
+                scrollBehavior = listScrollBehavior,
+                interactive = !subPage,
+                reveal = revealProgress,
+                onOpen = onSelect,
+            )
         }
     }
 }
@@ -244,6 +292,8 @@ private fun ComponentCategoryList(
     bottomPadding: Dp,
     scrollState: ScrollState,
     scrollBehavior: ScrollBehavior,
+    interactive: Boolean,
+    reveal: () -> Float,
     onOpen: (Int) -> Unit,
 ) {
     val tailPadding = if (bottomPadding > 0.dp) {
@@ -256,6 +306,23 @@ private fun ComponentCategoryList(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .zIndex(if (interactive) 1f else 0f)
+            .graphicsLayer {
+                val p = reveal()
+                alpha = 1f - p
+                translationX = -p * size.width * 0.08f
+            }
+            .then(if (interactive) Modifier else Modifier.clearAndSetSemantics { invisibleToUser() })
+            .then(
+                if (interactive) Modifier
+                else Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    }
+                },
+            )
             .scrollEndHaptic()
             .overScrollTopAppBar(scrollBehavior)
             .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -355,7 +422,9 @@ private fun ComponentEntryRow(
 @Composable
 private fun SegmentHost(
     activeState: State<Boolean>,
+    visible: Boolean,
     front: Boolean,
+    reveal: () -> Float,
     content: @Composable () -> Unit,
 ) {
     val active = activeState.value
@@ -363,7 +432,15 @@ private fun SegmentHost(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(if (front) 1f else 0f)
-            .graphicsLayer { alpha = if (active) 1f else 0f }
+            .graphicsLayer {
+                if (visible) {
+                    val p = reveal()
+                    alpha = p
+                    translationX = (1f - p) * size.width * 0.12f
+                } else {
+                    alpha = 0f
+                }
+            }
             .then(if (active) Modifier else Modifier.clearAndSetSemantics { invisibleToUser() })
             .then(
                 if (active) Modifier
