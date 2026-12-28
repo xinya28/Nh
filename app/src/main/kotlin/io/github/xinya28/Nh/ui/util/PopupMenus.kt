@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -55,9 +56,16 @@ import top.yukonga.miuix.kmp.basic.ListPopupDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupVisuals
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.material.GlassColorBlendMode
+import top.yukonga.miuix.kmp.material.GlassColorLayer
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 纯色菜单与触发按钮之间的垂直间距。 */
@@ -71,6 +79,49 @@ private val MenuPopupCornerRadius = 16.dp
 
 /** 纯色菜单关闭淡出期间屏蔽二次点击。 */
 private val LocalMenuInteractive = compositionLocalOf { true }
+
+/**
+ * 弹出菜单玻璃材质的着色层不透明度倍率。
+ *
+ * Miuix 默认的 popupViewGlass 叠了较高不透明度的白色 SoftLight/HardLight 层，
+ * 配合 dynamicGlassMaterial 的 0.72 表面着色后偏「实」，背景透出很少。
+ * 这里统一压低各着色层 alpha，只保留朦胧雾面与模糊，让背景透出来更通透。
+ */
+private const val MilletGlassLayerAlphaScale = 0.45f
+
+/** 动态取色主题下玻璃表面着色（SrcOver 层）的不透明度，默认 0.72f 太实。 */
+private const val MilletGlassDynamicTintAlpha = 0.42f
+
+/** 压低单个着色层的不透明度，保留其混合模式（SoftLight/HardLight 等）与色相。 */
+private fun GlassColorLayer.withAlphaScale(scale: Float): GlassColorLayer =
+    copy(color = color.copy(alpha = color.alpha * scale))
+
+/** 顶栏弹出菜单与设置下拉共用的通透玻璃材质参数。 */
+@Composable
+private fun rememberMilletGlassPopupVisuals(): GlassPopupVisuals {
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
+    val dynamicColor = isDynamicColor
+    val material = remember(isDark, surfaceContainer, dynamicColor) {
+        val base: GlassMaterial = GlassMaterials.popupViewGlass(isDark)
+        val tintedThird = if (dynamicColor) {
+            // 复刻库内 dynamicGlassMaterial：动态取色下用表面色 SrcOver 蒙层替换第三层，
+            // 但不透明度从默认 0.72f 降到 0.42f，避免面板发白发实。
+            GlassColorLayer(
+                color = surfaceContainer.copy(alpha = MilletGlassDynamicTintAlpha),
+                mode = GlassColorBlendMode.SrcOver,
+            )
+        } else {
+            base.third!!.withAlphaScale(MilletGlassLayerAlphaScale)
+        }
+        base.copy(
+            first = base.first!!.withAlphaScale(MilletGlassLayerAlphaScale),
+            second = base.second!!.withAlphaScale(MilletGlassLayerAlphaScale),
+            third = tintedThird,
+        )
+    }
+    return GlassPopupDefaults.visuals(material = material)
+}
 
 /**
  * 顶栏按钮与其弹出菜单之间显式共享的锚点。
@@ -146,6 +197,7 @@ private fun GlassListPopup(
             anchor = anchor.glass,
             backdrop = popupBackdrop,
             anchorContent = { anchor.icon() },
+            visuals = rememberMilletGlassPopupVisuals(),
         ) {
             content()
         }
@@ -350,6 +402,7 @@ fun MilletGlassDropdownPreference(
             onDismissRequest = { expanded = false },
             anchorBounds = rowBounds,
             backdrop = popupBackdrop,
+            visuals = rememberMilletGlassPopupVisuals(),
         ) {
             items.forEachIndexed { index, item ->
                 key(index) {

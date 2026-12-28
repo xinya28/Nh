@@ -10,19 +10,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import io.github.xinya28.Nh.ui.theme.LocalBlurMode
 import io.github.xinya28.Nh.ui.theme.LocalEnableProgressiveBlur
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -110,71 +99,10 @@ fun BlurredBar(
         hasBackdrop = backdrop != null,
     )
     CompositionLocalProvider(LocalBarBackdrop provides backdrop) {
-        if (uniformBlur && backdrop != null) {
-            UniformBarBlur(
-                backdrop = backdrop,
-                modifier = modifier,
-                tailHeight = if (progressiveSupported) UniformBarBlurTail else 0.dp,
-            ) {
-                content()
-            }
-        } else {
-            Box(modifier = modifier) {
-                content()
-            }
-        }
-    }
-}
-
-/** 高斯模糊档顶栏向下渐隐尾部高度，消掉整块毛玻璃底边的水平硬切。 */
-private val UniformBarBlurTail = 32.dp
-
-/**
- * 整块毛玻璃外壳：背景层比内容多出 [tailHeight] 的高度并向下渐隐（不改变布局高度），
- * 内容层仍按原高度绘制在模糊层之上，底边由不透明平滑过渡到透明，避免一刀切硬边。
- */
-@Composable
-private fun UniformBarBlur(
-    backdrop: LayerBackdrop,
-    modifier: Modifier,
-    tailHeight: Dp,
-    content: @Composable () -> Unit,
-) {
-    Layout(
-        modifier = modifier,
-        content = {
-            Box(
-                modifier = Modifier
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        if (size.height > 0f) {
-                            val fadeStart = if (tailHeight > 0.dp) {
-                                ((size.height - tailHeight.toPx()) / size.height).coerceIn(0f, 1f)
-                            } else {
-                                1f
-                            }
-                            if (fadeStart < 1f) {
-                                // 用 smootherstep 曲线在尾部逐段淡出，避免线性渐隐两端仍显折角。
-                                val stops = buildList {
-                                    add(0f to Color.Black)
-                                    add(fadeStart to Color.Black)
-                                    val steps = 10
-                                    for (i in 1..steps) {
-                                        val t = i / steps.toFloat()
-                                        val eased = t * t * t * (t * (t * 6f - 15f) + 10f)
-                                        val fraction = fadeStart + (1f - fadeStart) * t
-                                        add(fraction to Color.Black.copy(alpha = 1f - eased))
-                                    }
-                                }.toTypedArray()
-                                drawRect(
-                                    brush = Brush.verticalGradient(*stops),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                        }
-                    }
-                    .textureBlur(
+        Box(
+            modifier = modifier.then(
+                if (uniformBlur && backdrop != null) {
+                    Modifier.textureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,
                         blurRadius = 25f,
@@ -183,21 +111,13 @@ private fun UniformBarBlur(
                                 BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.87f)),
                             ),
                         ),
-                    ),
-            )
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        ) {
             content()
-        },
-    ) { measurables, constraints ->
-        val contentPlaceable = measurables[1].measure(constraints)
-        val width = contentPlaceable.width
-        val height = contentPlaceable.height
-        val tailPx = tailHeight.roundToPx().coerceAtLeast(0)
-        val backgroundPlaceable = measurables[0].measure(
-            Constraints.fixed(width, height + tailPx),
-        )
-        layout(width, height) {
-            backgroundPlaceable.placeRelative(0, 0)
-            contentPlaceable.placeRelative(0, 0)
         }
     }
 }
