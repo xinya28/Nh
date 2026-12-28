@@ -33,6 +33,15 @@
     <string name="vpn_phase_connected">Connected</string>
     <string name="vpn_phase_stopping">Disconnecting…</string>
     <string name="vpn_phase_error">Error</string>
+    <string name="vpn_section_vpn_switch">VPN connection</string>
+    <string name="vpn_switch_title">Connect to Campus VPN</string>
+    <string name="vpn_switch_login_required_hint">Sign in to the portal first</string>
+    <string name="vpn_label_password">Password</string>
+    <string name="vpn_save_password">Save password</string>
+    <string name="vpn_save_password_summary">Stores your account and password encrypted with the system keystore for portal sign-in only</string>
+    <string name="vpn_auto_login">Auto sign-in</string>
+    <string name="vpn_auto_login_summary">Uses the saved account and password to sign in to the portal automatically; it never connects the VPN. You still enter the CAPTCHA manually, and sign-in submits once 4 characters are entered</string>
+    <string name="vpn_auto_login_requires_save">Turn on Save password first. Auto sign-in never connects the VPN</string>
     <string name="vpn_section_portal_login">Portal sign-in</string>
     <string name="vpn_label_account">Account</string>
     <string name="vpn_label_password_not_saved">Password (not saved)</string>
@@ -47,7 +56,7 @@
     <string name="vpn_label_radius_password">Verification password (defaults to sign-in password)</string>
     <string name="vpn_submit_radius">Submit verification</string>
     <string name="vpn_section_connection_status">Connection status</string>
-    <string name="vpn_internal_ip_suffix">\" · Internal IP %1$s\"</string>
+    <string name="vpn_internal_ip_suffix"> · Internal IP %1$s</string>
     <string name="vpn_logged_in">Signed in</string>
     <string name="vpn_not_logged_in">Not signed in</string>
     <string name="vpn_vpn_warning">Connecting to Campus VPN prompts for system VPN permission and disconnects any other VPN currently in use.</string>
@@ -59,6 +68,7 @@
     <string name="vpn_cert_pinned_on_first">Pinned automatically on first connection</string>
     <string name="vpn_reset_cert_trust">Reset certificate trust</string>
     <string name="vpn_reset_cert_trust_summary">Re-pin the fingerprint after the school updates the server certificate</string>
+    <string name="vpn_cert_explanation">The server certificate confirms that you are connecting to the school VPN server, not an impersonator. The certificate fingerprint (SHA-256) is a digest of that certificate: it is pinned automatically on first connection (trust on first use, TOFU); if the certificate changes later, the fingerprint will not match and the app refuses the connection to prevent man-in-the-middle attacks. Tap Reset certificate trust only when the school has actually replaced its VPN certificate.</string>
     <string name="vpn_section_logs">Runtime logs</string>
 
     <!-- CampusVpnService -->

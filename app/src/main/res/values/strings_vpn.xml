@@ -33,6 +33,15 @@
     <string name="vpn_phase_connected">已连接</string>
     <string name="vpn_phase_stopping">断开中…</string>
     <string name="vpn_phase_error">出错</string>
+    <string name="vpn_section_vpn_switch">VPN 连接</string>
+    <string name="vpn_switch_title">连接校园 VPN</string>
+    <string name="vpn_switch_login_required_hint">需先完成门户登录</string>
+    <string name="vpn_label_password">密码</string>
+    <string name="vpn_save_password">保存密码</string>
+    <string name="vpn_save_password_summary">使用系统密钥库加密保存账号和密码，仅用于门户登录</string>
+    <string name="vpn_auto_login">自动登录</string>
+    <string name="vpn_auto_login_summary">仅用已保存的账号密码自动完成门户登录，不会自动连接 VPN；图形验证码仍需手动输入，输入满 4 位后自动提交</string>
+    <string name="vpn_auto_login_requires_save">需先开启「保存密码」；自动登录不会自动连接 VPN</string>
     <string name="vpn_section_portal_login">门户登录</string>
     <string name="vpn_label_account">账号</string>
     <string name="vpn_label_password_not_saved">密码（不保存）</string>
@@ -47,7 +56,7 @@
     <string name="vpn_label_radius_password">二次认证密码（留空沿用登录密码）</string>
     <string name="vpn_submit_radius">提交二次认证</string>
     <string name="vpn_section_connection_status">连接状态</string>
-    <string name="vpn_internal_ip_suffix">\" · 内网 IP %1$s\"</string>
+    <string name="vpn_internal_ip_suffix"> · 内网 IP %1$s</string>
     <string name="vpn_logged_in">已登录</string>
     <string name="vpn_not_logged_in">未登录</string>
     <string name="vpn_vpn_warning">连接校园 VPN 会调用系统 VPN 授权，并断开当前正在使用的其它 VPN。</string>
@@ -59,6 +68,7 @@
     <string name="vpn_cert_pinned_on_first">首次连接时自动固定</string>
     <string name="vpn_reset_cert_trust">重置证书信任</string>
     <string name="vpn_reset_cert_trust_summary">学校更换服务器证书后重新固定指纹</string>
+    <string name="vpn_cert_explanation">服务器证书用于确认你连接的是学校 VPN 服务器，防止连到仿冒服务器。证书指纹（SHA-256）是该证书的摘要：首次连接时会自动固定（首次信任，TOFU）；之后如果服务器证书发生变化，指纹不一致，应用会拒绝连接以防中间人攻击。只有学校确实更换了 VPN 证书时，才点击「重置证书信任」重新固定。</string>
     <string name="vpn_section_logs">运行日志</string>
 
     <!-- CampusVpnService -->

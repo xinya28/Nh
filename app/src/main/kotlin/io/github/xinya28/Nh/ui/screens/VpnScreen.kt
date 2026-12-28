@@ -57,6 +57,7 @@ import io.github.xinya28.Nh.feature.vpn.CampusVpnService
 import io.github.xinya28.Nh.feature.vpn.VpnCertPinning
 import io.github.xinya28.Nh.feature.vpn.VpnLoginClient
 import io.github.xinya28.Nh.feature.vpn.VpnPhase
+import io.github.xinya28.Nh.feature.vpn.VpnPrefs
 import io.github.xinya28.Nh.feature.vpn.VpnRuntime
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
@@ -72,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button as Button
 import top.yukonga.miuix.kmp.basic.SmallTitle as SmallTitle
@@ -90,8 +92,11 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
  * 校园 VPN：深信服门户登录 + 自实现 L3IP TLS 客户端 + 本应用 VpnService。
- * 界面排版沿用 Miuix 组件范式（SmallTitle + TextField + Card + 底部 TextButton/Button 行）。
- * 账号密码只保存在当前 Compose 内存状态，不落盘、不写日志。
+ * 界面排版沿用 Miuix 组件范式（SmallTitle + SwitchPreference + TextField + Card + TextButton/Button 行）。
+ *
+ * 页面顺序：第一项为 VPN 手动总开关（唯一连接/断开入口），第二项为门户登录。
+ * 「保存密码 / 自动登录」只作用于门户登录：密码经 SecureStrings（Android Keystore AES/GCM）加密保存，
+ * 自动登录只会在填写完图形验证码后自动提交门户登录，不会自动连接 VPN。
  */
 @Composable
 fun VpnScreen(
@@ -104,10 +109,18 @@ fun VpnScreen(
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
 
-    val userState = rememberTextFieldState()
+    val prefs = remember(appContext) { VpnPrefs.get(appContext) }
+    val savedCredentials = remember(prefs) {
+        runCatching { VpnPrefs.loadCredentials(prefs) }.getOrNull()
+    }
+    var savePassword by remember { mutableStateOf(VpnPrefs.isSavePasswordEnabled(prefs)) }
+    var autoLogin by remember { mutableStateOf(VpnPrefs.isAutoLoginEnabled(prefs)) }
+
+    val userState = rememberTextFieldState(initialText = savedCredentials?.account.orEmpty())
     val codeState = rememberTextFieldState()
-    var password by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf(savedCredentials?.password.orEmpty()) }
     var radiusPassword by remember { mutableStateOf("") }
+    var lastAutoCode by remember { mutableStateOf("") }
 
     val loginClient = remember(appContext) { VpnLoginClient(appContext) }
 
@@ -168,6 +181,13 @@ fun VpnScreen(
 
     LaunchedEffect(Unit) { refreshCaptcha() }
 
+    fun persistCredentialsIfPossible() {
+        if (!savePassword) return
+        val u = userState.text.toString().trim()
+        if (u.isEmpty() || password.isEmpty()) return
+        runCatching { VpnPrefs.saveCredentials(prefs, u, password) }
+    }
+
     fun doLogin() {
         if (busy) return
         val user = userState.text.toString().trim()
@@ -198,6 +218,7 @@ fun VpnScreen(
                 if (res.ok) {
                     needRadius = false
                     message = context.getString(R.string.vpn_portal_login_success)
+                    if (savePassword) runCatching { VpnPrefs.saveCredentials(prefs, user, pwd) }
                 } else if (res.needsRadius) {
                     message = context.getString(R.string.vpn_radius_required)
                 } else if (res.needsSms) {
@@ -209,6 +230,30 @@ fun VpnScreen(
             }.onFailure { message = context.getString(R.string.vpn_login_request_failed, it.message ?: "") }
             busy = false
             if (captchaAfter) refreshCaptcha(prompt = false)
+        }
+    }
+
+    // 自动登录：仅在已开启「保存密码 + 自动登录」且有已保存的账号密码时，
+    // 等用户手动输入满 4 位图形验证码后自动提交一次门户登录；绝不自动调用 connect()。
+    val codeText = codeState.text.toString().trim()
+    LaunchedEffect(
+        autoLogin,
+        savePassword,
+        codeText,
+        captchaBitmap,
+        twfid,
+        busy,
+        loggedIn,
+        needRadius,
+        password,
+    ) {
+        if (!autoLogin || !savePassword || busy || loggedIn || needRadius) return@LaunchedEffect
+        val u = userState.text.toString().trim()
+        if (u.isEmpty() || password.isEmpty()) return@LaunchedEffect
+        if (captchaBitmap == null || twfid.isEmpty()) return@LaunchedEffect
+        if (codeText.length == 4 && codeText != lastAutoCode) {
+            lastAutoCode = codeText
+            doLogin()
         }
     }
 
@@ -299,10 +344,16 @@ fun VpnScreen(
         VpnPhase.STOPPING -> stringResource(R.string.vpn_phase_stopping)
         VpnPhase.ERROR -> stringResource(R.string.vpn_phase_error)
     }
-    val canConnect = !busy && loggedIn && twfid.isNotEmpty() &&
-        phase != VpnPhase.CONNECTED && phase != VpnPhase.CONNECTING
-    val canDisconnect = phase == VpnPhase.CONNECTED ||
-        phase == VpnPhase.CONNECTING || phase == VpnPhase.ERROR
+    val switchTransitioning = phase == VpnPhase.CONNECTING || phase == VpnPhase.STOPPING
+    val switchChecked = phase == VpnPhase.CONNECTED || phase == VpnPhase.CONNECTING
+    val switchSummary = buildString {
+        append(phaseText)
+        clientIp?.let { append(stringResource(R.string.vpn_internal_ip_suffix, it)) }
+        if (!loggedIn && !switchTransitioning) {
+            append(" · ")
+            append(stringResource(R.string.vpn_switch_login_required_hint))
+        }
+    }
 
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
@@ -353,10 +404,57 @@ fun VpnScreen(
                 ),
                 overscrollEffect = null,
             ) {
-                // ---------- 门户登录 ----------
+                // ---------- VPN 开关（第一项，唯一连接/断开入口） ----------
+                item(key = "vpn") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(text = stringResource(R.string.vpn_section_vpn_switch), modifier = Modifier.padding(top = 6.dp))
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            SwitchPreference(
+                                startAction = { RowIcon(AppSymbol.Privacy) },
+                                title = stringResource(R.string.vpn_switch_title),
+                                summary = switchSummary,
+                                checked = switchChecked,
+                                enabled = !busy && !switchTransitioning,
+                                onCheckedChange = { want ->
+                                    if (want) connect() else disconnect()
+                                },
+                            )
+                            BasicComponent(
+                                startAction = { RowIcon(AppSymbol.Info) },
+                                title = stringResource(R.string.vpn_section_portal_login),
+                                summary = if (loggedIn) stringResource(R.string.vpn_logged_in) else stringResource(R.string.vpn_not_logged_in),
+                            )
+                        }
+                        WarningCard(
+                            message = stringResource(R.string.vpn_vpn_warning),
+                            level = WarningLevel.Notice,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        )
+                        if (!lastError.isNullOrBlank()) {
+                            WarningCard(
+                                message = stringResource(R.string.vpn_connection_error, lastError.orEmpty()),
+                                level = WarningLevel.Error,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
+                                    .padding(bottom = 12.dp),
+                            )
+                        }
+                    }
+                }
+
+                // ---------- 门户登录（第二项） ----------
                 item(key = "login") {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        SmallTitle(text = stringResource(R.string.vpn_section_portal_login), modifier = Modifier.padding(top = 6.dp))
+                        SmallTitle(text = stringResource(R.string.vpn_section_portal_login))
                         TextField(
                             state = userState,
                             modifier = Modifier
@@ -370,7 +468,7 @@ fun VpnScreen(
                         TextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = stringResource(R.string.vpn_label_password_not_saved),
+                            label = stringResource(R.string.vpn_label_password),
                             useLabelAsPlaceholder = true,
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
@@ -414,6 +512,52 @@ fun VpnScreen(
                                 }
                             },
                         )
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            SwitchPreference(
+                                startAction = { RowIcon(AppSymbol.AuthCheck) },
+                                title = stringResource(R.string.vpn_save_password),
+                                summary = stringResource(R.string.vpn_save_password_summary),
+                                checked = savePassword,
+                                onCheckedChange = { want ->
+                                    savePassword = want
+                                    runCatching { VpnPrefs.setSavePasswordEnabled(prefs, want) }
+                                    if (want) {
+                                        persistCredentialsIfPossible()
+                                    } else {
+                                        autoLogin = false
+                                        lastAutoCode = ""
+                                    }
+                                },
+                            )
+                            SwitchPreference(
+                                startAction = { RowIcon(AppSymbol.Refresh) },
+                                title = stringResource(R.string.vpn_auto_login),
+                                summary = if (savePassword) {
+                                    stringResource(R.string.vpn_auto_login_summary)
+                                } else {
+                                    stringResource(R.string.vpn_auto_login_requires_save)
+                                },
+                                checked = autoLogin && savePassword,
+                                enabled = savePassword,
+                                onCheckedChange = { want ->
+                                    if (!savePassword) {
+                                        autoLogin = false
+                                        runCatching { VpnPrefs.setAutoLoginEnabled(prefs, false) }
+                                        message = context.getString(R.string.vpn_auto_login_requires_save)
+                                    } else {
+                                        autoLogin = want
+                                        lastAutoCode = ""
+                                        runCatching { VpnPrefs.setAutoLoginEnabled(prefs, want) }
+                                        if (want) persistCredentialsIfPossible()
+                                    }
+                                },
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -487,73 +631,6 @@ fun VpnScreen(
                     }
                 }
 
-                // ---------- 连接状态 ----------
-                item(key = "status") {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        SmallTitle(text = stringResource(R.string.vpn_section_connection_status))
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.Privacy) },
-                                title = stringResource(R.string.vpn_section_connection_status),
-                                summary = phaseText + (clientIp?.let { stringResource(R.string.vpn_internal_ip_suffix, it) } ?: ""),
-                            )
-                            BasicComponent(
-                                startAction = { RowIcon(AppSymbol.Info) },
-                                title = stringResource(R.string.vpn_section_portal_login),
-                                summary = if (loggedIn) stringResource(R.string.vpn_logged_in) else stringResource(R.string.vpn_not_logged_in),
-                            )
-                        }
-                        WarningCard(
-                            message = stringResource(R.string.vpn_vpn_warning),
-                            level = WarningLevel.Notice,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        )
-                        if (!lastError.isNullOrBlank()) {
-                            WarningCard(
-                                message = stringResource(R.string.vpn_connection_error, lastError.orEmpty()),
-                                level = WarningLevel.Error,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp)
-                                    .padding(bottom = 12.dp),
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            TextButton(
-                                text = stringResource(R.string.vpn_disconnect),
-                                onClick = { disconnect() },
-                                enabled = canDisconnect,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Button(
-                                onClick = { connect() },
-                                enabled = canConnect,
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = if (phase == VpnPhase.CONNECTING) stringResource(R.string.vpn_phase_connecting) else stringResource(R.string.vpn_connect),
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
-                }
-
                 // ---------- 服务器证书 ----------
                 item(key = "cert") {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -577,6 +654,16 @@ fun VpnScreen(
                                     VpnCertPinning.reset(host)
                                     pinnedFp = null
                                 },
+                            )
+                            Text(
+                                text = stringResource(R.string.vpn_cert_explanation),
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                color = colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 4.dp, bottom = 16.dp),
                             )
                         }
                     }
