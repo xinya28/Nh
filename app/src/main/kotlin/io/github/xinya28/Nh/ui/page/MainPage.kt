@@ -209,6 +209,9 @@ fun MainPage(
 
     var tabRequest by remember { mutableStateOf<Int?>(null) }
     var componentSelection by rememberSaveable { mutableIntStateOf(0) }
+    // 从其它页面（课表 / 校园卡 / 用水码）的「前往登录」进入账号信息时为 true：
+    // 登录流程结束（完成或关闭）后自动返回来源页面，从哪里跳转就回到哪里。
+    var loginFlowActive by remember { mutableStateOf(false) }
     val navCornerRadius = rememberNavSystemCornerRadius()
 
     val swipeDismiss = when {
@@ -269,7 +272,14 @@ fun MainPage(
                         onTabRequestConsumed = { tabRequest = null },
                         componentSelection = componentSelection,
                         onComponentSelectionChanged = { componentSelection = it },
-                        onOpenAccount = { push(HomeRoute.Account) },
+                        onOpenAccount = {
+                            loginFlowActive = false
+                            push(HomeRoute.Account)
+                        },
+                        onOpenLogin = {
+                            loginFlowActive = true
+                            push(HomeRoute.Account)
+                        },
                         onOpenAppearance = { push(HomeRoute.Appearance) },
                         onOpenNotifications = { push(HomeRoute.Notifications) },
                         onOpenPrivacy = { push(HomeRoute.Privacy) },
@@ -292,11 +302,16 @@ fun MainPage(
                 entry<HomeRoute.Account>(swipeDismiss = swipeDismiss) {
                     AccountScreen(
                         state = state,
-                        onBack = { pop() },
+                        onBack = {
+                            loginFlowActive = false
+                            pop()
+                        },
                         onReplayOnboarding = {
+                            loginFlowActive = false
                             popToHome()
                             onReplayOnboarding()
                         },
+                        returnAfterLogin = loginFlowActive,
                     )
                 }
 
@@ -379,6 +394,7 @@ private fun HomeShell(
     componentSelection: Int,
     onComponentSelectionChanged: (Int) -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenLogin: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPrivacy: () -> Unit,
@@ -452,6 +468,7 @@ private fun HomeShell(
 
     // 稳定化的页面回调，避免每次 HomeShell 重组都向子页面传新 lambda。
     val latestOnOpenAccount by rememberUpdatedState(onOpenAccount)
+    val latestOnOpenLogin by rememberUpdatedState(onOpenLogin)
     val latestOnOpenAppearance by rememberUpdatedState(onOpenAppearance)
     val latestOnOpenNotifications by rememberUpdatedState(onOpenNotifications)
     val latestOnOpenPrivacy by rememberUpdatedState(onOpenPrivacy)
@@ -462,6 +479,7 @@ private fun HomeShell(
     val latestOnReplayOnboarding by rememberUpdatedState(onReplayOnboarding)
     val latestOnComponentSelectionChanged by rememberUpdatedState(onComponentSelectionChanged)
     val stableOnOpenAccount: () -> Unit = remember { { latestOnOpenAccount() } }
+    val stableOnOpenLogin: () -> Unit = remember { { latestOnOpenLogin() } }
     val stableOnOpenAppearance: () -> Unit = remember { { latestOnOpenAppearance() } }
     val stableOnOpenNotifications: () -> Unit = remember { { latestOnOpenNotifications() } }
     val stableOnOpenPrivacy: () -> Unit = remember { { latestOnOpenPrivacy() } }
@@ -649,14 +667,14 @@ private fun HomeShell(
                                         bottomContentPadding = navInnerPadding,
                                         pickerOpen = electricPickerOpen,
                                         onPickerVisibilityChanged = onPickerVisibilityChanged,
-                                        onOpenLogin = stableOnOpenAccount,
+                                        onOpenLogin = stableOnOpenLogin,
                                     )
                                     BottomBarDestination.Schedule -> ScheduleScreen(
                                         scrollBehavior = null,
                                         topContentPadding = 0.dp,
                                         bottomContentPadding = navInnerPadding,
                                         onOpenSettings = openSettingsTab,
-                                        onOpenLogin = stableOnOpenAccount,
+                                        onOpenLogin = stableOnOpenLogin,
                                     )
                                     BottomBarDestination.Settings -> SettingsScreen(
                                         state = state,

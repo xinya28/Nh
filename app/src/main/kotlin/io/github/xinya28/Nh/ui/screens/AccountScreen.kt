@@ -81,6 +81,8 @@ fun AccountScreen(
     state: AppState,
     onBack: () -> Unit,
     onReplayOnboarding: () -> Unit,
+    /** 从其它页面的「前往登录」跳转而来：登录流程结束（完成或关闭）后自动返回来源页。 */
+    returnAfterLogin: Boolean = false,
 ) {
     val context = LocalContext.current
     val boundLabel = stringResource(R.string.stg_bound)
@@ -356,9 +358,14 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 cardController.state.error.orEmpty()
                             else -> context.getString(R.string.stg_login_partial_feedback)
                         }
+                        // 从其它页面的「前往登录」进入时，登录流程结束后自动回到来源页面。
+                        if (returnAfterLogin) onBack()
                     }
                 },
-                onDismiss = { showLogin = false },
+                onDismiss = {
+                    showLogin = false
+                    if (returnAfterLogin) onBack()
+                },
             )
         }
     }

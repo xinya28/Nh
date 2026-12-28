@@ -113,7 +113,7 @@ io/github/xinya28/Nh/
 - **关于页**：`BgEffectBackground` / `GlassCard` / `MilletSmallTopAppBar` / `contentScrolledSignal`，含系统与环境、内容与许可、开源地址与隐私说明子页。
 - **首页（DashboardScreen）**：StatusHeroCard（账号状态→账号信息）→ 两张 DataSummaryCard（今日课程→课程表 Tab / 用水码→组件-用水码）→ 宿舍电表、校园卡（→组件对应子页）→ 接口配置（→接口设置页）、设备型号（`AboutPhoneUtils.getDeviceModel()`）、关于 Nh（→设置 Tab 并打开关于页）；支持 `PullToRefresh` 与前台自动刷新；电费经 `ElectricRepository.refreshIfStale`。
 - **课表（ScheduleScreen）**：自绘 7 列周视图网格、课程卡片、周次切换（Nexio 风格，不用通用组件替代）；未登录/会话过期时仅提示并跳转「设置 → 账号 → 账号信息」，页面内不再提供登录弹窗。
-- **统一认证登录入口**：全应用唯一登录入口在「设置 → 账号 → 账号信息」的「登录状态」分组（`stg_unified_login_title`），点击弹出 `UnifiedAuthWebViewDialog(mode = AuthWebMode.Combined)`，同一 WebView/CAS 会话一次完成校园卡 + 课表两个服务登录（先跑校园卡 probe 取 etToken/AccNum，再跳到课表 service 取 Cookie，15s 超时兜底仅回校园卡结果）；已登录时同一行用于重新登录，退出登录仍在「其它操作」。课表页、校园卡页、用水码页、OOBE 只提示并跳转账号信息，不再各自提供登录操作。
+- **统一认证登录入口**：全应用唯一登录入口在「设置 → 账号 → 账号信息」的「登录状态」分组（`stg_unified_login_title`），点击弹出 `UnifiedAuthWebViewDialog(mode = AuthWebMode.Combined)`，同一 WebView/CAS 会话一次完成校园卡 + 课表两个服务登录（先跑校园卡 probe 取 etToken/AccNum，再跳到课表 service 取 Cookie，15s 超时兜底仅回校园卡结果）；已登录时同一行用于重新登录，退出登录仍在「其它操作」。课表页、校园卡页、用水码页、OOBE 只提示并跳转账号信息，不再各自提供登录操作。从其它页面的「前往登录」跳转到账号信息时（`loginFlowActive`），登录弹窗关闭或完成后自动返回来源页面；从设置正常进入账号信息则停留在本页。
 - **Nh 专有能力**：课表自绘网格、电费逐级下拉、桌面小组件、`SecureScreen` 防截屏、敏感剪贴板标记、校园 VPN、调试页（release 为诊断日志页）。
 - **电费选宿舍**：`OverlayDropdownPreference` 逐级下拉——公寓（仙林默认 / 随园）→ 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号，按拼音排序，L1/L2 自动解析与单项跳过，选定后「添加并查询电量」保存。
 - **网络**：多数接口仅校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 仅为校园域名与 `202.119.107.126` 放行明文。
