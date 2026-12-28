@@ -1,47 +1,90 @@
 package io.github.xinya28.Nh.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.invisibleToUser
-import androidx.compose.ui.zIndex
-import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
+import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.util.SecureScreenWhenSettled
+import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
+import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.SinkFeedback
+import top.yukonga.miuix.kmp.utils.pressable
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
- * 组件 Tab：顶栏 + 分段式分页（校园卡 / 宿舍电表 / 用水码）。
+ * 组件分类入口页真实规格来源（HyperOS 3 / com.android.settings）：
+ * - 图标：`res/drawable/ic_battery_settings.xml`、`res/drawable/ic_settings_nfc_payment.xml` 等，
+ *   统一为 28×28dp 自包含 vector：第一层整块超椭圆底色，第二层 `#FFFFFF` glyph；
+ *   主色板日夜相同：蓝 `#3482FF`、绿 `#1DCD3A`（无 night 变体）。
+ * - 行布局：`miuix_preference_settings_main_layout.xml`，minHeight 56dp，上下 padding 14dp，
+ *   paddingStart 13dp / paddingEnd 16dp；图标容器 34dp（28dp 图标居中），图标与标题间距 13dp；
+ *   标题 17sp Medium；右侧 chevron 10×16dp（`miuix_appcompat_intent_arrow_right`），
+ *   颜色取 octonary（onSurface 约 30% alpha）；同行无分隔线。
+ * - 卡片组：圆角 20dp，水平 margin 12dp，上下 margin 6dp。
+ */
+/**
+ * 组件 Tab：小米 HyperOS 设置风格「分类入口页 → 子页面」。
  *
- * - 顶栏与分段条由本页统一提供；[pickerOpen] 为 true 时隐藏，让电费页的选宿舍
+ * - [selected] = -1：组件分类列表页（大标题「组件」+ 单张圆角卡片三行入口）。
+ * - [selected] = 0/1/2：对应组件子页（校园卡 / 宿舍电表 / 用水码），顶栏为二级页样式
+ *   （返回按钮回到分类列表页），系统返回键同样先回到分类列表。
+ * - 顶栏由本页统一提供；[pickerOpen] 为 true 时隐藏，让电费页的选宿舍
  *   PickerScreen（自带 Scaffold 顶栏）铺满整屏。
  * - 防截屏由本页按外层 Pager 是否停稳统一控制，嵌入的子页不再各自切换 FLAG_SECURE。
  */
@@ -64,14 +107,33 @@ fun ComponentsScreen(
     val hostActiveState = LocalScreenActive.current
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
-    val fallbackTabBackdrop = rememberLayerBackdrop()
     val blurActive = backdrop != null
+    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val title = stringResource(R.string.main_components_title)
+    val subPage = selected in 0..2
+
+    // 分类列表页独立的滚动状态（大标题折叠跟随列表滚动）。
+    val listScrollBehavior = MiuixScrollBehavior()
+    val listScrollState = rememberScrollState()
+
     val activeScrollBehavior = when (selected) {
         0 -> cardScrollBehavior
         1 -> electricScrollBehavior
-        else -> waterScrollBehavior
+        2 -> waterScrollBehavior
+        else -> listScrollBehavior
     }
-    val title = stringResource(R.string.main_components_title)
+    val componentTitle = when (selected) {
+        0 -> stringResource(R.string.main_component_card)
+        1 -> stringResource(R.string.main_component_electricity)
+        else -> stringResource(R.string.main_component_water)
+    }
+
+    // 子页按返回键先回到分类列表页（不能影响其它 Tab 与选宿舍 Picker 的返回）。
+    // 仅在组件 Tab 活跃且处于子页时启用；后组合的 BackHandler 优先级更高，
+    // pickerOpen 时交由 ElectricityScreen 自己的 BackHandler 处理逐级返回。
+    BackHandler(enabled = subPage && !pickerOpen && hostActiveState.value) {
+        onSelect(-1)
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -79,37 +141,32 @@ fun ComponentsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (!pickerOpen) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    BlurredBar(backdrop = backdrop, blurActive = blurActive) {
+                BlurredBar(backdrop = backdrop, blurActive = blurActive) {
+                    if (subPage) {
+                        // 二级页顶栏：返回按钮 + 组件名称小标题。
+                        MilletTopAppBar(
+                            title = componentTitle,
+                            color = barColor,
+                            scrollBehavior = activeScrollBehavior,
+                            contentScrolledSignal = { activeScrollBehavior.state.collapsedFraction > 0f },
+                            navigationIcon = {
+                                BarIconButton(
+                                    icon = AppSymbol.Back,
+                                    contentDescription = stringResource(R.string.stg_back),
+                                    onClick = { onSelect(-1) },
+                                )
+                            },
+                        )
+                    } else {
+                        // 分类列表根页顶栏：大标题「组件」，无返回按钮（与设置 Tab 根页一致）。
                         MilletTopAppBar(
                             title = title,
                             largeTitle = title,
-                            color = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface,
-                            scrollBehavior = activeScrollBehavior,
-                            contentScrolledSignal = { activeScrollBehavior.state.collapsedFraction > 0f },
+                            color = barColor,
+                            scrollBehavior = listScrollBehavior,
+                            contentScrolledSignal = { listScrollState.value > 0 },
                         )
                     }
-                    GlassSegmentedTabRow(
-                        tabs = listOf(
-                            stringResource(R.string.main_component_card),
-                            stringResource(R.string.main_component_electricity),
-                            stringResource(R.string.main_component_water),
-                        ),
-                        selectedIndex = selected,
-                        onSelect = onSelect,
-                        backdrop = backdrop ?: fallbackTabBackdrop,
-                        // 模糊开：玻璃轨道；模糊关：onSurface 半透明实心轨道。
-                        surfaceAlpha = if (enableBlur) 1f else 0f,
-                        trackColor = if (enableBlur) {
-                            GlassSegmentedTabRowDefaults.restingTrackColor()
-                        } else {
-                            MiuixTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 4.dp, bottom = 8.dp),
-                    )
                 }
             }
         },
@@ -120,8 +177,8 @@ fun ComponentsScreen(
                 .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
         ) {
             val contentTopPadding = padding.calculateTopPadding()
-            // 三个分段子页常驻组合：把切换分段时的整页组合/测量挪出首帧，
-            // 非当前分段透明度置 0、清空语义并吞掉指针事件，且通过 LocalScreenActive 停掉加载/轮询。
+            // 三个子页常驻组合：把切换时的整页组合/测量挪出首帧，非当前子页透明度置 0、
+            // 清空语义并吞掉指针事件，且通过 LocalScreenActive 停掉加载/轮询。
             val cardActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 0 } }
             val electricActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 1 } }
             val waterActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 2 } }
@@ -154,7 +211,127 @@ fun ComponentsScreen(
                     bottomContentPadding = bottomContentPadding,
                 )
             }
+            if (!subPage) {
+                // 分类列表页后组合并绘制在隐藏子页之上，保证点击与语义都落在列表上。
+                ComponentCategoryList(
+                    topPadding = contentTopPadding,
+                    bottomPadding = bottomContentPadding,
+                    scrollState = listScrollState,
+                    scrollBehavior = listScrollBehavior,
+                    onOpen = onSelect,
+                )
+            }
         }
+    }
+}
+
+/** 组件分类列表页：小米 HyperOS 3 设置风格分类卡片 + 三行入口。 */
+@Composable
+private fun ComponentCategoryList(
+    topPadding: Dp,
+    bottomPadding: Dp,
+    scrollState: ScrollState,
+    scrollBehavior: ScrollBehavior,
+    onOpen: (Int) -> Unit,
+) {
+    val tailPadding = if (bottomPadding > 0.dp) {
+        bottomPadding + 24.dp
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+            WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() +
+            24.dp
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .scrollEndHaptic()
+            .overScrollTopAppBar(scrollBehavior)
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .verticalScroll(scrollState, overscrollEffect = null)
+            .padding(top = topPadding),
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(top = 6.dp, bottom = 6.dp),
+            cornerRadius = 20.dp,
+        ) {
+            ComponentEntryRow(
+                title = stringResource(R.string.main_component_card),
+                icon = AppSymbol.CampusCardSettings,
+                onClick = { onOpen(0) },
+            )
+            ComponentEntryRow(
+                title = stringResource(R.string.main_component_electricity),
+                icon = AppSymbol.ElectricitySettings,
+                onClick = { onOpen(1) },
+            )
+            ComponentEntryRow(
+                title = stringResource(R.string.main_component_water),
+                icon = AppSymbol.WaterSettings,
+                onClick = { onOpen(2) },
+            )
+        }
+        Spacer(Modifier.height(tailPadding))
+    }
+}
+
+private val EntrySinkFeedback = SinkFeedback()
+
+@Composable
+private fun ComponentEntryRow(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val indication = LocalIndication.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(
+                interactionSource = interactionSource,
+                indication = EntrySinkFeedback,
+                delay = null,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = indication,
+                onClick = onClick,
+            )
+            .heightIn(min = 56.dp)
+            .padding(start = 13.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.size(34.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.Unspecified,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Spacer(Modifier.width(13.dp))
+        Text(
+            text = title,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            imageVector = AppSymbol.SettingsArrow,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+            modifier = Modifier.size(width = 10.dp, height = 16.dp),
+        )
     }
 }
 

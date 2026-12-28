@@ -19,12 +19,19 @@ import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import io.github.xinya28.Nh.ui.component.XMilletIcons
 
 /** Miuix Symbol 图标的 ImageVector 封装（供 NavigationBar / Icon 使用）。 */
 object AppSymbol {
     val Schedule: ImageVector by lazy { MiuixIcons.Symbol.BookCourseSchedule.toImageVector() }
     val CampusCard: ImageVector by lazy { MiuixIcons.Symbol.BankCard.toImageVector() }
     val Electricity: ImageVector by lazy { MiuixIcons.Symbol.Power.toImageVector() }
+    val Water: ImageVector by lazy { XMilletIcons.WaterDrop }
+    /** 组件分类入口页专用：HyperOS 3 设置 28dp 自包含彩色分类图标（不改动其它页面的 BankCard / Power 语义）。 */
+    val CampusCardSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsNfcPayment }
+    val ElectricitySettings: ImageVector by lazy { XMilletIcons.HyperosSettingsBattery }
+    val WaterSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsWater }
+    val SettingsArrow: ImageVector by lazy { XMilletIcons.HyperosSettingsArrowRight }
     val Wallet: ImageVector by lazy { MiuixIcons.Symbol.Wallet.toImageVector() }
     val Settings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
     val Info: ImageVector by lazy { MiuixIcons.Symbol.Info.toImageVector() }

@@ -44,6 +44,14 @@
     <string name="home_device_model">设备型号</string>
     <string name="home_about_nh">关于 Nh</string>
     <string name="home_about_nh_summary">版本信息 · 开源许可 · 开源地址</string>
+    <string name="home_qr_pull_hint">继续下拉显示校园码</string>
+    <string name="home_qr_pull_release_hint">松手显示校园码</string>
+    <string name="home_qr_pull_need_login">登录后显示校园码</string>
+    <string name="home_qr_pull_not_configured">请先配置校园卡接口</string>
+    <string name="home_qr_not_configured_desc">请先在「设置 → 接口配置」完成校园卡接口配置</string>
+    <string name="home_qr_login_button">前往登录</string>
+    <string name="home_qr_go_api">前往设置</string>
+    <string name="home_qr_close">关闭</string>
 
     <!-- 接口设置 -->
     <string name="api_title">接口设置</string>

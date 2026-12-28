@@ -2,7 +2,17 @@ package io.github.xinya28.Nh.ui.screens
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +22,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,22 +36,38 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.electric.ElectricRepository
@@ -58,22 +90,27 @@ import io.github.xinya28.Nh.ui.component.StatusHeroCard
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.AboutPhoneUtils
+import io.github.xinya28.Nh.ui.util.SecureScreen
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.math.abs
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
@@ -81,6 +118,15 @@ import io.github.xinya28.Nh.ui.util.LocalScreenActive
 /** 首页自动刷新：定时检查各数据源是否过期（校园卡 10 分钟内不重复请求；电费 6 小时；课表 12 小时）。 */
 private const val HOME_REFRESH_INTERVAL_MS = 60_000L
 private const val CARD_AUTO_REFRESH_MAX_AGE_MS = 10 * 60_000L
+
+/** 首页下拉显示校园码：松手触发的有效下拉距离阈值（已按阻尼系数折算后的距离）。 */
+private val HOME_PULL_QR_THRESHOLD = 130.dp
+
+/** 下拉距离阻尼系数：手指实际下滑距离折算为内容下移 / 有效下拉距离的比例。 */
+private const val HOME_PULL_DAMPING = 0.55f
+
+/** 下拉预览出现时刷新二维码的节流间隔（与校园码页 10s 节流一致，避免每帧 / 反复下拉重复请求）。 */
+private const val HOME_PULL_QR_REFRESH_THROTTLE_MS = 10_000L
 
 /**
  * 统一刷新首页四类数据：
@@ -288,7 +334,8 @@ private fun WaterCodeCard(
  * - 两张并排 DataSummaryCard（今日课程·当前正在上的课程 / 用水码）；
  * - Card + BasicComponent（宿舍电费、校园卡余额，无右侧箭头、整行可点击）；
  * - Card + BasicComponent（接口配置、版本，无右侧箭头）；
- * - 支持下拉刷新（Miuix PullToRefresh）与前台自动刷新（首次进入 / 回到前台 / 每 60 秒检查）。
+ * - 列表在顶部时下拉显示一卡通校园码（下拉过程逐渐露出预览，松手超过阈值弹出校园码弹层），
+ *   同时保留前台自动刷新（首次进入 / 回到前台 / 每 60 秒检查）。
  */
 @Composable
 fun DashboardScreen(
@@ -348,17 +395,34 @@ fun DashboardScreen(
     }
     val room = remember(electricRevision) { electricStore.selectedRoom() }
 
-    // 下拉刷新
-    var refreshing by remember { mutableStateOf(false) }
-    val pullToRefreshState = rememberPullToRefreshState()
-    fun manualRefresh() {
-        if (refreshing) return
-        refreshing = true
-        scope.launch {
-            try {
-                refreshHomeData(appContext, force = true)
-            } finally {
-                refreshing = false
+    // 下拉显示校园码：不再用手势手动刷新数据（数据仍由下方自动刷新维护）。
+    // pullPxState 仅在绘制层（graphicsLayer）读取，避免下拉每帧重组整页。
+    val listState = rememberLazyListState()
+    val pullPxState = remember { mutableFloatStateOf(0f) }
+    val pullResetJobState = remember { mutableStateOf<Job?>(null) }
+    val pullPreviewVisibleState = remember { mutableStateOf(false) }
+    val pullArmedState = remember { mutableStateOf(false) }
+    val showQrOverlayState = remember { mutableStateOf(false) }
+    val showQrOverlay by showQrOverlayState
+    var lastPullQrRefreshMs by remember { mutableLongStateOf(0L) }
+    val density = LocalDensity.current
+    val pullThresholdPx = remember(density) { with(density) { HOME_PULL_QR_THRESHOLD.toPx() } }
+    val overlayVisibleState = rememberUpdatedState(showQrOverlay)
+    val cardConfiguredState = rememberUpdatedState(cardConfigured)
+    val cardLoggedInState = rememberUpdatedState(cardState.loggedIn)
+    val surfaceColor = MiuixTheme.colorScheme.surface
+
+    // 弹层显示期间防截屏 / 录屏
+    SecureScreen(enabled = showQrOverlay)
+
+    // 校园码弹层：显示期间立即强制刷新一次，并在前台 STARTED 下每 60 秒刷新；关闭或离开自动取消。
+    LaunchedEffect(showQrOverlay, cardConfigured, cardState.loggedIn, lifecycleOwner) {
+        if (!showQrOverlay || !cardConfigured || !cardState.loggedIn) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            cardController.refreshQr(force = true)
+            while (true) {
+                delay(60_000L)
+                cardController.refreshQr()
             }
         }
     }
@@ -461,14 +525,99 @@ fun DashboardScreen(
     val openAbout: () -> Unit = remember { { latestOpenAbout.value() } }
     val openWater: () -> Unit = remember { { latestOpenWater.value() } }
 
-    PullToRefresh(
-        isRefreshing = refreshing,
-        onRefresh = { manualRefresh() },
-        modifier = Modifier.fillMaxSize(),
-        pullToRefreshState = pullToRefreshState,
-        contentPadding = contentPadding,
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(surfaceColor)) {
+        // 背景层：下拉过程中逐渐露出的校园码预览（仅可见时组合，状态只在叶子读取）
+        HomePullQrPreview(
+            visibleState = pullPreviewVisibleState,
+            armedState = pullArmedState,
+            pullPxState = pullPxState,
+            topPadding = topContentPadding,
+            cardConfigured = cardConfigured,
+            cardController = cardController,
+            thresholdPx = pullThresholdPx,
+            onRefresh = { scope.launch { cardController.refreshQr(force = true) } },
+        )
+
+        // 前景层：随下拉整体下移，本身保持透明，让背后根底色之上的校园码预览露出
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationY = pullPxState.floatValue }
+                .pointerInput(Unit) {
+                    val touchSlop = viewConfiguration.touchSlop
+                    val threshold = HOME_PULL_QR_THRESHOLD.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        // 仅页面激活且弹层未显示时响应
+                        if (!screenActiveState.value || overlayVisibleState.value) {
+                            return@awaitEachGesture
+                        }
+                        var started = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val dy = change.position.y - down.position.y
+                            val dx = change.position.x - down.position.x
+                            if (!started) {
+                                if (dy > touchSlop && dy > abs(dx)) {
+                                    // 仅在列表处于顶部时接管向下拖拽，普通滚动 / 点击不被拦截
+                                    if (listState.firstVisibleItemIndex != 0 ||
+                                        listState.firstVisibleItemScrollOffset != 0
+                                    ) break
+                                    started = true
+                                    pullResetJobState.value?.cancel()
+                                    pullResetJobState.value = null
+                                    pullArmedState.value = false
+                                    pullPreviewVisibleState.value = true
+                                    val now = System.currentTimeMillis()
+                                    if (cardConfiguredState.value &&
+                                        cardLoggedInState.value &&
+                                        now - lastPullQrRefreshMs >= HOME_PULL_QR_REFRESH_THROTTLE_MS
+                                    ) {
+                                        lastPullQrRefreshMs = now
+                                        scope.launch { cardController.refreshQr(force = true) }
+                                    }
+                                } else if (dy < -touchSlop || abs(dx) > touchSlop) {
+                                    // 向上滚动或横向滑动：不接管
+                                    break
+                                }
+                            }
+                            if (started) {
+                                change.consume()
+                                val damped = (dy - touchSlop).coerceAtLeast(0f) * HOME_PULL_DAMPING
+                                pullPxState.floatValue = damped
+                                val armed = damped >= threshold
+                                if (armed != pullArmedState.value) pullArmedState.value = armed
+                            }
+                        }
+                        if (started) {
+                            val triggered = pullPxState.floatValue >= threshold
+                            // 不阻塞手势循环：在独立协程里回弹 / 复位后再打开弹层
+                            pullResetJobState.value?.cancel()
+                            pullResetJobState.value = scope.launch {
+                                animate(
+                                    initialValue = pullPxState.floatValue,
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                ) { value, _ -> pullPxState.floatValue = value }
+                                pullPxState.floatValue = 0f
+                                pullArmedState.value = false
+                                pullPreviewVisibleState.value = false
+                                if (triggered) showQrOverlayState.value = true
+                            }
+                        }
+                    }
+                },
+        ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .scrollEndHaptic()
@@ -610,5 +759,263 @@ fun DashboardScreen(
                 }
             }
         }
+        }
+
+        // 弹层：覆盖主页的校园码展示（点遮罩 / 关闭按钮 / 返回键关闭）
+        if (showQrOverlay) {
+            HomeCampusCodeOverlay(
+                controller = cardController,
+                cardConfigured = cardConfigured,
+                onDismiss = { showQrOverlayState.value = false },
+                onLogin = {
+                    showQrOverlayState.value = false
+                    openAccount()
+                },
+                onOpenApi = {
+                    showQrOverlayState.value = false
+                    openApi()
+                },
+            )
+        }
     }
+}
+
+/**
+ * 首页下拉过程中的校园码预览层：
+ * - 仅在 [visibleState] 为 true 时组合，避免常驻开销；
+ * - 透明度与缩放只在 graphicsLayer 绘制层读取 [pullPxState]，下拉每帧不触发重组；
+ * - 提示文案依据 [armedState]（是否达到阈值）只在跨阈值时重组。
+ */
+@Composable
+private fun HomePullQrPreview(
+    visibleState: State<Boolean>,
+    armedState: State<Boolean>,
+    pullPxState: State<Float>,
+    topPadding: Dp,
+    cardConfigured: Boolean,
+    cardController: CardController,
+    thresholdPx: Float,
+    onRefresh: () -> Unit,
+) {
+    if (!visibleState.value) return
+    val cardState = cardController.state
+    val qr = cardController.qrState
+    val scheme = MiuixTheme.colorScheme
+    val cardLoggedIn = cardConfigured && cardState.loggedIn
+    val hint = when {
+        !cardConfigured -> stringResource(R.string.home_qr_pull_not_configured)
+        !cardLoggedIn -> stringResource(R.string.home_qr_pull_need_login)
+        armedState.value -> stringResource(R.string.home_qr_pull_release_hint)
+        else -> stringResource(R.string.home_qr_pull_hint)
+    }
+    val topPaddingPx = with(LocalDensity.current) { topPadding.toPx() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithContent {
+                val bottom = topPaddingPx + pullPxState.value
+                if (bottom > 0f) {
+                    clipRect(right = size.width, bottom = bottom.coerceAtMost(size.height)) {
+                        this@drawWithContent.drawContent()
+                    }
+                }
+            },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = topPadding + 8.dp)
+            .graphicsLayer {
+                alpha = (pullPxState.value / (thresholdPx * 0.7f)).coerceIn(0f, 1f)
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = hint,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = scheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center,
+        )
+        if (cardLoggedIn) {
+            Box(
+                modifier = Modifier
+                    .width(300.dp)
+                    .graphicsLayer {
+                        val progress = (pullPxState.value / thresholdPx).coerceIn(0f, 1f)
+                        val scale = 0.55f + 0.35f * progress
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                CampusQrCard(
+                    code = qr.code,
+                    loading = qr.loading,
+                    error = qr.error,
+                    onRefresh = onRefresh,
+                )
+            }
+        }
+    }
+    }
+}
+
+/**
+ * 校园码弹层：页内遮罩 + 居中 Miuix Card（Miuix OverlayDialog 真机不显示，沿用项目内页内遮罩做法）。
+ * - 已配置且已登录：展示 [CampusQrCard]（每分钟轮询由 DashboardScreen 的副作用驱动）；
+ * - 未登录：提示「登录后显示校园码」+「前往登录」；
+ * - 未配置：提示先完成接口配置 +「前往设置」；
+ * - 点击遮罩 / 关闭按钮 / 返回键关闭。
+ */
+@Composable
+private fun HomeCampusCodeOverlay(
+    controller: CardController,
+    cardConfigured: Boolean,
+    onDismiss: () -> Unit,
+    onLogin: () -> Unit,
+    onOpenApi: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val maskInteraction = remember { MutableInteractionSource() }
+    val cardInteraction = remember { MutableInteractionSource() }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = maskInteraction,
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Card(
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = cardInteraction,
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.card_campus_code),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                HomeCampusCodeOverlayBody(
+                    controller = controller,
+                    cardConfigured = cardConfigured,
+                    onLogin = onLogin,
+                    onOpenApi = onOpenApi,
+                )
+                TextButton(
+                    text = stringResource(R.string.home_qr_close),
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+                }
+            }
+        }
+    }
+}
+
+/** 仅该叶子读取校园卡状态与二维码状态，二维码刷新只重组弹层内容。 */
+@Composable
+private fun HomeCampusCodeOverlayBody(
+    controller: CardController,
+    cardConfigured: Boolean,
+    onLogin: () -> Unit,
+    onOpenApi: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    if (!cardConfigured) {
+        Text(
+            text = stringResource(R.string.home_qr_not_configured_desc),
+            fontSize = 14.sp,
+            color = scheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            onClick = onOpenApi,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            cornerRadius = 16.dp,
+            colors = ButtonDefaults.buttonColors(
+                color = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.home_qr_go_api),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        return
+    }
+    val cardState = controller.state
+    if (!cardState.loggedIn) {
+        Text(
+            text = stringResource(R.string.home_qr_pull_need_login),
+            fontSize = 14.sp,
+            color = scheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            onClick = onLogin,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            cornerRadius = 16.dp,
+            colors = ButtonDefaults.buttonColors(
+                color = scheme.primary,
+                contentColor = scheme.onPrimary,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.home_qr_login_button),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        return
+    }
+    val qr = controller.qrState
+    CampusQrCard(
+        code = qr.code,
+        loading = qr.loading,
+        error = qr.error,
+        onRefresh = { scope.launch { controller.refreshQr(force = true) } },
+    )
 }

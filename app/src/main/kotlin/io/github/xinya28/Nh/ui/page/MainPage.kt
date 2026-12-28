@@ -208,7 +208,9 @@ fun MainPage(
     }
 
     var tabRequest by remember { mutableStateOf<Int?>(null) }
-    var componentSelection by rememberSaveable { mutableIntStateOf(0) }
+    // 组件 Tab 选中项：-1 = 组件分类列表页（默认），0/1/2 = 校园卡 / 宿舍电表 / 用水码子页。
+    // 旧版本保存的 0/1/2 仍表示对应组件子页，语义兼容。
+    var componentSelection by rememberSaveable { mutableIntStateOf(-1) }
     // 从其它页面（课表 / 校园卡 / 用水码）的「前往登录」进入账号信息时为 true：
     // 登录流程结束（完成或关闭）后自动返回来源页面，从哪里跳转就回到哪里。
     var loginFlowActive by remember { mutableStateOf(false) }

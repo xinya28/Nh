@@ -44,6 +44,14 @@
     <string name="home_device_model">Device model</string>
     <string name="home_about_nh">About NNU Helper</string>
     <string name="home_about_nh_summary">Version info · Open-source licenses · Repository</string>
+    <string name="home_qr_pull_hint">Keep pulling to show campus code</string>
+    <string name="home_qr_pull_release_hint">Release to show campus code</string>
+    <string name="home_qr_pull_need_login">Sign in to show campus code</string>
+    <string name="home_qr_pull_not_configured">Configure the campus card API first</string>
+    <string name="home_qr_not_configured_desc">Configure the campus card API in Settings → API configuration first</string>
+    <string name="home_qr_login_button">Sign in</string>
+    <string name="home_qr_go_api">Open settings</string>
+    <string name="home_qr_close">Close</string>
 
     <!-- API settings -->
     <string name="api_title">API settings</string>
