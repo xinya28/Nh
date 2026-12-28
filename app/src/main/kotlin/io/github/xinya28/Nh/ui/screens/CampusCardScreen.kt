@@ -87,6 +87,7 @@ import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
 
 /**
  * 校园卡页：
@@ -364,14 +365,17 @@ private fun CampusSettledEffects(
     qrExpanded: Boolean,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val sectionActiveState = LocalScreenActive.current
+    val sectionActive = sectionActiveState.value
     val settled by rememberSettledOnPage(pagerState, pagerPage)
-    LaunchedEffect(configured, settled) {
-        if (!settled) return@LaunchedEffect
+    val active = settled && sectionActive
+    LaunchedEffect(configured, active) {
+        if (!active) return@LaunchedEffect
         controller.refreshConfig()
         if (configured) controller.start()
     }
-    LaunchedEffect(configured, loggedIn, settled, qrExpanded, lifecycleOwner) {
-        if (!configured || !loggedIn || !settled || !qrExpanded) return@LaunchedEffect
+    LaunchedEffect(configured, loggedIn, active, qrExpanded, lifecycleOwner) {
+        if (!configured || !loggedIn || !active || !qrExpanded) return@LaunchedEffect
         // 仅在前台 STARTED、已登录且校园码区块展开时轮询；
         // 展开时立即强制刷新一次（绕过 10s 节流），之后每分钟刷新，收起或离页自动取消。
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {

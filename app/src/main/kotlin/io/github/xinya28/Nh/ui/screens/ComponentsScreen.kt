@@ -8,6 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.zIndex
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -50,6 +61,7 @@ fun ComponentsScreen(
 ) {
     SecureScreenWhenSettled(pagerState, pagerPage, enabled = true)
 
+    val hostActiveState = LocalScreenActive.current
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
     val fallbackTabBackdrop = rememberLayerBackdrop()
@@ -108,8 +120,13 @@ fun ComponentsScreen(
                 .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
         ) {
             val contentTopPadding = padding.calculateTopPadding()
-            when (selected) {
-                0 -> CampusCardScreen(
+            // 三个分段子页常驻组合：把切换分段时的整页组合/测量挪出首帧，
+            // 非当前分段透明度置 0、清空语义并吞掉指针事件，且通过 LocalScreenActive 停掉加载/轮询。
+            val cardActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 0 } }
+            val electricActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 1 } }
+            val waterActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 2 } }
+            SegmentHost(activeState = cardActive, front = selected == 0) {
+                CampusCardScreen(
                     scrollBehavior = cardScrollBehavior,
                     topContentPadding = contentTopPadding,
                     bottomContentPadding = bottomContentPadding,
@@ -117,13 +134,17 @@ fun ComponentsScreen(
                     pagerPage = pagerPage,
                     embedded = true,
                 )
-                1 -> ElectricityScreen(
+            }
+            SegmentHost(activeState = electricActive, front = selected == 1) {
+                ElectricityScreen(
                     scrollBehavior = electricScrollBehavior,
                     topContentPadding = contentTopPadding,
                     bottomContentPadding = bottomContentPadding,
                     onPickerVisibilityChanged = onPickerVisibilityChanged,
                 )
-                else -> WaterCodeScreen(
+            }
+            SegmentHost(activeState = waterActive, front = selected == 2) {
+                WaterCodeScreen(
                     onBack = {},
                     onOpenCampusCard = onOpenCampusCard,
                     embedded = true,
@@ -132,6 +153,36 @@ fun ComponentsScreen(
                     bottomContentPadding = bottomContentPadding,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SegmentHost(
+    activeState: State<Boolean>,
+    front: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val active = activeState.value
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(if (front) 1f else 0f)
+            .graphicsLayer { alpha = if (active) 1f else 0f }
+            .then(if (active) Modifier else Modifier.clearAndSetSemantics { invisibleToUser() })
+            .then(
+                if (active) Modifier
+                else Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    }
+                },
+            ),
+    ) {
+        CompositionLocalProvider(LocalScreenActive provides activeState) {
+            content()
         }
     }
 }

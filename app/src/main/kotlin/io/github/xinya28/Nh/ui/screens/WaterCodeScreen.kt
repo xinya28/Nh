@@ -76,6 +76,8 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import androidx.compose.runtime.snapshotFlow
 
 /** 把剩余秒数格式化为 天/时:分:秒。 */
 internal fun formatWaterRemain(remainSec: Long): String {
@@ -130,12 +132,15 @@ fun WaterCodeScreen(
     }
     val context = LocalContext.current
     val state by WaterCodeController.state.collectAsState()
+    val screenActiveState = LocalScreenActive.current
     // 低开销时钟：只在页面 RESUMED 时每整秒更新，且只让倒计时文本/过期判定读取
-    val ticker = rememberTickerMillis(1000L)
+    val ticker = rememberTickerMillis(1000L) { screenActiveState.value }
     var showAcquireConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        WaterCodeController.start(context)
+    LaunchedEffect(screenActiveState) {
+        snapshotFlow { screenActiveState.value }.collect { active ->
+            if (active) WaterCodeController.start(context)
+        }
     }
 
     if (!embedded) {

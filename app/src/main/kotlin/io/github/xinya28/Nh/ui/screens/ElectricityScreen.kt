@@ -104,6 +104,8 @@ import androidx.compose.foundation.layout.systemBars
 import top.yukonga.miuix.kmp.basic.HorizontalDivider as HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import androidx.compose.runtime.snapshotFlow
 
 /** 选宿舍中的一个可选项目（区或随园宿舍楼），附带接口 L1 的匹配名。 */
 private data class AreaProject(
@@ -223,6 +225,7 @@ fun ElectricityScreen(
     val context = LocalContext.current
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
+    val screenActiveState = LocalScreenActive.current
     val store = remember { ElectricStore(appContext) }
     ApiConfigStore.bind(appContext)
     val apiConfig by ApiConfigStore.state.collectAsState()
@@ -391,10 +394,12 @@ fun ElectricityScreen(
         }
     }
 
-    LaunchedEffect(configured) {
-        if (configured && store.rooms().isNotEmpty()) {
-            if (store.rooms().any { it.kwh == null || it.lastError != null }) {
-                refresh()
+    LaunchedEffect(configured, screenActiveState) {
+        snapshotFlow { screenActiveState.value }.collect { active ->
+            if (active && configured && store.rooms().isNotEmpty()) {
+                if (store.rooms().any { it.kwh == null || it.lastError != null }) {
+                    refresh()
+                }
             }
         }
     }

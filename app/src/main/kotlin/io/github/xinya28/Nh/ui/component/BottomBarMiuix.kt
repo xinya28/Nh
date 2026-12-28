@@ -71,8 +71,10 @@ import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
+import androidx.compose.foundation.layout.offset
 
 class MainPagerState(
     val pagerState: PagerState,
@@ -212,11 +214,13 @@ fun BoxScope.BottomBarMiuix(
     val enableBlur = LocalEnableBlur.current
     val floatingBottomBarStyle = LocalFloatingBottomBarStyle.current
 
-    val items = destinations.map { destination ->
-        NavigationItem(
-            label = destination.label,
-            icon = destination.icon(false),
-        )
+    val items = remember(destinations) {
+        destinations.map { destination ->
+            NavigationItem(
+                label = destination.label,
+                icon = destination.icon(false),
+            )
+        }
     }
     // 5 个 Tab 时收窄：5×60 + 8 + 2×16 = 340dp，紧凑屏 (360dp) 也有余量且不挤压文字；4 个 Tab 保持原尺寸
     val dense = items.size >= 5
@@ -254,12 +258,38 @@ fun BoxScope.BottomBarMiuix(
 
         1 -> {
             // 同 miuix example 的 Glass 悬浮底栏：GlassNavigationBar 自带液态玻璃材质、描边、阴影与底部 insets
-            val glassLabels = destinations.map { it.label }
-            val glassItems = remember(destinations, safeSelectedIndex, glassLabels) {
+            // 列表项身份保持稳定：GlassNavigationBar 内部以 key(item) 复用条目，
+            // 若随 selectedIndex 替换 icon 会让旧/新选中项整块销毁重建，切 Tab 首帧重组骤增。
+            // 这里 icon 固定描边样式，选中填充图标由稳定 item 的 badge 槽原位叠加绘制
+            // （BadgedBox 对 25dp 内容定位为 +13dp/-11dp，这里反向偏移回图标原点）。
+            val glassLabels = remember(destinations) { destinations.map { it.label } }
+            val glassItems = remember(destinations, glassLabels, mainState) {
                 destinations.mapIndexed { index, destination ->
+                    val outline = destination.icon(false)
+                    val fill = destination.icon(true)
                     GlassNavigationItem(
-                        icon = destination.icon(safeSelectedIndex == index),
+                        icon = outline,
                         label = glassLabels[index],
+                        badge = {
+                            val selected = mainState.selectedPage == index
+                            Box(modifier = Modifier.size(25.dp)) {
+                                if (selected) {
+                                    val tint = if (MiuixTheme.isDynamicColor) {
+                                        MiuixTheme.colorScheme.primary
+                                    } else {
+                                        MiuixTheme.colorScheme.onBackground
+                                    }
+                                    Icon(
+                                        imageVector = fill,
+                                        contentDescription = null,
+                                        tint = tint,
+                                        modifier = Modifier
+                                            .size(25.dp)
+                                            .offset(x = (-13).dp, y = 11.dp),
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
             }

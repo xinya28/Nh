@@ -49,6 +49,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -91,6 +93,7 @@ import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.LocalBarCollapsedRailObstruction
 import io.github.xinya28.Nh.ui.util.LocalPopupMenuBackdrop
 import io.github.xinya28.Nh.ui.util.LocalRailTitleAlpha
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.LocalTopLayer
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
@@ -99,6 +102,7 @@ import io.github.xinya28.Nh.ui.util.PopupBackdropHolder
 import io.github.xinya28.Nh.ui.util.TopLayerHost
 import io.github.xinya28.Nh.ui.util.TopLayerState
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -388,6 +392,18 @@ private fun HomeShell(
     val destinations = remember { BottomBarDestination.visible() }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { destinations.size })
     val scope = rememberCoroutineScope()
+    // 首帧渲染完成后的空闲时段逐页预热其余主 Tab：把整页组合/measure 挪出切页动画，
+    // 避免 HorizontalPager 在滑动首帧现场组合目标页造成 100ms+ 长帧。
+    // beyondViewportPageCount 从 0 逐步提升到最后一页，保持每步只组合一页，且不拖慢冷启动首帧。
+    var warmPages by remember { mutableIntStateOf(0) }
+    LaunchedEffect(destinations.size) {
+        if (destinations.size <= 1) return@LaunchedEffect
+        delay(350)
+        while (warmPages < destinations.size - 1) {
+            warmPages += 1
+            delay(220)
+        }
+    }
     val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
 
     LaunchedEffect(pagerState) {
@@ -575,13 +591,21 @@ private fun HomeShell(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(if (!showRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-                            beyondViewportPageCount = 0,
+                            beyondViewportPageCount = warmPages,
                             overscrollEffect = null,
                             flingBehavior = PagerDefaults.flingBehavior(
                                 state = pagerState,
                                 snapAnimationSpec = PagerNavigationSpringSpec,
                             ),
                         ) { page ->
+                            // 粗粒度可见性：仅当前/停稳页保留语义与活跃副作用，其余预热页清空语义，
+                            // 避免无障碍服务每帧遍历 4 页整棵语义树（3–8ms/帧 + 偶发 30ms 变更检查）。
+                            val pageActiveState = remember(pagerState, page) {
+                                derivedStateOf {
+                                    page == pagerState.currentPage || page == pagerState.settledPage
+                                }
+                            }
+                            val pageActive = pageActiveState.value
                             Box(
                                 Modifier
                                     .fillMaxSize()
@@ -589,8 +613,13 @@ private fun HomeShell(
                                         if (!showRail) Modifier
                                         else if (pagerState.currentPage == page) liveRailInsetModifier
                                         else settledRailInsetModifier,
+                                    )
+                                    .then(
+                                        if (pageActive) Modifier
+                                        else Modifier.clearAndSetSemantics { invisibleToUser() },
                                     ),
                             ) {
+                                CompositionLocalProvider(LocalScreenActive provides pageActiveState) {
                                 when (destinations.getOrNull(page)) {
                                     BottomBarDestination.Home -> DashboardScreen(
                                         scrollBehavior = homeScrollBehavior,
@@ -638,6 +667,7 @@ private fun HomeShell(
                                         bottomContentPadding = navInnerPadding,
                                     )
                                     null -> Unit
+                                }
                                 }
                             }
                         }

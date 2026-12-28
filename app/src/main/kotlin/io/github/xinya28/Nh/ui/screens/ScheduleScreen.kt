@@ -109,6 +109,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.TextField as TextField
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
 
 private val WEEKDAY_LABEL_RES = listOf(
     R.string.sched_weekday_mon,
@@ -216,14 +217,20 @@ fun ScheduleScreen(
     var detailCourse by remember { mutableStateOf<ScheduleCourse?>(null) }
     val onCourseClick: (ScheduleCourse) -> Unit = remember { { course -> detailCourse = course } }
     var ready by remember { mutableStateOf(false) }
+    val screenActiveState = LocalScreenActive.current
 
-    LaunchedEffect(apiConfig) {
-        controller.start()
-        ready = true
+    // 预热常驻但未切到课表 Tab 时不加载，避免启动期多余请求；真正可见后再 start()。
+    LaunchedEffect(apiConfig, screenActiveState) {
+        snapshotFlow { screenActiveState.value }.collect { active ->
+            if (active) {
+                controller.start()
+                ready = true
+            }
+        }
     }
 
     // 低开销时钟：仅在课表页 RESUMED 时更新，且不在整页作用域读值（只给 WeekGridPage 做高亮判断）
-    val ticker = rememberTickerMillis(15_000L)
+    val ticker = rememberTickerMillis(15_000L) { screenActiveState.value }
 
     val colorScheme = MiuixTheme.colorScheme
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

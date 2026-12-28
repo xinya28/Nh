@@ -76,6 +76,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
 
 /** 首页自动刷新：定时检查各数据源是否过期（校园卡 10 分钟内不重复请求；电费 6 小时；课表 12 小时）。 */
 private const val HOME_REFRESH_INTERVAL_MS = 60_000L
@@ -334,7 +335,8 @@ fun DashboardScreen(
     }
 
     // 低开销时钟：仅两个时间相关小卡在各自叶子通过 derivedStateOf 读取，每 15 秒刷新当前课程/水码过期状态
-    val ticker = rememberTickerMillis(15_000L)
+    val screenActiveState = LocalScreenActive.current
+    val ticker = rememberTickerMillis(15_000L) { screenActiveState.value }
 
     // 电费缓存变化（电费页刷新 / 小组件刷新 / 首页自动刷新）时即时重读
     var electricRevision by remember { mutableIntStateOf(0) }
