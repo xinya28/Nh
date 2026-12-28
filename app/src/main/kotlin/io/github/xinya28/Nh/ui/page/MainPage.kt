@@ -1,8 +1,6 @@
 package io.github.xinya28.Nh.ui.page
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -31,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -407,59 +404,7 @@ private fun HomeShell(
             delay(220)
         }
     }
-    // 跨页 Tab 过渡：出发页与目标页像相邻页一样横向滑动切换（同原弹簧手感），
-    // 不滑过、不渲染任何中间页。动画期间 Pager 仍停在出发页，目标页从屏幕一侧滑入，
-    // 结束时再瞬切到目标页（位移连续无跳变）。
-    val crossSlideProgress = remember { Animatable(0f) }
-    val crossSlideFrom = remember { mutableIntStateOf(-1) }
-    val crossSlideTo = remember { mutableIntStateOf(-1) }
-    val crossSlideDir = remember { mutableIntStateOf(1) }
-    val crossSlideToken = remember { mutableLongStateOf(0L) }
-    val crossSlideSpec = remember {
-        spring<Float>(
-            stiffness = 322.2f,
-            dampingRatio = 32.31f / (2f * kotlin.math.sqrt(322.2f)),
-            visibilityThreshold = 0.001f,
-        )
-    }
-    val crossSlideTransition: (suspend (Int, Int, suspend () -> Unit) -> Unit) =
-        remember(pagerState, scope) {
-            { from, to, jump ->
-                val token = ++crossSlideToken.longValue
-                crossSlideDir.intValue = if (to > from) 1 else -1
-                crossSlideFrom.intValue = from
-                crossSlideTo.intValue = to
-                crossSlideProgress.snapTo(0f)
-                try {
-                    crossSlideProgress.animateTo(1f, crossSlideSpec)
-                    // 动画到位后瞬切到目标页：此时 p=1 的位移与目标页自然位置完全一致，无跳变。
-                    jump()
-                } finally {
-                    // 动画被新导航打断时直接清除过渡态（Pager 仍在出发页，自然回到出发页）。
-                    if (crossSlideToken.longValue == token) {
-                        crossSlideFrom.intValue = -1
-                        crossSlideTo.intValue = -1
-                    }
-                }
-            }
-        }
-    // 复位被新点击打断的过渡，避免残留位移。
-    val resetCrossSlideAnimation: suspend () -> Unit = remember(pagerState, scope) {
-        {
-            if (crossSlideFrom.intValue >= 0) {
-                crossSlideToken.longValue += 1
-                crossSlideFrom.intValue = -1
-                crossSlideTo.intValue = -1
-            }
-        }
-    }
-    val mainState = rememberMainPagerState(
-        pagerState = pagerState,
-        coroutineScope = scope,
-        animatePageChanges = true,
-        onBeforeNavigate = resetCrossSlideAnimation,
-        crossPageTransition = crossSlideTransition,
-    )
+    val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { mainState.syncPage() }
@@ -641,13 +586,12 @@ private fun HomeShell(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { _ ->
                     Box(modifier = Modifier.fillMaxSize()) {
-                        val crossSlideActive = crossSlideFrom.intValue >= 0
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(if (!showRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-                            beyondViewportPageCount = if (crossSlideActive) destinations.size - 1 else warmPages,
+                            beyondViewportPageCount = warmPages,
                             overscrollEffect = null,
                             flingBehavior = PagerDefaults.flingBehavior(
                                 state = pagerState,
@@ -670,34 +614,6 @@ private fun HomeShell(
                                         else if (pagerState.currentPage == page) liveRailInsetModifier
                                         else settledRailInsetModifier,
                                     )
-                                    .graphicsLayer {
-                                        val from = crossSlideFrom.intValue
-                                        val to = crossSlideTo.intValue
-                                        if (from >= 0) {
-                                            if (page == from || page == to) {
-                                                // 出发页滑出到一侧，目标页从另一侧滑入；两页保持相邻页滑动观感。
-                                                // Pager 在动画结束后瞬切到目标页，这里按当前 Pager 页换算自然位置，
-                                                // 切换前后位移连续无跳变。
-                                                val p = crossSlideProgress.value
-                                                val dir = crossSlideDir.intValue
-                                                val naturalX = (page - pagerState.currentPage) * size.width
-                                                val targetX = if (page == from) {
-                                                    -dir * p * size.width
-                                                } else {
-                                                    dir * (1f - p) * size.width
-                                                }
-                                                alpha = 1f
-                                                translationX = targetX - naturalX
-                                            } else {
-                                                // 中间页不参与过渡绘制。
-                                                alpha = 0f
-                                                translationX = 0f
-                                            }
-                                        } else {
-                                            alpha = 1f
-                                            translationX = 0f
-                                        }
-                                    }
                                     .then(
                                         if (pageActive) Modifier
                                         else Modifier.clearAndSetSemantics { invisibleToUser() },
@@ -771,10 +687,6 @@ private fun HomeShell(
                     homeScrollBehavior = homeScrollBehavior,
                     onOpenSettings = openSettingsTab,
                     onExpandedHeight = onExpandedHeight,
-                    crossSlideFrom = { crossSlideFrom.intValue },
-                    crossSlideTo = { crossSlideTo.intValue },
-                    crossSlideDir = { crossSlideDir.intValue },
-                    crossSlideProgress = { crossSlideProgress.value },
                 )
 
                 if (!electricPickerOpen) {
@@ -832,10 +744,6 @@ private fun BoxScope.TopBarOverlay(
     homeScrollBehavior: ScrollBehavior,
     onOpenSettings: () -> Unit,
     onExpandedHeight: (Int) -> Unit,
-    crossSlideFrom: () -> Int,
-    crossSlideTo: () -> Int,
-    crossSlideDir: () -> Int,
-    crossSlideProgress: () -> Float,
 ) {
     val homeVisible = remember(pagerState) {
         derivedStateOf {
@@ -858,32 +766,10 @@ private fun BoxScope.TopBarOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    val from = crossSlideFrom()
-                    val to = crossSlideTo()
-                    if (from >= 0) {
-                        // 跨页滑动过渡：主页顶栏随主页一起滑出或滑入；与主页无关时隐藏。
-                        val p = crossSlideProgress()
-                        val dir = crossSlideDir()
-                        when {
-                            from == 0 -> {
-                                alpha = 1f
-                                translationX = -dir * p * widthPx
-                            }
-                            to == 0 -> {
-                                alpha = 1f
-                                translationX = dir * (1f - p) * widthPx
-                            }
-                            else -> {
-                                alpha = 0f
-                                translationX = 0f
-                            }
-                        }
-                    } else {
-                        val visible = homeVisible.value
-                        alpha = if (visible) 1f else 0f
-                        val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                        translationX = -position * widthPx
-                    }
+                    val visible = homeVisible.value
+                    alpha = if (visible) 1f else 0f
+                    val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    translationX = -position * widthPx
                 },
         ) {
             BlurredBar(
