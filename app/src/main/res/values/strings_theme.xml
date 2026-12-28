@@ -55,6 +55,13 @@
     <string name="main_top_bar_campus_card">校园卡</string>
     <string name="main_top_bar_electricity">电费</string>
     <string name="main_settings">设置</string>
+    <string name="main_tab_components">组件</string>
+    <string name="main_tab_schedule">课程表</string>
+    <string name="main_tab_settings">设置</string>
+    <string name="main_components_title">组件</string>
+    <string name="main_component_card">校园卡</string>
+    <string name="main_component_electricity">宿舍电表</string>
+    <string name="main_component_water">用水码</string>
 
     <!-- 预设颜色名 -->
     <string name="color_red">红 (Red)</string>

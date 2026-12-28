@@ -172,4 +172,19 @@
     <string name="stg_apply">Apply</string>
     <string name="stg_appearance_monet">Monet colors</string>
     <string name="stg_account_id_nickname">%1$s (%2$s)</string>
+
+    <string name="stg_account_logged_in_summary">Signed in · Account %1$s</string>
+    <string name="stg_account_not_logged_in_summary">Not signed in · Tap to sign in</string>
+    <string name="stg_developer_options">Developer options</string>
+    <string name="stg_developer_options_summary">API configuration · Debug &amp; diagnostics · Campus VPN · Onboarding</string>
+    <string name="stg_notification_permission">Notification permission</string>
+    <string name="stg_global_notification">Global notifications</string>
+    <string name="stg_component_notifications">Component notifications</string>
+    <string name="stg_electricity_meter">Dorm electricity</string>
+    <string name="stg_schedule">Schedule</string>
+    <string name="stg_switch_label">Enable</string>
+    <string name="stg_schedule_reminder_summary">Remind before class at the selected lead time</string>
+    <string name="stg_schedule_reminder_setting">Schedule notification settings</string>
+    <string name="stg_schedule_reminder_current">Current: remind %1$d min before class</string>
+    <string name="stg_schedule_reminder_item">%1$d min before class</string>
 </resources>

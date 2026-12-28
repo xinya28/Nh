@@ -63,12 +63,11 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.BankCard
 import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
 import top.yukonga.miuix.kmp.icon.symbol.Desktop
+import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
-import top.yukonga.miuix.kmp.icon.symbol.Power
-import top.yukonga.miuix.kmp.icon.symbol.Wallet
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -160,33 +159,33 @@ enum class BottomBarDestination(
         MiuixIcons.Symbol.Desktop.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.HomeScreen.toImageVector(weight = SymbolWeights.Max),
     ),
+    Components(
+        MiuixIcons.Symbol.GridView.toImageVector(weight = SymbolWeights.Regular),
+        MiuixIcons.Symbol.GridView.toImageVector(weight = SymbolWeights.Max),
+    ),
     Schedule(
         MiuixIcons.Symbol.BookCourseSchedule.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.BookCourseSchedule.toImageVector(weight = SymbolWeights.Max),
     ),
-    CampusCard(
-        MiuixIcons.Symbol.BankCard.toImageVector(weight = SymbolWeights.Regular),
-        MiuixIcons.Symbol.Wallet.toImageVector(weight = SymbolWeights.Max),
-    ),
-    Electricity(
-        MiuixIcons.Symbol.Power.toImageVector(weight = SymbolWeights.Regular),
-        MiuixIcons.Symbol.Power.toImageVector(weight = SymbolWeights.Max),
+    Settings(
+        MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Regular),
+        MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Max),
     );
 
     val label: String
         get() = AppStrings.get(
             when (this) {
                 Home -> R.string.stg_tab_home
-                Schedule -> R.string.stg_tab_schedule
-                CampusCard -> R.string.stg_tab_campus_card
-                Electricity -> R.string.stg_tab_electricity
+                Components -> R.string.main_tab_components
+                Schedule -> R.string.main_tab_schedule
+                Settings -> R.string.main_tab_settings
             }
         )
 
     fun icon(selected: Boolean): ImageVector = if (selected) iconFill else iconOutline
 
     companion object {
-        /** Nh 主界面固定 4 个主 Tab：主页 / 课表 / 校园卡 / 电费。 */
+        /** Nh 主界面固定 4 个主 Tab：主页 / 组件 / 课程表 / 设置。 */
         fun visible(): List<BottomBarDestination> = entries.toList()
 
         fun resolvePageIndex(

@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.R
@@ -68,6 +69,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -115,8 +117,17 @@ internal fun formatWaterValidMinutes(minutes: Int): String = when {
  * - 「获取用水码」按钮由用户主动点击并二次确认后调用 createRanCode（会扣 1 次当日获取次数）。
  */
 @Composable
-fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) {
-    SecureScreen()
+fun WaterCodeScreen(
+    onBack: () -> Unit = {},
+    onOpenCampusCard: (() -> Unit)? = null,
+    embedded: Boolean = false,
+    scrollBehavior: ScrollBehavior? = null,
+    topContentPadding: Dp = 0.dp,
+    bottomContentPadding: Dp = 24.dp,
+) {
+    if (!embedded) {
+        SecureScreen()
+    }
     val context = LocalContext.current
     val state by WaterCodeController.state.collectAsState()
     // 低开销时钟：只在页面 RESUMED 时每整秒更新，且只让倒计时文本/过期判定读取
@@ -127,11 +138,14 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
         WaterCodeController.start(context)
     }
 
-    BackHandler(onBack = onBack)
-    val scrollBehavior = MiuixScrollBehavior()
+    if (!embedded) {
+        BackHandler(onBack = onBack)
+    }
+    val fallbackScrollBehavior = MiuixScrollBehavior()
+    val activeScrollBehavior = scrollBehavior ?: fallbackScrollBehavior
     val listState = rememberLazyListState()
     val enableBlur = LocalEnableBlur.current
-    val backdrop = rememberBlurBackdrop(enableBlur)
+    val backdrop = rememberBlurBackdrop(enableBlur && !embedded)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
@@ -161,41 +175,57 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MiuixTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
+            contentWindowInsets = if (embedded) {
+                WindowInsets(0, 0, 0, 0)
+            } else {
+                WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
+            },
             topBar = {
-                BlurredBar(backdrop, blurActive) {
-                    MilletTopAppBar(
-                        color = barColor,
-                        title = stringResource(R.string.water_title),
-                        scrollBehavior = scrollBehavior,
-                        contentScrolledSignal = { listState.canScrollBackward },
-                        navigationIcon = {
-                            BarIconButton(
-                                icon = AppSymbol.Back,
-                                contentDescription = stringResource(R.string.water_back),
-                                onClick = onBack,
-                            )
-                        },
-                    )
+                if (!embedded) {
+                    BlurredBar(backdrop, blurActive) {
+                        MilletTopAppBar(
+                            color = barColor,
+                            title = stringResource(R.string.water_title),
+                            scrollBehavior = activeScrollBehavior,
+                            contentScrolledSignal = { listState.canScrollBackward },
+                            navigationIcon = {
+                                BarIconButton(
+                                    icon = AppSymbol.Back,
+                                    contentDescription = stringResource(R.string.water_back),
+                                    onClick = onBack,
+                                )
+                            },
+                        )
+                    }
                 }
             },
         ) { padding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                    .then(if (!embedded && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             ) {
+                val listTopPadding = if (embedded) {
+                    topContentPadding + 12.dp
+                } else {
+                    padding.calculateTopPadding() + 12.dp
+                }
+                val listBottomPadding = if (embedded) {
+                    bottomContentPadding + 28.dp
+                } else {
+                    bottomInset + 28.dp
+                }
                 if (!state.configured) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
-                            .overScrollTopAppBar(scrollBehavior)
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                            .overScrollTopAppBar(activeScrollBehavior)
+                            .nestedScroll(activeScrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(
-                            top = padding.calculateTopPadding() + 12.dp,
-                            bottom = bottomInset + 28.dp,
+                            top = listTopPadding,
+                            bottom = listBottomPadding,
                         ),
                         overscrollEffect = null,
                     ) {
@@ -226,11 +256,11 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
-                            .overScrollTopAppBar(scrollBehavior)
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                            .overScrollTopAppBar(activeScrollBehavior)
+                            .nestedScroll(activeScrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(
-                            top = padding.calculateTopPadding() + 12.dp,
-                            bottom = bottomInset + 28.dp,
+                            top = listTopPadding,
+                            bottom = listBottomPadding,
                         ),
                         overscrollEffect = null,
                     ) {

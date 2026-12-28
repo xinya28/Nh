@@ -55,6 +55,13 @@
     <string name="main_top_bar_campus_card">Campus card</string>
     <string name="main_top_bar_electricity">Electricity</string>
     <string name="main_settings">Settings</string>
+    <string name="main_tab_components">Components</string>
+    <string name="main_tab_schedule">Schedule</string>
+    <string name="main_tab_settings">Settings</string>
+    <string name="main_components_title">Components</string>
+    <string name="main_component_card">Card</string>
+    <string name="main_component_electricity">Dorm meter</string>
+    <string name="main_component_water">Water code</string>
 
     <!-- Preset color names -->
     <string name="color_red">Red</string>

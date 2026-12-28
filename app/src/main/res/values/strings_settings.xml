@@ -172,4 +172,19 @@
     <string name="stg_apply">应用</string>
     <string name="stg_appearance_monet">莫奈取色</string>
     <string name="stg_account_id_nickname">%1$s（%2$s）</string>
+
+    <string name="stg_account_logged_in_summary">已登录 · 账号 %1$s</string>
+    <string name="stg_account_not_logged_in_summary">未登录 · 轻触以登录</string>
+    <string name="stg_developer_options">开发者选项</string>
+    <string name="stg_developer_options_summary">接口配置 · 调试与诊断 · 校园 VPN · 启动引导</string>
+    <string name="stg_notification_permission">通知权限</string>
+    <string name="stg_global_notification">全局通知开关</string>
+    <string name="stg_component_notifications">组件通知</string>
+    <string name="stg_electricity_meter">宿舍电表</string>
+    <string name="stg_schedule">课程表</string>
+    <string name="stg_switch_label">开关</string>
+    <string name="stg_schedule_reminder_summary">上课前按设定时间提醒</string>
+    <string name="stg_schedule_reminder_setting">课程表通知设置</string>
+    <string name="stg_schedule_reminder_current">当前：提前 %1$d 分钟提醒</string>
+    <string name="stg_schedule_reminder_item">提前 %1$d 分钟</string>
 </resources>

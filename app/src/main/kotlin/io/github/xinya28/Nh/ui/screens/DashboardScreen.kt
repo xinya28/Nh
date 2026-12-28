@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.xinya28.Nh.AppState
-import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.electric.ElectricRepository
 import io.github.xinya28.Nh.electric.ElectricStore
@@ -58,6 +57,7 @@ import io.github.xinya28.Nh.ui.component.HeroStatus
 import io.github.xinya28.Nh.ui.component.StatusHeroCard
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
+import io.github.xinya28.Nh.ui.util.AboutPhoneUtils
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
 import io.github.xinya28.Nh.ui.icons.AppSymbol
@@ -295,11 +295,12 @@ fun DashboardScreen(
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = 24.dp,
     state: AppState,
-    onOpenSettings: () -> Unit,
+    onOpenAccount: () -> Unit,
     onOpenSchedule: () -> Unit,
     onOpenCampusCard: () -> Unit,
     onOpenElectricity: () -> Unit,
     onOpenApi: () -> Unit,
+    onOpenAbout: () -> Unit,
     onOpenWater: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -441,28 +442,22 @@ fun DashboardScreen(
             room.updatedAt?.let { summary + " · " + ElectricStore.formatTime(it) } ?: summary
         }
     }
+    val deviceModel = remember { AboutPhoneUtils.getDeviceModel() }
     // 稳定回调引用：避免携带不稳定 lambda 导致卡片无法跳过重组。
-    val latestOpenSettings = rememberUpdatedState(onOpenSettings)
+    val latestOpenAccount = rememberUpdatedState(onOpenAccount)
     val latestOpenSchedule = rememberUpdatedState(onOpenSchedule)
     val latestOpenCampusCard = rememberUpdatedState(onOpenCampusCard)
     val latestOpenElectricity = rememberUpdatedState(onOpenElectricity)
     val latestOpenApi = rememberUpdatedState(onOpenApi)
+    val latestOpenAbout = rememberUpdatedState(onOpenAbout)
     val latestOpenWater = rememberUpdatedState(onOpenWater)
-    val openSettings: () -> Unit = remember { { latestOpenSettings.value() } }
+    val openAccount: () -> Unit = remember { { latestOpenAccount.value() } }
     val openSchedule: () -> Unit = remember { { latestOpenSchedule.value() } }
     val openCampusCard: () -> Unit = remember { { latestOpenCampusCard.value() } }
     val openElectricity: () -> Unit = remember { { latestOpenElectricity.value() } }
     val openApi: () -> Unit = remember { { latestOpenApi.value() } }
+    val openAbout: () -> Unit = remember { { latestOpenAbout.value() } }
     val openWater: () -> Unit = remember { { latestOpenWater.value() } }
-    val openHero: () -> Unit = remember(loggedIn, scheduleExpired) {
-        {
-            when {
-                scheduleExpired -> latestOpenSchedule.value()
-                loggedIn -> latestOpenSettings.value()
-                else -> latestOpenCampusCard.value()
-            }
-        }
-    }
 
     PullToRefresh(
         isRefreshing = refreshing,
@@ -495,7 +490,7 @@ fun DashboardScreen(
                     account = heroAccount,
                     subtitle = heroSubtitle,
                     badge = heroBadge,
-                    onClick = openHero,
+                    onClick = openAccount,
                 )
             }
 
@@ -583,10 +578,11 @@ fun DashboardScreen(
                                 tint = scheme.onBackground,
                             )
                         },
+                        onClick = openApi,
                     )
                     BasicComponent(
-                        title = stringResource(R.string.home_version),
-                        summary = "NNU Helper ${BuildConfig.VERSION_NAME}",
+                        title = stringResource(R.string.home_device_model),
+                        summary = deviceModel,
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Info,
@@ -595,6 +591,19 @@ fun DashboardScreen(
                                 tint = scheme.onBackground,
                             )
                         },
+                    )
+                    BasicComponent(
+                        title = stringResource(R.string.home_about_nh),
+                        summary = stringResource(R.string.home_about_nh_summary),
+                        startAction = {
+                            Icon(
+                                imageVector = AppSymbol.Info,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                tint = scheme.onBackground,
+                            )
+                        },
+                        onClick = openAbout,
                     )
                 }
             }

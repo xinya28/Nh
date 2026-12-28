@@ -87,8 +87,11 @@ fun CampusCardScreen(
     bottomContentPadding: Dp = 24.dp,
     pagerState: PagerState? = null,
     pagerPage: Int = 2,
+    embedded: Boolean = false,
 ) {
-    SecureScreenWhenSettled(pagerState, pagerPage)
+    if (!embedded) {
+        SecureScreenWhenSettled(pagerState, pagerPage)
+    }
     val context = LocalContext.current
     val appContext = context.applicationContext
     ApiConfigStore.bind(appContext)

@@ -16,7 +16,8 @@
   - 仅当 Miuix 无对应组件时才允许最小封装 Foundation 原语，并在注释写明 “miuix 无对应组件” 及原因。
   - 新页面遵循：`BlurredBar + MilletTopAppBar + contentScrolledSignal`，弹出层走 `TopLayerHost` / `LocalPopupMenuBackdrop`；每个主 Tab 独立 `MiuixScrollBehavior`。
 - **外观设置持久化**：统一通过 `UiThemeState`（`ui/theme/UiPrefsKeys.kt` 的 `ui_*` 键，存于 `campus_helper_prefs`），不要另起旧 `appearance` / 布尔外观键；迁移规则在 `AppearanceUpgradeRules.kt`。主题设置页在 `ui/screen/ThemeSettingsScreen.kt`。
-- **设置页结构**（`ui/screens/SettingsScreen.kt`）：外观分组（折叠的「外观与主题」含深色模式下拉 +「个性化与主题」入口）+ 通用分组（账号信息、通知、隐私与权限）+ 更多分组（其他、调试/诊断日志、关于）；账号信息使用独立页面，不要复用 OOBE。debug 显示「调试」，release 显示「诊断日志」（同一页，release 隐藏日志等级与最近日志列表，保留导出/分享日志）。
+- **底栏与页面层级**：底栏 4 Tab = 主页 / 组件 / 课程表 / 设置。组件 Tab（`ui/screens/ComponentsScreen.kt`）内用分段条分页：校园卡 / 宿舍电表 / 用水码（三个页面 embedded 嵌入，防截屏由组件 Tab 统一控制）。首页卡片：账号状态→账号信息、今日课程→课程表 Tab、用水码/宿舍电表/校园卡→组件对应子页、接口配置→接口设置、设备型号（只读）、关于 Nh→设置 Tab+关于页。
+- **设置页结构**（`ui/screens/SettingsScreen.kt`）：底栏「设置」Tab 根页（无返回箭头）——账号（账号信息）→ 通用（个性化、语言、通知）→ 其他（隐私与权限、清除缓存、折叠的开发者选项：接口配置 / 调试与诊断 / 校园 VPN / OOBE、关于）；账号信息使用独立页面，不要复用 OOBE。通知设置页分「通知」（通知权限、全局通知开关）与「组件通知」（宿舍电表：开关+提醒阈值；课程表：开关+提醒提前时长）。debug 显示「调试」，release 显示「诊断日志」（同一页，release 隐藏日志等级与最近日志列表，保留导出/分享日志）。旧 OtherSettingsScreen 已移除。
 - **只适配普通手机布局**，不测试平板 / 折叠屏 / 阔屏，不新增相关适配承诺。
 - **遵守 HANDOFF「踩过的坑」**：模糊顶栏不得进入 `layerBackdrop` / `popupBackdrop` 录制范围（RenderThread 递归崩溃）；切换预测性返回需 `Activity.recreate()`；默认底栏为 Miuix 玻璃（1），注意旧默认值一次性迁移；宽屏侧栏默认值区分新装与升级；`MiuixScrollBehavior` 每 Tab 独立；`OverlayDialog` 真机不显示，确认弹层用 `GlassBottomSheet` / `MiuixConfirmDialog` 或页内遮罩。
 - 不要提交 `*NOTES.md`、`local.properties`、`toolchain.env`、`secrets.properties`、任何 token / 密钥 / 账号信息；不要在 remote URL 带 token。

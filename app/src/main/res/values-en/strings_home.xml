@@ -37,10 +37,13 @@
     <string name="home_electric_remaining">%1$s · %2$s kWh remaining</string>
     <string name="home_warning_not_configured">NNU APIs are not configured yet. Tap to open API settings and apply the NNU preset.</string>
     <string name="home_dorm_electricity">Dorm electricity</string>
-    <string name="home_campus_card_balance">Campus card balance</string>
+    <string name="home_campus_card_balance">Campus card</string>
     <string name="home_api_config">API configuration</string>
     <string name="home_api_configured_nnu">Configured (NNU)</string>
     <string name="home_version">Version</string>
+    <string name="home_device_model">Device model</string>
+    <string name="home_about_nh">About NNU Helper</string>
+    <string name="home_about_nh_summary">Version info · Open-source licenses · Repository</string>
 
     <!-- API settings -->
     <string name="api_title">API settings</string>

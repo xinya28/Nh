@@ -75,7 +75,7 @@ io/github/xinya28/Nh/
    ├─ navigation/          BackAnimation、Navigator
    ├─ screen/ThemeSettingsScreen.kt
    ├─ screens/             Dashboard/Schedule/CampusCard/Electricity/WaterCode/Settings/Account/NotificationSettings/
-   │                       PrivacyPermissions/OtherSettings/Debug/About/Appearance/ApiSettings/Vpn
+   │                       PrivacyPermissions/Debug/About/Appearance/ApiSettings/Vpn；ComponentsScreen 为组件 Tab
    ├─ oobe/OobeScreen.kt   Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成（无读秒）
    ├─ page/MainPage.kt     主壳（MainPage）
    └─ icons/AppSymbol.kt
@@ -104,14 +104,14 @@ io/github/xinya28/Nh/
 
 - **状态**：`AppState` 管全局配置；各功能用 Controller + Store（SharedPreferences），在 `MainActivity` 创建并随生命周期 `start()/stop()`。`WaterCodeController` 轮询跟随前后台（`onStart/onStop`），页面不各自 `stop()`；后台停轮询但保留状态缓存。`CardController`、`ScheduleController` 为进程级单例（`shared()`）。
 - **敏感存储**：`SecurePrefs` 用 Keystore AES/GCM（别名 `nnuhelper_secure_prefs_key`）加密字符串（前缀 `enc1:`），带 SecretKey 缓存与 64 条明文 LRU。
-- **主壳（ui/page/MainPage.kt）**：4 Tab `HorizontalPager`（主页/课表/校园卡/电费），每 Tab 独立 `MiuixScrollBehavior`。底栏样式 `FloatingBottomBarStyle`（0 经典 / 1 Miuix 玻璃默认 / 2 iOS 液态玻璃）；代码保留宽屏侧栏与设置双栏（≥600dp 等），但当前只适配普通手机布局、不做平板/折叠屏/阔屏验收。二级页用 `NavDisplay`（返回动画三档、横移返回、预测性返回）；`TopLayerHost` 把玻璃弹层提升到根层，`LocalPopupMenuBackdrop` 录制弹出菜单采样源。
+- **主壳（ui/page/MainPage.kt）**：底栏 4 Tab `HorizontalPager`（主页 / 组件 / 课程表 / 设置），每 Tab 独立 `MiuixScrollBehavior`。「组件」Tab（`ui/screens/ComponentsScreen.kt`）顶部 `GlassSegmentedTabRow` 分页：校园卡 / 宿舍电表 / 用水码（CampusCardScreen→embedded、ElectricityScreen、WaterCodeScreen→embedded），停稳在组件 Tab 时统一 `SecureScreenWhenSettled` 防截屏；选宿舍 Picker 打开时隐藏组件顶栏/分段条与底栏。底栏样式 `FloatingBottomBarStyle`（0 经典 / 1 Miuix 玻璃默认 / 2 iOS 液态玻璃）；宽屏侧栏代码保留但 `showRail=false`，只适配普通手机布局。设置作为 Tab 根页面（无返回箭头），二级页（账号信息/通知/隐私与权限/主题设置/接口配置/调试/VPN/关于及子页）用 `NavDisplay` push 覆盖（返回动画三档、横移返回、预测性返回）；`TopLayerHost` 把玻璃弹层提升到根层，`LocalPopupMenuBackdrop` 录制弹出菜单采样源。旧 `OtherSettingsScreen` 已删除（清除缓存/VPN/接口/诊断/OOBE 并入设置页）。
 - **主题系统（ui/theme/XMilletTheme.kt）**：`UiThemeState` 持久化在 `campus_helper_prefs`，键名见 `UiPrefsKeys`（`ui_theme_dark_mode`、`ui_key_color`、`ui_enable_blur`、`ui_floating_bar_style`、`ui_wide_screen_rail`、`ui_predictive_back`、`ui_back_animation` 等）。旧 `appearance` 由 `AppearanceUpgradeRules` 迁移；旧默认底栏落盘值一次性回收。取色支持 Monet + 16 预设色 + HSV 色盘 + 10 调色板风格 + Spec2021/2025 + AMOLED 纯黑。模糊档位统一读 `LocalBlurMode`，菜单材质读 `LocalPopupMaterial`。切换「预测性返回」后 `Activity.recreate()`。
-- **设置结构（SettingsScreen）**：账号（账号信息）→ 个性化（直接展示「外观与主题」「语言」）→ 通用（折叠：通知、隐私与权限）→ 其他 → 关于。debug 显示「调试」入口，release 显示「诊断日志」入口（同一页，release 隐藏日志等级与最近日志列表）。隐私与权限页支持申请未授予权限，ON_RESUME 刷新；账号信息页独立，不复用 OOBE。
+- **设置结构（SettingsScreen）**：底栏「设置」Tab 根页，分三组——账号（账号信息，摘要「已登录 · 账号 XXXXXX」/「未登录 · 轻触以登录」）；通用（个性化→主题设置、语言下拉、通知→NotificationSettingsScreen）；其他（隐私与权限、清除缓存、折叠的开发者选项：接口配置/调试与诊断/校园 VPN/OOBE、关于）。通知设置页分「通知」（通知权限、全局通知开关）与「组件通知」（宿舍电表：开关+提醒阈值；课程表：开关+提前提醒时长设置），prefs 键在 `settings_extras_prefs`。debug 显示「调试」，release 显示「诊断日志」（release 隐藏日志等级与最近日志列表）。隐私与权限页支持申请未授予权限，ON_RESUME 刷新；账号信息页独立，不复用 OOBE。
 - **多语言（中 / 英）**：`AppLanguage`（Android 13+ 走 `LocaleManager` 应用内语言，12 及以下 `attachBaseContext` 包装 + `recreate()`）+ `AppStrings`（非 Compose 代码按当前语言取字符串）；界面文案在 `res/values/strings_*.xml`（简中默认）与 `res/values-en/strings_*.xml`（英文），key 按模块加前缀（`stg_`、`home_`、`api_`、`theme_`、`main_`、`color_`、`widget_`、`sched_`、`elec_`、`card_`、`water_`、`oobe_`、`auth_`、`vpn_`、`dbg_`）；AI 提示词在 `res/raw/api_prompt.txt` 与 `res/raw-en/api_prompt.txt`。新增用户可见文案必须同时提供中英文两份，禁止硬编码中文；日志、协议/解析常量、prefs/JSON key 不翻译。
 - **主题设置页（ui/screen/ThemeSettingsScreen.kt）**：导航栏与外观 / 颜色与深色模式 / 返回与手势三组；`AppearanceScreen` 仅作旧入口转发。
 - **OOBE（OobeScreen）**：Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成，无读秒、不含外观选择，可退出；使用 `GlowBackground` / `BgEffectBackground` / `GlassCard`。已移除启动/开屏动画，冷启动直接进入 OOBE 或主界面。权限步骤不自动弹窗，用户点击对应项后才申请：通知权限走 `POST_NOTIFICATIONS`；桌面快捷方式在 MIUI/HyperOS 打开权限编辑页由用户开启（AppOps 10017）；永久拒绝时引导去系统设置；ON_RESUME 刷新状态。
 - **关于页**：`BgEffectBackground` / `GlassCard` / `MilletSmallTopAppBar` / `contentScrolledSignal`，含系统与环境、内容与许可、开源地址与隐私说明子页。
-- **首页（DashboardScreen）**：StatusHeroCard → 两张 DataSummaryCard（今日课程 / 用水码）→ 宿舍电费、校园卡余额 → 接口配置、版本；支持 `PullToRefresh` 与前台自动刷新；电费经 `ElectricRepository.refreshIfStale`。
+- **首页（DashboardScreen）**：StatusHeroCard（账号状态→账号信息）→ 两张 DataSummaryCard（今日课程→课程表 Tab / 用水码→组件-用水码）→ 宿舍电表、校园卡（→组件对应子页）→ 接口配置（→接口设置页）、设备型号（`AboutPhoneUtils.getDeviceModel()`）、关于 Nh（→设置 Tab 并打开关于页）；支持 `PullToRefresh` 与前台自动刷新；电费经 `ElectricRepository.refreshIfStale`。
 - **课表（ScheduleScreen）**：自绘 7 列周视图网格、课程卡片、周次切换（Nexio 风格，不用通用组件替代）。
 - **Nh 专有能力**：课表自绘网格、电费逐级下拉、桌面小组件、`SecureScreen` 防截屏、敏感剪贴板标记、校园 VPN、调试页（release 为诊断日志页）。
 - **电费选宿舍**：`OverlayDropdownPreference` 逐级下拉——公寓（仙林默认 / 随园）→ 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号，按拼音排序，L1/L2 自动解析与单项跳过，选定后「添加并查询电量」保存。
@@ -169,7 +169,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 
 - 截图/UI 树：`observe_screen(include_screenshot=true)`；操作优先 `tap_element`，坐标看截图用 normalized 坐标。
 - 虚拟屏动画卡住时可将三个动画 scale 临时置 0，结束前恢复 1.0。
-- 关键回归路径：启动 → 引导（Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成）→ 主页 → 4 Tab 切换 → 设置各入口 → 主题设置 → 账号信息 → 通知/隐私与权限/其他/调试 → 关于及子页 → 电费选宿舍下拉 → 课表/校园卡/用水码。
+- 关键回归路径：启动 → 引导（Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成）→ 主页卡片跳转 → 4 Tab 切换（主页/组件/课程表/设置）→ 组件内 3 个分段子页 → 设置各入口 → 个性化/主题设置 → 账号信息 → 通知/隐私与权限/开发者选项/关于 → 电费选宿舍下拉（隐藏组件顶栏与底栏）→ 课表/校园卡/用水码。
 - 性能基线：冷启动约 615–676 ms；切 Tab Janky <1%、Missed Vsync 0；`logcat -b crash` 为空。
 
 ## 9. 安全设计（勿破坏）

@@ -6,8 +6,6 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
@@ -48,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -56,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -78,28 +74,20 @@ import io.github.xinya28.Nh.ui.screens.AboutScreen
 import io.github.xinya28.Nh.ui.screens.AccountScreen
 import io.github.xinya28.Nh.ui.screens.ApiSettingsScreen
 import io.github.xinya28.Nh.ui.screens.AppearanceScreen
-import io.github.xinya28.Nh.ui.screens.CampusCardScreen
+import io.github.xinya28.Nh.ui.screens.ComponentsScreen
 import io.github.xinya28.Nh.ui.screens.DashboardScreen
 import io.github.xinya28.Nh.ui.screens.DebugScreen
-import io.github.xinya28.Nh.ui.screens.ElectricityScreen
 import io.github.xinya28.Nh.ui.screens.NotificationSettingsScreen
-import io.github.xinya28.Nh.ui.screens.OtherSettingsScreen
 import io.github.xinya28.Nh.ui.screens.PrivacyPermissionsScreen
 import io.github.xinya28.Nh.ui.screens.ScheduleScreen
 import io.github.xinya28.Nh.ui.screens.SettingsScreen
 import io.github.xinya28.Nh.ui.screens.VpnScreen
-import io.github.xinya28.Nh.ui.screens.WaterCodeScreen
 import io.github.xinya28.Nh.ui.theme.BlurMode
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
 import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import io.github.xinya28.Nh.ui.theme.UiThemeState
 import io.github.xinya28.Nh.ui.util.BlurredBar
-import io.github.xinya28.Nh.ui.util.DualPaneDividerWidth
-import io.github.xinya28.Nh.ui.util.clipHorizontallyToBounds
-import io.github.xinya28.Nh.ui.util.LocalBarExtraTopInset
-import io.github.xinya28.Nh.ui.util.SettingsDualPaneMinWidth
-import io.github.xinya28.Nh.ui.util.calculateDualPaneMasterWidth
 import io.github.xinya28.Nh.ui.util.LocalBarCollapsedRailObstruction
 import io.github.xinya28.Nh.ui.util.LocalPopupMenuBackdrop
 import io.github.xinya28.Nh.ui.util.LocalRailTitleAlpha
@@ -117,7 +105,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationRailDefaults
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -138,12 +125,9 @@ import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 /** 页面路由：沿用旧版 Nh 的路由定义（NavKey data object），全部二级页保持可达。 */
 private sealed interface HomeRoute : NavKey {
     data object Home : HomeRoute
-    data object Settings : HomeRoute
     data object Account : HomeRoute
     data object Notifications : HomeRoute
     data object Privacy : HomeRoute
-    data object Other : HomeRoute
-    data object Water : HomeRoute
     data object Appearance : HomeRoute
     data object Vpn : HomeRoute
     data object Api : HomeRoute
@@ -156,12 +140,9 @@ private sealed interface HomeRoute : NavKey {
 
 private fun HomeRoute.key(): String = when (this) {
     HomeRoute.Home -> "home"
-    HomeRoute.Settings -> "settings"
     HomeRoute.Account -> "account"
     HomeRoute.Notifications -> "notifications"
     HomeRoute.Privacy -> "privacy"
-    HomeRoute.Other -> "other"
-    HomeRoute.Water -> "water"
     HomeRoute.Appearance -> "appearance"
     HomeRoute.Vpn -> "vpn"
     HomeRoute.Api -> "api"
@@ -173,12 +154,9 @@ private fun HomeRoute.key(): String = when (this) {
 }
 
 private fun homeRouteOf(key: String): HomeRoute = when (key) {
-    "settings" -> HomeRoute.Settings
     "account" -> HomeRoute.Account
     "notifications" -> HomeRoute.Notifications
     "privacy" -> HomeRoute.Privacy
-    "other" -> HomeRoute.Other
-    "water" -> HomeRoute.Water
     "appearance" -> HomeRoute.Appearance
     "vpn" -> HomeRoute.Vpn
     "api" -> HomeRoute.Api
@@ -193,29 +171,6 @@ private fun homeRouteOf(key: String): HomeRoute = when (key) {
 private val HomeBackStackSaver = listSaver<SnapshotStateList<NavKey>, String>(
     save = { stack -> stack.map { (it as HomeRoute).key() } },
     restore = { keys -> keys.map { homeRouteOf(it) as NavKey }.toMutableStateList() },
-)
-
-/** 设置分栏详情栈的保存器（路由键与主页路由共用映射）。 */
-private val SettingsDetailStackSaver = listSaver<SnapshotStateList<NavKey>, String>(
-    save = { stack -> stack.map { (it as HomeRoute).key() } },
-    restore = { keys -> keys.map { homeRouteOf(it) as NavKey }.toMutableStateList() },
-)
-
-/** 属于设置分栏详情区的子路由。 */
-private val settingsPaneRoutes: Set<HomeRoute> = setOf(
-    HomeRoute.Account,
-    HomeRoute.Notifications,
-    HomeRoute.Privacy,
-    HomeRoute.Other,
-    HomeRoute.Appearance,
-    HomeRoute.Debug,
-    HomeRoute.About,
-    HomeRoute.AboutLicenses,
-    HomeRoute.AboutRepo,
-    HomeRoute.AboutPrivacy,
-    HomeRoute.Api,
-    HomeRoute.Vpn,
-    HomeRoute.Water,
 )
 
 /**
@@ -236,15 +191,6 @@ fun MainPage(
         mutableStateListOf<NavKey>(HomeRoute.Home)
     }
 
-    val settingsDetailStack = rememberSaveable(saver = SettingsDetailStackSaver) {
-        mutableStateListOf<NavKey>()
-    }
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    // 设置页宽屏 master-detail：与 XMillet SettingsDualPaneMinWidth 同口径（settings 页为全屏 route，不扣侧栏宽度）。
-    @Suppress("UNUSED_VARIABLE")
-    val isSettingsDualPane = false
-    val settingsMasterWidth = calculateDualPaneMasterWidth(screenWidth)
-
     fun push(route: HomeRoute) {
         if (route !in backStack) backStack.add(route)
     }
@@ -254,48 +200,11 @@ fun MainPage(
     }
 
     fun popToHome() {
-        settingsDetailStack.clear()
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 
-    fun pushSettings(route: HomeRoute) {
-        if (isSettingsDualPane && backStack.lastOrNull() == HomeRoute.Settings) {
-            if (route !in settingsDetailStack) settingsDetailStack.add(route)
-        } else {
-            push(route)
-        }
-    }
-
-    fun popSettings() {
-        if (isSettingsDualPane && backStack.lastOrNull() == HomeRoute.Settings) {
-            if (settingsDetailStack.isNotEmpty()) {
-                settingsDetailStack.removeAt(settingsDetailStack.lastIndex)
-            } else {
-                pop()
-            }
-        } else {
-            pop()
-        }
-    }
-
-    LaunchedEffect(isSettingsDualPane) {
-        if (isSettingsDualPane) {
-            val settingsIndex = backStack.indexOf(HomeRoute.Settings)
-            if (settingsIndex >= 0 && backStack.size > settingsIndex + 1) {
-                val suffix = backStack.drop(settingsIndex + 1).filterIsInstance<HomeRoute>()
-                if (suffix.isNotEmpty() && suffix.all { it in settingsPaneRoutes }) {
-                    settingsDetailStack.clear()
-                    settingsDetailStack.addAll(suffix)
-                    while (backStack.size > settingsIndex + 1) backStack.removeAt(backStack.lastIndex)
-                }
-            }
-        } else if (settingsDetailStack.isNotEmpty()) {
-            settingsDetailStack.forEach { if (it !in backStack) backStack.add(it) }
-            settingsDetailStack.clear()
-        }
-    }
-
     var tabRequest by remember { mutableStateOf<Int?>(null) }
+    var componentSelection by rememberSaveable { mutableIntStateOf(0) }
     val navCornerRadius = rememberNavSystemCornerRadius()
 
     val swipeDismiss = when {
@@ -346,13 +255,7 @@ fun MainPage(
                     cornerClipMode = cornerClipMode,
                 ),
                 transition = navTransition,
-                onBack = {
-                    if (isSettingsDualPane && backStack.lastOrNull() == HomeRoute.Settings && settingsDetailStack.isNotEmpty()) {
-                        popSettings()
-                    } else {
-                        pop()
-                    }
-                },
+                onBack = { pop() },
             ) {
                 entry<HomeRoute.Home>(swipeDismiss = NavSwipeDirection.None) {
                     HomeShell(
@@ -360,154 +263,26 @@ fun MainPage(
                         themeState = themeState,
                         tabRequest = tabRequest,
                         onTabRequestConsumed = { tabRequest = null },
-                        onOpenSettings = { push(HomeRoute.Settings) },
+                        componentSelection = componentSelection,
+                        onComponentSelectionChanged = { componentSelection = it },
+                        onOpenAccount = { push(HomeRoute.Account) },
+                        onOpenAppearance = { push(HomeRoute.Appearance) },
+                        onOpenNotifications = { push(HomeRoute.Notifications) },
+                        onOpenPrivacy = { push(HomeRoute.Privacy) },
                         onOpenApi = { push(HomeRoute.Api) },
-                        onOpenWater = { push(HomeRoute.Water) },
+                        onOpenDebug = { push(HomeRoute.Debug) },
+                        onOpenVpn = { push(HomeRoute.Vpn) },
+                        onOpenAbout = {
+                            tabRequest = 3
+                            push(HomeRoute.About)
+                        },
+                        onReplayOnboarding = {
+                            popToHome()
+                            tabRequest = 0
+                            onReplayOnboarding()
+                        },
+                        onOpenSettings = { tabRequest = 3 },
                     )
-                }
-
-                entry<HomeRoute.Settings>(swipeDismiss = swipeDismiss) {
-                    val replayFromSettings = {
-                        popToHome()
-                        onReplayOnboarding()
-                    }
-                    if (isSettingsDualPane) {
-                        val railObstructionNow = LocalBarCollapsedRailObstruction.current
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            Box(
-                                modifier = Modifier
-                                    .width(settingsMasterWidth)
-                                    .fillMaxHeight()
-                                    .clipHorizontallyToBounds(),
-                            ) {
-                                SettingsScreen(
-                                    state = state,
-                                    onBack = { pop() },
-                                    onOpenAccount = { pushSettings(HomeRoute.Account) },
-                                    onOpenAppearance = { pushSettings(HomeRoute.Appearance) },
-                                    onOpenNotifications = { pushSettings(HomeRoute.Notifications) },
-                                    onOpenPrivacy = { pushSettings(HomeRoute.Privacy) },
-                                    onOpenOther = { pushSettings(HomeRoute.Other) },
-                                    onOpenAbout = { pushSettings(HomeRoute.About) },
-                                    onReplayOnboarding = replayFromSettings,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .width(DualPaneDividerWidth)
-                                    .fillMaxHeight()
-                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clipHorizontallyToBounds(),
-                            ) {
-                                if (settingsDetailStack.isEmpty()) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.main_choose_settings_item),
-                                            fontSize = 15.sp,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                    }
-                                } else {
-                                    CompositionLocalProvider(
-                                        LocalBarExtraTopInset provides railObstructionNow,
-                                        LocalRailTitleAlpha provides { 1f },
-                                    ) {
-                                        NavDisplay(
-                                            backStack = settingsDetailStack,
-                                            modifier = Modifier.fillMaxSize(),
-                                            effects = NavDisplayEffects(
-                                                cornerClipRadius = navCornerRadius,
-                                                cornerClipMode = cornerClipMode,
-                                            ),
-                                            transition = navTransition,
-                                            onBack = { popSettings() },
-                                        ) {
-                                            entry<HomeRoute.Account>(swipeDismiss = swipeDismiss) {
-                                                AccountScreen(
-                                                    state = state,
-                                                    onBack = { popSettings() },
-                                                    onReplayOnboarding = replayFromSettings,
-                                                )
-                                            }
-                                            entry<HomeRoute.Notifications>(swipeDismiss = swipeDismiss) {
-                                                NotificationSettingsScreen(state = state, onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.Privacy>(swipeDismiss = swipeDismiss) {
-                                                PrivacyPermissionsScreen(onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.Other>(swipeDismiss = swipeDismiss) {
-                                                OtherSettingsScreen(
-                                                    onBack = { popSettings() },
-                                                    onOpenApi = { pushSettings(HomeRoute.Api) },
-                                                    onOpenVpn = { pushSettings(HomeRoute.Vpn) },
-                                                    onReplayOnboarding = replayFromSettings,
-                                                    onOpenDebug = { pushSettings(HomeRoute.Debug) },
-                                                )
-                                            }
-                                            entry<HomeRoute.About>(swipeDismiss = swipeDismiss) {
-                                                AboutScreen(
-                                                    onBack = { popSettings() },
-                                                    onOpenLicenses = { pushSettings(HomeRoute.AboutLicenses) },
-                                                    onOpenRepo = { pushSettings(HomeRoute.AboutRepo) },
-                                                    onOpenPrivacy = { pushSettings(HomeRoute.AboutPrivacy) },
-                                                )
-                                            }
-                                            entry<HomeRoute.AboutLicenses>(swipeDismiss = swipeDismiss) {
-                                                AboutLicensesPage(onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.AboutRepo>(swipeDismiss = swipeDismiss) {
-                                                AboutRepoPage(onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.AboutPrivacy>(swipeDismiss = swipeDismiss) {
-                                                AboutPrivacyPage(onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.Debug>(swipeDismiss = swipeDismiss) {
-                                                DebugScreen(onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.Appearance>(swipeDismiss = swipeDismiss) {
-                                                AppearanceScreen(state = state, onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.Vpn>(swipeDismiss = swipeDismiss) {
-                                                VpnScreen(onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.Api>(swipeDismiss = swipeDismiss) {
-                                                ApiSettingsScreen(onBack = { popSettings() })
-                                            }
-                                            entry<HomeRoute.Water>(swipeDismiss = swipeDismiss) {
-                                                WaterCodeScreen(
-                                                    onBack = { popSettings() },
-                                                    onOpenCampusCard = {
-                                                        tabRequest = 2
-                                                        popToHome()
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        SettingsScreen(
-                            state = state,
-                            onBack = { pop() },
-                            onOpenAccount = { push(HomeRoute.Account) },
-                            onOpenAppearance = { push(HomeRoute.Appearance) },
-                            onOpenNotifications = { push(HomeRoute.Notifications) },
-                            onOpenPrivacy = { push(HomeRoute.Privacy) },
-                            onOpenOther = { push(HomeRoute.Other) },
-                            onOpenAbout = { push(HomeRoute.About) },
-                            onReplayOnboarding = replayFromSettings,
-                        )
-                    }
                 }
 
                 entry<HomeRoute.Account>(swipeDismiss = swipeDismiss) {
@@ -527,19 +302,6 @@ fun MainPage(
 
                 entry<HomeRoute.Privacy>(swipeDismiss = swipeDismiss) {
                     PrivacyPermissionsScreen(onBack = { pop() })
-                }
-
-                entry<HomeRoute.Other>(swipeDismiss = swipeDismiss) {
-                    OtherSettingsScreen(
-                        onBack = { pop() },
-                        onOpenApi = { push(HomeRoute.Api) },
-                        onOpenVpn = { push(HomeRoute.Vpn) },
-                        onReplayOnboarding = {
-                            popToHome()
-                            onReplayOnboarding()
-                        },
-                        onOpenDebug = { push(HomeRoute.Debug) },
-                    )
                 }
 
                 entry<HomeRoute.About>(swipeDismiss = swipeDismiss) {
@@ -578,16 +340,6 @@ fun MainPage(
                 entry<HomeRoute.Api>(swipeDismiss = swipeDismiss) {
                     ApiSettingsScreen(onBack = { pop() })
                 }
-
-                entry<HomeRoute.Water>(swipeDismiss = swipeDismiss) {
-                    WaterCodeScreen(
-                        onBack = { pop() },
-                        onOpenCampusCard = {
-                            tabRequest = 2
-                            pop()
-                        },
-                    )
-                }
             }
             }
             TopLayerHost(topLayer)
@@ -620,9 +372,18 @@ private fun HomeShell(
     themeState: UiThemeState,
     tabRequest: Int?,
     onTabRequestConsumed: () -> Unit,
-    onOpenSettings: () -> Unit,
+    componentSelection: Int,
+    onComponentSelectionChanged: (Int) -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onOpenApi: () -> Unit,
-    onOpenWater: () -> Unit,
+    onOpenDebug: () -> Unit,
+    onOpenVpn: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onReplayOnboarding: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val destinations = remember { BottomBarDestination.visible() }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { destinations.size })
@@ -639,7 +400,7 @@ private fun HomeShell(
             onTabRequestConsumed()
         }
     }
-    // 主界面返回：非首页 Tab 时回到主页，子页/首页交给 NavDisplay / 系统处理
+    // 主界面返回：非首页 Tab 时回到主页，子页 / 首页交给 NavDisplay / 系统处理
     val isBackEnabled by remember(mainState) {
         derivedStateOf { mainState.selectedPage != 0 }
     }
@@ -654,6 +415,7 @@ private fun HomeShell(
     val homeScrollBehavior = MiuixScrollBehavior()
     val cardScrollBehavior = MiuixScrollBehavior()
     val electricScrollBehavior = MiuixScrollBehavior()
+    val waterScrollBehavior = MiuixScrollBehavior()
 
     val enableBlur = LocalEnableBlur.current
     val shaderSupported = isRuntimeShaderSupported()
@@ -671,16 +433,49 @@ private fun HomeShell(
     val fallbackBackdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
-    // 稳定化的页面回调与高度回调，避免每次 HomeShell 重组都向子页面传新 lambda。
-    val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
+
+    // 稳定化的页面回调，避免每次 HomeShell 重组都向子页面传新 lambda。
+    val latestOnOpenAccount by rememberUpdatedState(onOpenAccount)
+    val latestOnOpenAppearance by rememberUpdatedState(onOpenAppearance)
+    val latestOnOpenNotifications by rememberUpdatedState(onOpenNotifications)
+    val latestOnOpenPrivacy by rememberUpdatedState(onOpenPrivacy)
     val latestOnOpenApi by rememberUpdatedState(onOpenApi)
-    val latestOnOpenWater by rememberUpdatedState(onOpenWater)
-    val stableOnOpenSettings: () -> Unit = remember { { latestOnOpenSettings() } }
+    val latestOnOpenDebug by rememberUpdatedState(onOpenDebug)
+    val latestOnOpenVpn by rememberUpdatedState(onOpenVpn)
+    val latestOnOpenAbout by rememberUpdatedState(onOpenAbout)
+    val latestOnReplayOnboarding by rememberUpdatedState(onReplayOnboarding)
+    val latestOnComponentSelectionChanged by rememberUpdatedState(onComponentSelectionChanged)
+    val stableOnOpenAccount: () -> Unit = remember { { latestOnOpenAccount() } }
+    val stableOnOpenAppearance: () -> Unit = remember { { latestOnOpenAppearance() } }
+    val stableOnOpenNotifications: () -> Unit = remember { { latestOnOpenNotifications() } }
+    val stableOnOpenPrivacy: () -> Unit = remember { { latestOnOpenPrivacy() } }
     val stableOnOpenApi: () -> Unit = remember { { latestOnOpenApi() } }
-    val stableOnOpenWater: () -> Unit = remember { { latestOnOpenWater() } }
-    val openSchedule: () -> Unit = remember(mainState) { { mainState.animateToPage(1) } }
-    val openCampusCard: () -> Unit = remember(mainState) { { mainState.animateToPage(2) } }
-    val openElectricity: () -> Unit = remember(mainState) { { mainState.animateToPage(3) } }
+    val stableOnOpenDebug: () -> Unit = remember { { latestOnOpenDebug() } }
+    val stableOnOpenVpn: () -> Unit = remember { { latestOnOpenVpn() } }
+    val stableOnOpenAbout: () -> Unit = remember { { latestOnOpenAbout() } }
+    val stableOnReplayOnboarding: () -> Unit = remember { { latestOnReplayOnboarding() } }
+    val selectComponent: (Int) -> Unit = remember { { latestOnComponentSelectionChanged(it) } }
+    val openSettingsTab: () -> Unit = remember(mainState) { { mainState.animateToPage(3) } }
+    val openSchedule: () -> Unit = remember(mainState) { { mainState.animateToPage(2) } }
+    val openCampusCard: () -> Unit = remember(mainState, selectComponent) {
+        {
+            selectComponent(0)
+            mainState.animateToPage(1)
+        }
+    }
+    val openElectricity: () -> Unit = remember(mainState, selectComponent) {
+        {
+            selectComponent(1)
+            mainState.animateToPage(1)
+        }
+    }
+    val openWater: () -> Unit = remember(mainState, selectComponent) {
+        {
+            selectComponent(2)
+            mainState.animateToPage(1)
+        }
+    }
+    val openCampusCardFromWater: () -> Unit = remember(selectComponent) { { selectComponent(0) } }
     val onExpandedHeight: (Int) -> Unit = remember {
         { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
     }
@@ -802,31 +597,45 @@ private fun HomeShell(
                                         topContentPadding = pageTopPadding,
                                         bottomContentPadding = navInnerPadding,
                                         state = state,
-                                        onOpenSettings = stableOnOpenSettings,
+                                        onOpenAccount = stableOnOpenAccount,
                                         onOpenSchedule = openSchedule,
                                         onOpenCampusCard = openCampusCard,
                                         onOpenElectricity = openElectricity,
                                         onOpenApi = stableOnOpenApi,
-                                        onOpenWater = stableOnOpenWater,
+                                        onOpenAbout = stableOnOpenAbout,
+                                        onOpenWater = openWater,
+                                    )
+                                    BottomBarDestination.Components -> ComponentsScreen(
+                                        pagerState = pagerState,
+                                        pagerPage = page,
+                                        selected = componentSelection,
+                                        onSelect = selectComponent,
+                                        cardScrollBehavior = cardScrollBehavior,
+                                        electricScrollBehavior = electricScrollBehavior,
+                                        waterScrollBehavior = waterScrollBehavior,
+                                        bottomContentPadding = navInnerPadding,
+                                        pickerOpen = electricPickerOpen,
+                                        onPickerVisibilityChanged = onPickerVisibilityChanged,
+                                        onOpenCampusCard = openCampusCardFromWater,
                                     )
                                     BottomBarDestination.Schedule -> ScheduleScreen(
                                         scrollBehavior = null,
                                         topContentPadding = 0.dp,
                                         bottomContentPadding = navInnerPadding,
-                                        onOpenSettings = stableOnOpenSettings,
+                                        onOpenSettings = openSettingsTab,
                                     )
-                                    BottomBarDestination.CampusCard -> CampusCardScreen(
-                                        scrollBehavior = cardScrollBehavior,
-                                        topContentPadding = pageTopPadding,
+                                    BottomBarDestination.Settings -> SettingsScreen(
+                                        state = state,
+                                        onOpenAccount = stableOnOpenAccount,
+                                        onOpenAppearance = stableOnOpenAppearance,
+                                        onOpenNotifications = stableOnOpenNotifications,
+                                        onOpenPrivacy = stableOnOpenPrivacy,
+                                        onOpenApi = stableOnOpenApi,
+                                        onOpenDebug = stableOnOpenDebug,
+                                        onOpenVpn = stableOnOpenVpn,
+                                        onOpenAbout = stableOnOpenAbout,
+                                        onReplayOnboarding = stableOnReplayOnboarding,
                                         bottomContentPadding = navInnerPadding,
-                                        pagerState = pagerState,
-                                        pagerPage = page,
-                                    )
-                                    BottomBarDestination.Electricity -> ElectricityScreen(
-                                        scrollBehavior = electricScrollBehavior,
-                                        topContentPadding = pageTopPadding,
-                                        bottomContentPadding = navInnerPadding,
-                                        onPickerVisibilityChanged = onPickerVisibilityChanged,
                                     )
                                     null -> Unit
                                 }
@@ -836,7 +645,7 @@ private fun HomeShell(
                 }
 
                 // 顶栏覆盖层：位于内容 layerBackdrop 录制范围之外，按 Pager 偏移随页滑动。
-                // 常驻组合（选宿舍弹层打开时移出屏幕隐藏），避免切换页面时首次组合顶栏掉帧。
+                // 常驻组合，避免切换页面时首次组合顶栏掉帧。
                 val widthPx = with(density) { boxMaxWidth.toPx() }
                 TopBarOverlay(
                     pagerState = pagerState,
@@ -846,10 +655,7 @@ private fun HomeShell(
                     barColor = barColor,
                     liveRailInsetModifier = liveRailInsetModifier,
                     homeScrollBehavior = homeScrollBehavior,
-                    cardScrollBehavior = cardScrollBehavior,
-                    electricScrollBehavior = electricScrollBehavior,
-                    hiddenState = rememberUpdatedState(electricPickerOpen),
-                    onOpenSettings = stableOnOpenSettings,
+                    onOpenSettings = openSettingsTab,
                     onExpandedHeight = onExpandedHeight,
                 )
 
@@ -895,6 +701,7 @@ private fun HomeShell(
 /**
  * 顶栏覆盖层：只在这里读取可见页位掩码，使掩码（滑动中相邻页进出）变化时
  * 仅重组顶栏子树，不波及 HomeShell 内的 Pager 页面与底栏。
+ * 现在只有主页（页 0）拥有顶栏；组件 / 课程表 / 设置各自在页内提供顶栏。
  */
 @Composable
 private fun BoxScope.TopBarOverlay(
@@ -905,22 +712,17 @@ private fun BoxScope.TopBarOverlay(
     barColor: Color,
     liveRailInsetModifier: Modifier,
     homeScrollBehavior: ScrollBehavior,
-    cardScrollBehavior: ScrollBehavior,
-    electricScrollBehavior: ScrollBehavior,
-    hiddenState: androidx.compose.runtime.State<Boolean>,
     onOpenSettings: () -> Unit,
     onExpandedHeight: (Int) -> Unit,
 ) {
-    // 当前与视口相交的页位掩码（静止只含当前页，滑动时包含相邻页）。
-    // 三个顶栏常驻组合，只在绘制阶段读取掩码控制 alpha，避免切换/路过时首次组合顶栏掉帧。
-    val topBarVisiblePages = remember(pagerState) {
+    val homeVisible = remember(pagerState) {
         derivedStateOf {
             val current = pagerState.currentPage.coerceIn(0, pagerState.pageCount - 1)
             val offset = pagerState.currentPageOffsetFraction
             var mask = 1 shl current
             if (offset > 0f) mask = mask or (1 shl (current + 1).coerceAtMost(pagerState.pageCount - 1))
             if (offset < 0f) mask = mask or (1 shl (current - 1).coerceAtLeast(0))
-            mask
+            (mask and 1) != 0
         }
     }
     Box(
@@ -929,89 +731,39 @@ private fun BoxScope.TopBarOverlay(
             .fillMaxWidth()
             .then(liveRailInsetModifier),
     ) {
-        // 顶栏常驻组合，只在绘制阶段按可见页掩码控制 alpha，避免切换/路过时首次组合 GlassTopAppBar 掉帧。
-        MiuixTabTopBarSlot(
-            page = 0, pagerState = pagerState, title = "NNU Helper",
-            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-            barColor = barColor, scrollBehavior = homeScrollBehavior,
-            visiblePagesState = topBarVisiblePages,
-            hiddenState = hiddenState,
-            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-        )
-        // 顶栏覆盖层与页面共用 liveRailInsetModifier：侧栏展开时整体右让，
-        // 标题由 MilletTopAppBar 消费 LocalRailTitleAlpha 淡出，收起态胶囊遮挡由 GlassBars 处理。
-        MiuixTabTopBarSlot(
-            page = 2, pagerState = pagerState, title = stringResource(R.string.main_top_bar_campus_card),
-            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-            barColor = barColor, scrollBehavior = cardScrollBehavior,
-            visiblePagesState = topBarVisiblePages,
-            hiddenState = hiddenState,
-            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-        )
-        MiuixTabTopBarSlot(
-            page = 3, pagerState = pagerState, title = stringResource(R.string.main_top_bar_electricity),
-            pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-            barColor = barColor, scrollBehavior = electricScrollBehavior,
-            visiblePagesState = topBarVisiblePages,
-            hiddenState = hiddenState,
-            onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-        )
-    }
-}
-
-/**
- * Miuix 样式主 Tab 页顶栏（页面层覆盖）：
- * 画在内容录制层之外（玻璃采样不会自引用），通过 graphicsLayer 按 Pager 页偏移随页面横向滑动；
- * 每页一条、各自 ScrollBehavior，课表页没有该顶栏。
- */
-@Composable
-private fun MiuixTabTopBarSlot(
-    page: Int,
-    pagerState: androidx.compose.foundation.pager.PagerState,
-    title: String,
-    pageWidthPx: Float,
-    backdrop: LayerBackdrop?,
-    blurActive: Boolean,
-    barColor: Color,
-    scrollBehavior: ScrollBehavior,
-    visiblePagesState: androidx.compose.runtime.State<Int>,
-    hiddenState: androidx.compose.runtime.State<Boolean>,
-    onOpenSettings: () -> Unit,
-    onExpandedHeight: (Int) -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val hidden = hiddenState.value
-                val visible = !hidden && (visiblePagesState.value and (1 shl page)) != 0
-                alpha = if (visible) 1f else 0f
-                val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                // 选宿舍弹层打开时移出屏幕，避免不可见顶栏参与命中与无障碍节点。
-                translationX = if (hidden) pageWidthPx * 4f else (page - position) * pageWidthPx
-            },
-    ) {
-        BlurredBar(
-            backdrop = backdrop,
-            blurActive = blurActive,
-            modifier = Modifier.onSizeChanged { size ->
-                if (size.height > 0) onExpandedHeight(size.height)
-            },
-        ) {
-            MilletTopAppBar(
-                title = title,
-                largeTitle = title,
-                color = barColor,
-                scrollBehavior = scrollBehavior,
-                contentScrolledSignal = { scrollBehavior.state.collapsedFraction > 0f },
-                actions = {
-                    BarIconButton(
-                        icon = AppSymbol.Settings,
-                        contentDescription = stringResource(R.string.main_settings),
-                        onClick = onOpenSettings,
-                    )
+        // 顶栏常驻组合，只在绘制阶段按当前页控制 alpha / 位移，避免切换时首次组合掉帧。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val visible = homeVisible.value
+                    alpha = if (visible) 1f else 0f
+                    val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    translationX = -position * widthPx
                 },
-            )
+        ) {
+            BlurredBar(
+                backdrop = backdrop,
+                blurActive = blurActive,
+                modifier = Modifier.onSizeChanged { size ->
+                    if (size.height > 0) onExpandedHeight(size.height)
+                },
+            ) {
+                MilletTopAppBar(
+                    title = "NNU Helper",
+                    largeTitle = "NNU Helper",
+                    color = barColor,
+                    scrollBehavior = homeScrollBehavior,
+                    contentScrolledSignal = { homeScrollBehavior.state.collapsedFraction > 0f },
+                    actions = {
+                        BarIconButton(
+                            icon = AppSymbol.Settings,
+                            contentDescription = stringResource(R.string.main_settings),
+                            onClick = onOpenSettings,
+                        )
+                    },
+                )
+            }
         }
     }
 }
