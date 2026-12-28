@@ -12,15 +12,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -29,9 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -190,13 +194,27 @@ fun BiometricGate(content: @Composable () -> Unit) {
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
+        // 首次组合时若 Activity 已经处于 RESUMED（观察者注册晚于 ON_RESUME），不会收到后续
+        // ON_RESUME 事件；这里主动触发一次验证，避免停在锁定遮罩上无验证弹窗、无重试按钮。
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            locked && protectionActive() && !prompting && !pendingCredential && !failed
+        ) {
+            startAuth()
+        }
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     SecureScreen(enabled = locked)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        content()
+        // 锁定时同时从无障碍语义树隐藏底层页面内容，避免被 TalkBack 等读出。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (locked) Modifier.clearAndSetSemantics { } else Modifier),
+        ) {
+            content()
+        }
         if (locked) {
             val dark = isSystemInDarkTheme()
             val bg = if (dark) Color(0xFF101418) else Color(0xFFF7F8FA)
@@ -219,23 +237,37 @@ fun BiometricGate(content: @Composable () -> Unit) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
+                BasicText(
                     text = title,
-                    color = fg,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        color = fg,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    ),
                 )
-                Text(
+                BasicText(
                     text = if (failed) failedText else desc,
-                    color = secondary,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        color = secondary,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                    ),
                     modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
                 )
                 if (failed) {
-                    Button(onClick = { startAuth() }) {
-                        Text(text = retryText)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(fg.copy(alpha = 0.12f))
+                            .clickable { startAuth() }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = retryText,
+                            style = TextStyle(color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                        )
                     }
                 }
             }
