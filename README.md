@@ -51,8 +51,9 @@ NNU Helper 是面向南京师范大学（NNU）的 Android 校园助手：把课
 
 | 文档 | 内容 |
 |---|---|
+| [todo.md](todo.md) | 跨 Agent 协作待办：需要做的工作先写这里，再在 dev 分支更改、推送并构建 pre |
 | [HANDOFF.md](HANDOFF.md) | 交接手册：代码地图、架构、构建安装、验证方法、踩过的坑 |
-| [TASKS.md](TASKS.md) | 任务清单：未完成事项与优先级 |
+| [TASKS.md](TASKS.md) | 历史任务清单：未完成事项与优先级 |
 | [AGENTS.md](AGENTS.md) | 给 AI 智能体 / 新协作者的入口与硬性约定 |
 | [BUILD.md](BUILD.md) | 构建与发布：环境要求、构建命令、密钥配置、发布规范 |
 

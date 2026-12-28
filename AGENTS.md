@@ -2,8 +2,21 @@
 
 进入仓库先读：
 
-1. **[HANDOFF.md](HANDOFF.md)** —— 交接手册：项目概览、代码地图、架构、构建安装、验证、踩坑。
-2. **[TASKS.md](TASKS.md)** —— 任务清单：未完成工作、优先级与已知问题。
+1. **[todo.md](todo.md)** —— 跨 Agent 协作待办清单：**所有需要做的工作先写入 `todo.md` 再开始做**，完成后勾选并更新状态。
+2. **[HANDOFF.md](HANDOFF.md)** —— 交接手册：项目概览、代码地图、架构、构建安装、验证、踩坑。
+3. **[TASKS.md](TASKS.md)** —— 历史任务清单：未完成工作、优先级与已知问题。
+
+## 跨 Agent 协作流程（所有 Agent 必须遵守）
+
+- **只在 `dev` 分支更改、推送和构建 pre**，不要直接修改 `main`；稳定后再合并到 `main`。
+- 开始工作前先读 [todo.md](todo.md)；新增待办、拆分范围、阻塞与完成状态都先更新 `todo.md`，再动代码，方便跨 Agent 协作与避免重复修改同一项。
+- 改动完成并至少本地构建验证后，提交到 `dev` 并推送：`git add ... && git commit -m "中文说明" && git push origin dev`。
+- 推送后在 `dev` 分支构建 pre：
+  - GitHub CLI：`gh workflow run release.yml --ref dev -f tag=v0.3.1`
+  - 或 GitHub API：`POST /repos/xinya28/Nh/actions/workflows/release.yml/dispatches`，body `{"ref":"dev","inputs":{"tag":"v0.3.1"}}`
+  - 或网页 Actions → `Build Release APK` → Run workflow，分支选 `dev`，tag 填当前版本号。
+  - 非 `main` 分支会自动生成 prerelease：`vX.Y.Z-pre-dev`，不要手工建正式 Release。
+- 同一任务涉及多个 Agent 时，在 `todo.md` 条目下注明负责范围/文件，避免同时改共享文件；完成后注明验证结果。
 
 ## 硬性约定
 
@@ -28,5 +41,5 @@
 - 不要删除或修改其它应用数据目录；不要改系统级设置而不恢复（见 HANDOFF 踩坑）。
 - 许可 **GPL-3.0-only**（见 `LICENSE`）；新增代码/资源须 GPL-3.0 兼容，移植第三方代码确认许可证并保留署名。
 - 文档保持简洁、脱敏，只写校园助手核心功能；新结论写进 HANDOFF / TASKS，不要只留在 `*NOTES.md`。不要写入真实账号、姓名、Cookie、token、设备型号等个人信息。
-- **分支工作流**：所有改动先在 `dev` 分支开发、验证，再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发。
+- **分支工作流**：所有改动先在 `dev` 分支开发、验证，推送 `dev` 后在 `dev` 触发构建 pre（prerelease，自动生成 `vX.Y.Z-pre-dev`），再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发。待办统一先写进 `todo.md`。
 - **提交信息统一使用中文**（`git commit -m "中文说明"`）。

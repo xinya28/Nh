@@ -1,5 +1,6 @@
 # 任务清单（TASKS）
 
+> **跨 Agent 协作统一使用 [todo.md](todo.md)**：需要做的工作先写入 `todo.md`，再在 `dev` 分支实现、推送并构建 pre（prerelease）；本文件保留历史里程碑记录。
 > 状态截至当前提交。`[ ]` 未完成，`[x]` 已完成。完成后请勾选并更新本文件。
 > 背景与代码位置见 [HANDOFF.md](HANDOFF.md)。
 

@@ -1,6 +1,6 @@
 # NNU Helper 交接手册（HANDOFF）
 
-> 面向接手的开发者或 AI 智能体：读完即可编译、定位代码、验证和继续开发。待办见 [TASKS.md](TASKS.md)。
+> 面向接手的开发者或 AI 智能体：读完即可编译、定位代码、验证和继续开发。跨 Agent 待办见 [todo.md](todo.md)（先写 todo.md 再在 dev 分支改动/推送/构建 pre），历史里程碑见 [TASKS.md](TASKS.md)。
 
 ## 1. 项目概览
 
