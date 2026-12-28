@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.R
@@ -33,7 +32,6 @@ import io.github.xinya28.Nh.ui.component.FoldablePreferenceSection
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
-import io.github.xinya28.Nh.ui.util.AnimatedNotice
 import io.github.xinya28.Nh.ui.util.AppLanguage
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -47,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -145,7 +142,6 @@ fun SettingsScreen(
     val pendingPermissions = remember { settingsPendingPermissionCount(context) }
 
     var cacheBytes by remember { mutableStateOf<Long?>(null) }
-    var cacheFeedback by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         cacheBytes = withContext(Dispatchers.IO) {
@@ -273,31 +269,15 @@ fun SettingsScreen(
                             ),
                             onClick = {
                                 scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        val before = dirSizeLocal(context.cacheDir) + dirSizeLocal(context.externalCacheDir)
+                                    val after = withContext(Dispatchers.IO) {
                                         clearDirLocal(context.cacheDir)
                                         clearDirLocal(context.externalCacheDir)
-                                        val after = dirSizeLocal(context.cacheDir) + dirSizeLocal(context.externalCacheDir)
-                                        before to after
+                                        dirSizeLocal(context.cacheDir) + dirSizeLocal(context.externalCacheDir)
                                     }
-                                    val (before, after) = result
                                     cacheBytes = after
-                                    cacheFeedback = context.getString(
-                                        R.string.stg_cache_cleared,
-                                        formatBytesLocal(before - after),
-                                        formatBytesLocal(after),
-                                    )
                                 }
                             },
                         )
-                        AnimatedNotice(visible = cacheFeedback != null) {
-                            Text(
-                                text = cacheFeedback.orEmpty(),
-                                fontSize = 13.sp,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp, top = 2.dp),
-                            )
-                        }
                         FoldablePreferenceSection(
                             title = stringResource(R.string.stg_developer_options),
                             summary = stringResource(R.string.stg_developer_options_summary),
@@ -329,16 +309,6 @@ fun SettingsScreen(
                                 onClick = onReplayOnboarding,
                             )
                         }
-                    }
-
-                    // ---------- 关于 ----------
-                    SmallTitle(text = stringResource(R.string.stg_about))
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
                         ArrowPreference(
                             title = stringResource(R.string.stg_about),
                             startAction = { SettingsEntryIcon(AppSymbol.Info) },

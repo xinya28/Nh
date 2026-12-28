@@ -47,7 +47,6 @@
     <string name="stg_clear_cache">清除缓存</string>
     <string name="stg_cache_current">当前缓存占用 %1$s</string>
     <string name="stg_calculating">计算中…</string>
-    <string name="stg_cache_cleared">已清除 %1$s 缓存（剩余 %2$s），账号与设置不受影响</string>
     <string name="stg_diagnostics">诊断</string>
     <string name="stg_debug">调试</string>
     <string name="stg_diagnostic_logs">诊断日志</string>

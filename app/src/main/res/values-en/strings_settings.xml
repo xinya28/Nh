@@ -47,7 +47,6 @@
     <string name="stg_clear_cache">Clear cache</string>
     <string name="stg_cache_current">Cache used: %1$s</string>
     <string name="stg_calculating">Calculating…</string>
-    <string name="stg_cache_cleared">Cleared %1$s of cache (%2$s left). Your account and settings are unaffected.</string>
     <string name="stg_diagnostics">Diagnostics</string>
     <string name="stg_debug">Debug</string>
     <string name="stg_diagnostic_logs">Diagnostic logs</string>
