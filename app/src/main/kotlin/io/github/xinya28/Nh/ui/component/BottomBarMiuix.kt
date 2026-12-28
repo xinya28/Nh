@@ -104,7 +104,7 @@ class MainPagerState(
             try {
                 onBeforeNavigate?.invoke()
                 val from = pagerState.currentPage
-                // 跨多个 Tab（距离 > 1）只做出发页/目标页两页过渡，不滑过、不绘制任何中间页，
+                // 跨多个 Tab（距离 > 1）只做出发页/目标页两页横向滑动过渡，不滑过、不绘制任何中间页，
                 // 省去中间页逐帧 measure/layout/draw、背景录制与副作用激活；
                 // 相邻 Tab（距离 ≤ 1）仍保留弹簧滑动。
                 if (!animatePageChanges) {
