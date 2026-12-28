@@ -34,8 +34,6 @@
     <string name="stg_api_network">接口与网络</string>
     <string name="stg_api_settings">接口设置</string>
     <string name="stg_api_settings_summary">全局 / 电费 / 校园卡 / 课表接口配置与导入导出</string>
-    <string name="stg_campus_vpn">校园 VPN</string>
-    <string name="stg_campus_vpn_summary">门户登录与加密隧道连接</string>
     <string name="stg_widgets_section">小组件</string>
     <string name="stg_widget_add">添加电费小组件到桌面</string>
     <string name="stg_widget_add_summary">在桌面显示宿舍剩余电量，支持点击刷新与低电量变色</string>
@@ -181,7 +179,7 @@
     <string name="stg_account_logged_in_summary">已登录 · 账号 %1$s</string>
     <string name="stg_account_not_logged_in_summary">未登录 · 轻触以登录</string>
     <string name="stg_developer_options">开发者选项</string>
-    <string name="stg_developer_options_summary">接口配置 · 调试与诊断 · 校园 VPN · 启动引导</string>
+    <string name="stg_developer_options_summary">接口配置 · 调试与诊断 · 启动引导</string>
     <string name="stg_notification_permission">通知权限</string>
     <string name="stg_global_notification">全局通知开关</string>
     <string name="stg_component_notifications">组件通知</string>

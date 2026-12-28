@@ -62,6 +62,7 @@
     <string name="main_component_card">校园卡</string>
     <string name="main_component_electricity">宿舍电表</string>
     <string name="main_component_water">用水码</string>
+    <string name="main_component_vpn">校园 VPN</string>
 
     <!-- 预设颜色名 -->
     <string name="color_red">红 (Red)</string>

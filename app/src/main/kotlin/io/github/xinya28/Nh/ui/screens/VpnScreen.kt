@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -93,7 +94,12 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
  * 账号密码只保存在当前 Compose 内存状态，不落盘、不写日志。
  */
 @Composable
-fun VpnScreen(onBack: () -> Unit) {
+fun VpnScreen(
+    onBack: () -> Unit,
+    embedded: Boolean = false,
+    topContentPadding: Dp = 0.dp,
+    bottomContentPadding: Dp = 0.dp,
+) {
     val context = LocalContext.current
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
@@ -275,12 +281,14 @@ fun VpnScreen(onBack: () -> Unit) {
         message = context.getString(R.string.vpn_disconnect_requested)
     }
 
-    BackHandler(enabled = true) { onBack() }
+    if (!embedded) {
+        BackHandler(enabled = true) { onBack() }
+    }
 
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
     val enableBlur = LocalEnableBlur.current
-    val backdrop = rememberBlurBackdrop(enableBlur)
+    val backdrop = rememberBlurBackdrop(enableBlur && !embedded)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
@@ -300,30 +308,38 @@ fun VpnScreen(onBack: () -> Unit) {
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
+        contentWindowInsets = if (embedded) {
+            WindowInsets(0, 0, 0, 0)
+        } else {
+            WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
+        },
         topBar = {
-            BlurredBar(backdrop, blurActive) {
-                MilletTopAppBar(
-                    color = barColor,
-                    title = stringResource(R.string.vpn_title),
-                    scrollBehavior = scrollBehavior,
-                    contentScrolledSignal = { listState.canScrollBackward },
-                    navigationIcon = {
-                        BarIconButton(
-                            icon = AppSymbol.Back,
-                            contentDescription = stringResource(R.string.vpn_back),
-                            onClick = onBack,
-                        )
-                    },
-                )
+            if (!embedded) {
+                BlurredBar(backdrop, blurActive) {
+                    MilletTopAppBar(
+                        color = barColor,
+                        title = stringResource(R.string.vpn_title),
+                        scrollBehavior = scrollBehavior,
+                        contentScrolledSignal = { listState.canScrollBackward },
+                        navigationIcon = {
+                            BarIconButton(
+                                icon = AppSymbol.Back,
+                                contentDescription = stringResource(R.string.vpn_back),
+                                onClick = onBack,
+                            )
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                .then(if (!embedded && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
         ) {
+            val listTopPadding = if (embedded) topContentPadding else padding.calculateTopPadding()
+            val listBottomPadding = if (embedded) bottomContentPadding + 28.dp else bottomInset + 28.dp
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -332,8 +348,8 @@ fun VpnScreen(onBack: () -> Unit) {
                     .overScrollTopAppBar(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(
-                    top = padding.calculateTopPadding(),
-                    bottom = bottomInset + 28.dp,
+                    top = listTopPadding,
+                    bottom = listBottomPadding,
                 ),
                 overscrollEffect = null,
             ) {

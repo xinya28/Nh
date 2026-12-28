@@ -25,10 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.xinya28.Nh.AppState
-import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.card.CardStore
-import io.github.xinya28.Nh.ui.component.FoldablePreferenceSection
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
@@ -117,7 +115,7 @@ private fun SettingsEntryIcon(icon: ImageVector) {
 
 /**
  * 设置顶页（底栏主 Tab 根页面）：账号 / 通用 / 其他 三个分组，
- * 保留 LazyColumn + SmallTitle + Card + FoldablePreferenceSection + Miuix Preference 结构。
+ * 保留 LazyColumn + SmallTitle + Card + Miuix Preference 结构。
  */
 @Composable
 fun SettingsScreen(
@@ -126,11 +124,8 @@ fun SettingsScreen(
     onOpenAppearance: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPrivacy: () -> Unit,
-    onOpenApi: () -> Unit,
-    onOpenDebug: () -> Unit,
-    onOpenVpn: () -> Unit,
+    onOpenDeveloper: () -> Unit,
     onOpenAbout: () -> Unit,
-    onReplayOnboarding: () -> Unit,
     bottomContentPadding: Dp = 0.dp,
 ) {
     val context = LocalContext.current
@@ -278,37 +273,12 @@ fun SettingsScreen(
                                 }
                             },
                         )
-                        FoldablePreferenceSection(
+                        ArrowPreference(
                             title = stringResource(R.string.stg_developer_options),
+                            startAction = { SettingsEntryIcon(AppSymbol.Settings) },
                             summary = stringResource(R.string.stg_developer_options_summary),
-                            icon = AppSymbol.Settings,
-                            initiallyExpanded = false,
-                        ) {
-                            ArrowPreference(
-                                title = stringResource(R.string.stg_api_settings),
-                                startAction = { SettingsEntryIcon(AppSymbol.Settings) },
-                                summary = stringResource(R.string.stg_api_settings_summary),
-                                onClick = onOpenApi,
-                            )
-                            ArrowPreference(
-                                title = if (BuildConfig.DEBUG) stringResource(R.string.stg_debug) else stringResource(R.string.stg_diagnostic_logs),
-                                startAction = { SettingsEntryIcon(AppSymbol.Debug) },
-                                summary = if (BuildConfig.DEBUG) stringResource(R.string.stg_debug_summary) else stringResource(R.string.stg_diagnostic_logs_summary),
-                                onClick = onOpenDebug,
-                            )
-                            ArrowPreference(
-                                title = stringResource(R.string.stg_campus_vpn),
-                                startAction = { SettingsEntryIcon(AppSymbol.Privacy) },
-                                summary = stringResource(R.string.stg_campus_vpn_summary),
-                                onClick = onOpenVpn,
-                            )
-                            ArrowPreference(
-                                title = stringResource(R.string.stg_replay_onboarding),
-                                startAction = { SettingsEntryIcon(AppSymbol.Refresh) },
-                                summary = stringResource(R.string.stg_replay_onboarding_summary),
-                                onClick = onReplayOnboarding,
-                            )
-                        }
+                            onClick = onOpenDeveloper,
+                        )
                         ArrowPreference(
                             title = stringResource(R.string.stg_about),
                             startAction = { SettingsEntryIcon(AppSymbol.Info) },

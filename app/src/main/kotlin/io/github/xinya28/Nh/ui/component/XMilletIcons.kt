@@ -123,6 +123,29 @@ object XMilletIcons {
         ).clearGroup().build()
     }
 
+    /**
+     * 「校园 VPN」HyperOS 3 设置首页 28dp 自包含分类图标（蓝底超椭圆 + 白色地球 glyph）。
+     * 背景为真实设置图标通用超椭圆 pathData；glyph 来源 com.android.settings
+     * res/drawable/ic_vpn.xml（28dp 视口，直接使用原 pathData）。
+     */
+    val HyperosSettingsVpn: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "HyperosSettingsVpn",
+            defaultWidth = 28.dp,
+            defaultHeight = 28.dp,
+            viewportWidth = 28f,
+            viewportHeight = 28f,
+        ).addPath(
+            pathData = addPathNodes(HyperosSettingsIconBackgroundPath),
+            fill = SolidColor(HyperosSettingsBlue),
+        ).addPath(
+            pathData = addPathNodes(
+                "M14,5.168C18.877,5.168 22.83,9.122 22.83,14C22.83,18.878 18.877,22.832 14,22.832C9.123,22.832 5.17,18.878 5.17,14C5.17,9.122 9.123,5.168 14,5.168ZM12.141,14.822C12.222,16.734 12.577,18.385 13.063,19.549C13.342,20.217 13.628,20.64 13.853,20.868C13.916,20.931 13.965,20.97 14,20.995C14.035,20.97 14.084,20.931 14.147,20.868C14.372,20.64 14.658,20.217 14.937,19.549C15.423,18.385 15.778,16.734 15.859,14.822H12.141ZM7.026,14.822C7.335,17.477 9.123,19.678 11.545,20.583C10.871,19.137 10.421,17.105 10.333,14.822H7.026ZM17.667,14.822C17.579,17.106 17.128,19.137 16.454,20.583C18.876,19.679 20.665,17.477 20.974,14.822H17.667ZM11.545,7.417C9.123,8.321 7.335,10.524 7.026,13.179H10.333C10.421,10.895 10.87,8.863 11.545,7.417ZM14,7.006C13.965,7.03 13.916,7.07 13.853,7.133C13.628,7.362 13.342,7.784 13.063,8.452C12.577,9.617 12.222,11.268 12.141,13.179H15.859C15.778,11.268 15.423,9.617 14.937,8.452C14.658,7.784 14.372,7.362 14.147,7.133C14.084,7.07 14.035,7.03 14,7.006ZM16.454,7.417C17.128,8.863 17.579,10.895 17.667,13.179H20.974C20.665,10.524 18.876,8.321 16.454,7.417Z"
+            ),
+            fill = SolidColor(Color.White),
+        ).build()
+    }
+
     /** 设置列表行右侧箭头（10×16dp），来源 res/drawable/miuix_appcompat_intent_arrow_right.xml。 */
     val HyperosSettingsArrowRight: ImageVector by lazy {
         ImageVector.Builder(

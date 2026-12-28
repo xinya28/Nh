@@ -31,6 +31,7 @@ object AppSymbol {
     val CampusCardSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsNfcPayment }
     val ElectricitySettings: ImageVector by lazy { XMilletIcons.HyperosSettingsBattery }
     val WaterSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsWater }
+    val VpnSettings: ImageVector by lazy { XMilletIcons.HyperosSettingsVpn }
     val SettingsArrow: ImageVector by lazy { XMilletIcons.HyperosSettingsArrowRight }
     val Wallet: ImageVector by lazy { MiuixIcons.Symbol.Wallet.toImageVector() }
     val Settings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }

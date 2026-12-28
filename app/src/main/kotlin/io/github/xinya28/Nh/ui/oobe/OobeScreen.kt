@@ -104,8 +104,6 @@ import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
-import io.github.xinya28.Nh.ui.util.NaturalBlurEdge
-import io.github.xinya28.Nh.ui.util.NaturalGradientBlur
 import io.github.xinya28.Nh.ui.util.ShortcutPermission
 import io.github.xinya28.Nh.ui.component.StatusTagMiuix
 import io.github.xinya28.Nh.ui.component.effect.BgEffectBackground
@@ -1288,51 +1286,95 @@ private fun LazyListScope.doneContent(state: AppState) {
 /* ------------------------------ 通用组件 ------------------------------ */
 
 /**
- * 引导页底部操作区背后的自然渐变模糊遮罩（参照系统相册首页 MiGradientBlur 镜像）：
- * - 模糊带高度与底部操作区实际高度一致，不额外加长尾/满模糊平台；
- * - 底部最强（单层 4x 变半径高斯），向上在整个操作区高度内连续平滑衰减到 0，
- *   半径公式 `R * (1 - t²)`，仅在清晰端做小段 DstIn 收口；
- * - 不叠加任何表面色 scrim / 颜色遮罩，色彩保持原样，并叠加轻微 dither 抗色带；
- * - 无 RuntimeShader / 无采样源时退化为平滑 surface 渐隐保底；
+ * 引导页底部操作区背后的渐进模糊遮罩（与顶部 GlassTopAppBar 渐进模糊同风格）：
+ * - 背景层比内容多出上方 [OobeBottomBlurTail] 的渐隐尾部（不改变按钮区布局高度）；
+ * - 越靠底部模糊越强，向上经 [ProgressiveBlur.Bottom] + smooth 曲线平滑过渡到清晰；
+ * - 叠加由底向上渐弱的浅色 scrim（与顶部 scrim 镜像），保证浅色动态背景上的文字可读性；
+ * - 无 RuntimeShader / 无采样源时退化为纯 scrim 渐变，不绘制模糊；
  * - 仅绘制，不挂接任何指针输入，不拦截按钮与底层列表的点击和滚动。
  */
+private val OobeBottomBlurTail = 32.dp
+
 @Composable
 private fun OobeBottomBar(
     backdrop: LayerBackdrop?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val minBandHeightPx = with(LocalDensity.current) { OobeBottomMinBandHeight.roundToPx() }
+    val surface = MiuixTheme.colorScheme.surface
+    val tailPx = with(LocalDensity.current) { OobeBottomBlurTail.roundToPx() }
+    var contentHeightPx by remember { mutableIntStateOf(0) }
+    val totalHeightPx = contentHeightPx + tailPx
+    val startFraction = if (totalHeightPx > 0) contentHeightPx / totalHeightPx.toFloat() else 0f
+    val gradient = remember(startFraction) {
+        // 底部满模糊覆盖整个操作区，只在顶部 32dp 尾部内平滑淡出到清晰。
+        ProgressiveBlur.Bottom.copy(
+            startFraction = startFraction.coerceIn(0f, 0.98f),
+            endFraction = 1f,
+            curve = 0.6f,
+        )
+    }
+    val activeBackdrop = backdrop?.takeIf { isRuntimeShaderSupported() }
+    val blurActive = activeBackdrop != null
+    val scrimBrush = remember(surface, blurActive) {
+        if (blurActive) {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.10f to surface.copy(alpha = 0.05f),
+                0.25f to surface.copy(alpha = 0.16f),
+                0.50f to surface.copy(alpha = 0.34f),
+                0.75f to surface.copy(alpha = 0.48f),
+                1.0f to surface.copy(alpha = 0.56f),
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.25f to surface.copy(alpha = 0.35f),
+                0.60f to surface.copy(alpha = 0.80f),
+                1.0f to surface.copy(alpha = 0.94f),
+            )
+        }
+    }
     Layout(
         modifier = modifier,
         content = {
-            NaturalGradientBlur(
-                backdrop = backdrop,
-                edge = NaturalBlurEdge.Bottom,
-                radius = 30.dp,
-                curve = 2f,
-                fadeTailFraction = 0.18f,
-                fallbackAlpha = 0.94f,
-                modifier = Modifier.fillMaxSize(),
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (blurActive) 1f else 0f }
+                    .then(
+                        if (activeBackdrop != null) {
+                            Modifier.progressiveTextureBlur(
+                                backdrop = activeBackdrop,
+                                shape = RectangleShape,
+                                blurRadius = 32f,
+                                gradient = gradient,
+                                noiseCoefficient = 0f,
+                                enabled = true,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(brush = scrimBrush)
+                    },
             )
-            content()
+            Box(modifier = Modifier.onSizeChanged { contentHeightPx = it.height }) {
+                content()
+            }
         },
     ) { measurables, constraints ->
         val contentPlaceable = measurables[1].measure(constraints)
         val width = contentPlaceable.width
-        // 参照相册首页约 100dp 的顶部渐变带：底部操作区不足 100dp 时带高补足到 100dp，
-        // 内容仍贴底放置；整个带内从底部最强连续衰减到顶边 0，不设满模糊平台或长尾。
-        val height = maxOf(contentPlaceable.height, minBandHeightPx)
+        val height = contentPlaceable.height + tailPx
         val backgroundPlaceable = measurables[0].measure(Constraints.fixed(width, height))
         layout(width, height) {
             backgroundPlaceable.placeRelative(0, 0)
-            contentPlaceable.placeRelative(0, height - contentPlaceable.height)
+            contentPlaceable.placeRelative(0, tailPx)
         }
     }
 }
-
-/** OOBE 底部渐变带最小高度，对齐相册首页顶部渐变带的约 100dp。 */
-private val OobeBottomMinBandHeight = 100.dp
 
 /**
  * OOBE 底部操作区：可选「跳过」独占上一行；下方一行左「上一步」右主按钮。

@@ -62,6 +62,7 @@
     <string name="main_component_card">Card</string>
     <string name="main_component_electricity">Dorm meter</string>
     <string name="main_component_water">Water code</string>
+    <string name="main_component_vpn">Campus VPN</string>
 
     <!-- Preset color names -->
     <string name="color_red">Red</string>

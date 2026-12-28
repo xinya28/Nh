@@ -1,11 +1,6 @@
 package io.github.xinya28.Nh.ui.util
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -162,102 +157,47 @@ fun MilletTopAppBar(
         }
     }
     val floating = progressive && contentScrolled
-    // 自然渐变模糊带的渐变进度：可折叠顶栏跟随大标题折叠进度，普通顶栏跟随遮挡动画。
-    val useCollapseProgress = expandable && scrollBehavior != null
-    val maskProgress by animateFloatAsState(
-        targetValue = if (contentScrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 220),
-        label = "milletTopBarBand",
-    )
-    val bandProgress: () -> Float = remember(useCollapseProgress, scrollBehavior, maskProgress) {
-        if (useCollapseProgress) {
-            { scrollBehavior!!.state.collapsedFraction.coerceIn(0f, 1f) }
-        } else {
-            { maskProgress }
-        }
-    }
-    val bandActive by remember(bandProgress) {
-        derivedStateOf { bandProgress() > 0.001f }
-    }
     CompositionLocalProvider(
         LocalBarGlassFloating provides floating,
     ) {
-        val barModifier = if (progressive) Modifier else modifier
-        val bar: @Composable () -> Unit = {
-            GlassTopAppBar(
-                title = title,
-                isContentScrolled = floating,
-                modifier = barModifier,
-                contentModifier = Modifier.railTopObstructionInset(LocalBarExtraTopInset.current),
-                expandable = expandable,
-                // 渐进式模糊档位改用外层 NaturalGradientBlur 自绘渐变带，
-                // 关闭 GlassTopAppBar 内置 progressive 路径（避免 1x/2x SharpBandOverlay 接缝）。
-                progressiveBlur = false,
-                // 保留原始背景采样源，供顶栏玻璃按钮的玻璃材质/折射使用。
-                backdrop = backdrop?.takeIf { progressive },
-                largeTitle = largeTitle,
-                subtitle = subtitle,
-                scrollBehavior = scrollBehavior,
-                bandBrush = if (progressive) SolidColor(Color.Transparent) else band,
-                // 纯色带（关闭模糊 / 整块毛玻璃）不能再向下延伸渐隐带：
-                // GlassTopAppBar 对非渐变画刷会把背景按 overhang 纵向拉伸，导致关闭模糊时顶栏比模糊模式高出一截。
-                bandOverhang = when {
-                    progressive -> 0.dp
-                    band is SolidColor -> 0.dp
-                    else -> GlassTopAppBarDefaults.BandOverhang
-                },
-                // 非渐进模糊档位（关闭 / 高斯）关闭顶栏按钮的玻璃层、描边与阴影，
-                // 避免下拉回弹触发库内 overscrollOffset < -1f 时绘制圆形按钮底座。
-                alpha = if (progressive) 1f else 0f,
-                titleAlpha = railTitleAlpha,
-                stroke = if (progressive) GlassTopAppBarDefaults.buttonStroke() else null,
-                buttonShadow = if (progressive) GlassShadows.Regular else null,
-                defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-                navigationIcon = navigationIcon,
-                actions = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(MilletTopAppBarActionSpacing),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        actions()
-                    }
-                },
-                bottomContent = bottomContent,
-            )
-        }
-        if (progressive) {
-            Layout(
-                modifier = modifier,
-                content = {
-                    NaturalGradientBlur(
-                        backdrop = backdrop,
-                        edge = NaturalBlurEdge.Top,
-                        radius = 30.dp,
-                        curve = 2f,
-                        fadeTailFraction = 0.18f,
-                        alpha = { bandProgress() },
-                        enabled = bandActive,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    bar()
-                },
-            ) { measurables, constraints ->
-                // 前景先按原约束测量，布局高度完全不变；模糊带高度与顶栏前景一致，
-                // 在整个顶栏高度内从顶部最强连续衰减到 0（对齐相册首页，无额外长尾）。
-                val foreground = measurables[1].measure(constraints)
-                val width = foreground.width
-                val height = foreground.height
-                val background = measurables[0].measure(
-                    Constraints.fixed(width, height),
-                )
-                layout(width, height) {
-                    background.placeRelative(0, 0)
-                    foreground.placeRelative(0, 0)
+        GlassTopAppBar(
+            title = title,
+            isContentScrolled = floating,
+            modifier = modifier,
+            contentModifier = Modifier.railTopObstructionInset(LocalBarExtraTopInset.current),
+            expandable = expandable,
+            progressiveBlur = progressive,
+            backdrop = backdrop?.takeIf { progressive },
+            largeTitle = largeTitle,
+            subtitle = subtitle,
+            scrollBehavior = scrollBehavior,
+            bandBrush = band,
+            // 纯色带（关闭模糊 / 整块毛玻璃）不能再向下延伸渐隐带：
+            // GlassTopAppBar 对非渐变画刷会把背景按 overhang 纵向拉伸，导致关闭模糊时顶栏比模糊模式高出一截。
+            // 渐进式模糊档位把渐隐尾部拉长（默认仅 10dp），避免前景底边处梯度过陡形成可见界限。
+            bandOverhang = when {
+                band is SolidColor -> 0.dp
+                progressive -> ProgressiveBandOverhang
+                else -> GlassTopAppBarDefaults.BandOverhang
+            },
+            // 非渐进模糊档位（关闭 / 高斯）关闭顶栏按钮的玻璃层、描边与阴影，
+            // 避免下拉回弹触发库内 overscrollOffset < -1f 时绘制圆形按钮底座。
+            alpha = if (progressive) 1f else 0f,
+            titleAlpha = railTitleAlpha,
+            stroke = if (progressive) GlassTopAppBarDefaults.buttonStroke() else null,
+            buttonShadow = if (progressive) GlassShadows.Regular else null,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            navigationIcon = navigationIcon,
+            actions = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(MilletTopAppBarActionSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    actions()
                 }
-            }
-        } else {
-            bar()
-        }
+            },
+            bottomContent = bottomContent,
+        )
     }
 }
 
@@ -266,6 +206,9 @@ private val LocalBarGlassFloating = compositionLocalOf { false }
 
 /** 顶栏玻璃按钮之间的间距，与 Miuix Glass 示例页保持一致。 */
 private val MilletTopAppBarActionSpacing = 8.dp
+
+/** 渐进式模糊顶栏向下延伸的渐隐尾部高度（默认 10dp 过短，底边易出现硬切界限）。 */
+private val ProgressiveBandOverhang = 32.dp
 
 /** 不可折叠的小标题版本（替代 SmallTopAppBar）。 */
 @Composable

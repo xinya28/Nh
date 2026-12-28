@@ -34,8 +34,6 @@
     <string name="stg_api_network">API &amp; network</string>
     <string name="stg_api_settings">API settings</string>
     <string name="stg_api_settings_summary">Global / Electricity / Campus card / Schedule API configuration and import/export</string>
-    <string name="stg_campus_vpn">Campus VPN</string>
-    <string name="stg_campus_vpn_summary">Portal sign-in and encrypted tunnel connection</string>
     <string name="stg_widgets_section">Widgets</string>
     <string name="stg_widget_add">Add electricity widget to home screen</string>
     <string name="stg_widget_add_summary">Show dorm electricity remaining on your home screen. Tap to refresh; color changes when low.</string>
@@ -181,7 +179,7 @@
     <string name="stg_account_logged_in_summary">Signed in · Account %1$s</string>
     <string name="stg_account_not_logged_in_summary">Not signed in · Tap to sign in</string>
     <string name="stg_developer_options">Developer options</string>
-    <string name="stg_developer_options_summary">API configuration · Debug &amp; diagnostics · Campus VPN · Onboarding</string>
+    <string name="stg_developer_options_summary">API configuration · Debug &amp; diagnostics · Onboarding</string>
     <string name="stg_notification_permission">Notification permission</string>
     <string name="stg_global_notification">Global notifications</string>
     <string name="stg_component_notifications">Component notifications</string>

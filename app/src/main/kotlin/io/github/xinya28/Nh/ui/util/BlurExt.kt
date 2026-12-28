@@ -1,7 +1,6 @@
 package io.github.xinya28.Nh.ui.util
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -106,7 +105,7 @@ fun BlurredBar(
             UniformBarBlur(
                 backdrop = backdrop,
                 modifier = modifier,
-                gradient = progressiveSupported,
+                tailHeight = if (progressiveSupported) UniformBarBlurTail else 0.dp,
             ) {
                 content()
             }
@@ -118,34 +117,64 @@ fun BlurredBar(
     }
 }
 
+/** 高斯模糊档顶栏向下渐隐尾部高度，消掉整块毛玻璃底边的水平硬切。 */
+private val UniformBarBlurTail = 32.dp
+
 /**
- * 整块毛玻璃外壳：
- * - 渐进式模糊顶栏（`gradient = true`）改为相册首页式整层渐变：带高与前景一致，
- *   从顶部最强向下连续衰减到 0，无颜色遮罩、无额外长尾；
- * - 经典底栏（`gradient = false`）保持整层均匀纯模糊毛玻璃（无 tint）。
- *
- * 背景层必须按前景内容尺寸测量（不能用 fillMaxSize 撑开外层 Box），
- * 否则会撑大 Scaffold 顶栏槽位、把页面正文顶出屏幕。
+ * 整块毛玻璃外壳：背景层比内容多出 [tailHeight] 的高度并向下渐隐（不改变布局高度），
+ * 内容层仍按原高度绘制在模糊层之上，底边由不透明平滑过渡到透明，避免一刀切硬边。
  */
 @Composable
 private fun UniformBarBlur(
     backdrop: LayerBackdrop,
     modifier: Modifier,
-    gradient: Boolean,
+    tailHeight: Dp,
     content: @Composable () -> Unit,
 ) {
     Layout(
         modifier = modifier,
         content = {
-            NaturalGradientBlur(
-                backdrop = backdrop,
-                edge = NaturalBlurEdge.Top,
-                radius = 30.dp,
-                curve = 2f,
-                fadeTailFraction = 0.18f,
-                uniform = !gradient,
-                fallbackAlpha = 0.94f,
-                modifier = Modifier.fillMaxSize(),
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        if (size.height > 0f) {
+                            val fadeStart = if (tailHeight > 0.dp) {
+                                ((size.height - tailHeight.toPx()) / size.height).coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
+                            if (fadeStart < 1f) {
+                                // 用 smootherstep 曲线在尾部逐段淡出，避免线性渐隐两端仍显折角。
+                                val stops = buildList {
+                                    add(0f to Color.Black)
+                                    add(fadeStart to Color.Black)
+                                    val steps = 10
+                                    for (i in 1..steps) {
+                                        val t = i / steps.toFloat()
+                                        val eased = t * t * t * (t * (t * 6f - 15f) + 10f)
+                                        val fraction = fadeStart + (1f - fadeStart) * t
+                                        add(fraction to Color.Black.copy(alpha = 1f - eased))
+                                    }
+                                }.toTypedArray()
+                                drawRect(
+                                    brush = Brush.verticalGradient(*stops),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                        }
+                    }
+                    .textureBlur(
+                        backdrop = backdrop,
+                        shape = RectangleShape,
+                        blurRadius = 25f,
+                        colors = BlurColors(
+                            blendColors = listOf(
+                                BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.87f)),
+                            ),
+                        ),
+                    ),
             )
             content()
         },
@@ -153,9 +182,12 @@ private fun UniformBarBlur(
         val contentPlaceable = measurables[1].measure(constraints)
         val width = contentPlaceable.width
         val height = contentPlaceable.height
-        val background = measurables[0].measure(Constraints.fixed(width, height))
+        val tailPx = tailHeight.roundToPx().coerceAtLeast(0)
+        val backgroundPlaceable = measurables[0].measure(
+            Constraints.fixed(width, height + tailPx),
+        )
         layout(width, height) {
-            background.placeRelative(0, 0)
+            backgroundPlaceable.placeRelative(0, 0)
             contentPlaceable.placeRelative(0, 0)
         }
     }

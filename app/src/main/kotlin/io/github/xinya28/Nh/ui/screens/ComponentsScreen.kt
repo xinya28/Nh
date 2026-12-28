@@ -97,6 +97,7 @@ fun ComponentsScreen(
     cardScrollBehavior: ScrollBehavior,
     electricScrollBehavior: ScrollBehavior,
     waterScrollBehavior: ScrollBehavior,
+    vpnScrollBehavior: ScrollBehavior,
     bottomContentPadding: Dp,
     pickerOpen: Boolean,
     onPickerVisibilityChanged: (Boolean) -> Unit,
@@ -110,7 +111,7 @@ fun ComponentsScreen(
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     val title = stringResource(R.string.main_components_title)
-    val subPage = selected in 0..2
+    val subPage = selected in 0..3
 
     // 分类列表页独立的滚动状态（大标题折叠跟随列表滚动）。
     val listScrollBehavior = MiuixScrollBehavior()
@@ -120,12 +121,14 @@ fun ComponentsScreen(
         0 -> cardScrollBehavior
         1 -> electricScrollBehavior
         2 -> waterScrollBehavior
+        3 -> vpnScrollBehavior
         else -> listScrollBehavior
     }
     val componentTitle = when (selected) {
         0 -> stringResource(R.string.main_component_card)
         1 -> stringResource(R.string.main_component_electricity)
-        else -> stringResource(R.string.main_component_water)
+        2 -> stringResource(R.string.main_component_water)
+        else -> stringResource(R.string.main_component_vpn)
     }
 
     // 子页按返回键先回到分类列表页（不能影响其它 Tab 与选宿舍 Picker 的返回）。
@@ -182,6 +185,7 @@ fun ComponentsScreen(
             val cardActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 0 } }
             val electricActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 1 } }
             val waterActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 2 } }
+            val vpnActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 3 } }
             SegmentHost(activeState = cardActive, front = selected == 0) {
                 CampusCardScreen(
                     scrollBehavior = cardScrollBehavior,
@@ -207,6 +211,14 @@ fun ComponentsScreen(
                     onOpenLogin = onOpenLogin,
                     embedded = true,
                     scrollBehavior = waterScrollBehavior,
+                    topContentPadding = contentTopPadding,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            }
+            SegmentHost(activeState = vpnActive, front = selected == 3) {
+                VpnScreen(
+                    onBack = {},
+                    embedded = true,
                     topContentPadding = contentTopPadding,
                     bottomContentPadding = bottomContentPadding,
                 )
@@ -271,6 +283,11 @@ private fun ComponentCategoryList(
                 title = stringResource(R.string.main_component_water),
                 icon = AppSymbol.WaterSettings,
                 onClick = { onOpen(2) },
+            )
+            ComponentEntryRow(
+                title = stringResource(R.string.main_component_vpn),
+                icon = AppSymbol.VpnSettings,
+                onClick = { onOpen(3) },
             )
         }
         Spacer(Modifier.height(tailPadding))

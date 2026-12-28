@@ -79,11 +79,11 @@ import io.github.xinya28.Nh.ui.screens.AppearanceScreen
 import io.github.xinya28.Nh.ui.screens.ComponentsScreen
 import io.github.xinya28.Nh.ui.screens.DashboardScreen
 import io.github.xinya28.Nh.ui.screens.DebugScreen
+import io.github.xinya28.Nh.ui.screens.DeveloperOptionsScreen
 import io.github.xinya28.Nh.ui.screens.NotificationSettingsScreen
 import io.github.xinya28.Nh.ui.screens.PrivacyPermissionsScreen
 import io.github.xinya28.Nh.ui.screens.ScheduleScreen
 import io.github.xinya28.Nh.ui.screens.SettingsScreen
-import io.github.xinya28.Nh.ui.screens.VpnScreen
 import io.github.xinya28.Nh.ui.theme.BlurMode
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
@@ -133,7 +133,7 @@ private sealed interface HomeRoute : NavKey {
     data object Notifications : HomeRoute
     data object Privacy : HomeRoute
     data object Appearance : HomeRoute
-    data object Vpn : HomeRoute
+    data object Developer : HomeRoute
     data object Api : HomeRoute
     data object About : HomeRoute
     data object AboutLicenses : HomeRoute
@@ -148,7 +148,7 @@ private fun HomeRoute.key(): String = when (this) {
     HomeRoute.Notifications -> "notifications"
     HomeRoute.Privacy -> "privacy"
     HomeRoute.Appearance -> "appearance"
-    HomeRoute.Vpn -> "vpn"
+    HomeRoute.Developer -> "developer"
     HomeRoute.Api -> "api"
     HomeRoute.About -> "about"
     HomeRoute.AboutLicenses -> "about_licenses"
@@ -162,7 +162,7 @@ private fun homeRouteOf(key: String): HomeRoute = when (key) {
     "notifications" -> HomeRoute.Notifications
     "privacy" -> HomeRoute.Privacy
     "appearance" -> HomeRoute.Appearance
-    "vpn" -> HomeRoute.Vpn
+    "developer" -> HomeRoute.Developer
     "api" -> HomeRoute.Api
     "about" -> HomeRoute.About
     "about_licenses" -> HomeRoute.AboutLicenses
@@ -208,7 +208,12 @@ fun MainPage(
     }
 
     var tabRequest by remember { mutableStateOf<Int?>(null) }
-    // 组件 Tab 选中项：-1 = 组件分类列表页（默认），0/1/2 = 校园卡 / 宿舍电表 / 用水码子页。
+    val replayOnboarding: () -> Unit = {
+        popToHome()
+        tabRequest = 0
+        onReplayOnboarding()
+    }
+    // 组件 Tab 选中项：-1 = 组件分类列表页（默认），0/1/2/3 = 校园卡 / 宿舍电表 / 用水码 / 校园 VPN 子页。
     // 旧版本保存的 0/1/2 仍表示对应组件子页，语义兼容。
     var componentSelection by rememberSaveable { mutableIntStateOf(-1) }
     // 从其它页面（课表 / 校园卡 / 用水码）的「前往登录」进入账号信息时为 true：
@@ -285,17 +290,11 @@ fun MainPage(
                         onOpenAppearance = { push(HomeRoute.Appearance) },
                         onOpenNotifications = { push(HomeRoute.Notifications) },
                         onOpenPrivacy = { push(HomeRoute.Privacy) },
+                        onOpenDeveloper = { push(HomeRoute.Developer) },
                         onOpenApi = { push(HomeRoute.Api) },
-                        onOpenDebug = { push(HomeRoute.Debug) },
-                        onOpenVpn = { push(HomeRoute.Vpn) },
                         // 不切 Tab：从主页点「关于 Nh」直接在当前页之上打开关于页，
                         // 返回时回到来源 Tab（主页仍为主页，设置仍为设置）。
                         onOpenAbout = { push(HomeRoute.About) },
-                        onReplayOnboarding = {
-                            popToHome()
-                            tabRequest = 0
-                            onReplayOnboarding()
-                        },
                         onOpenSettings = { tabRequest = 3 },
                     )
                 }
@@ -353,8 +352,13 @@ fun MainPage(
                     AppearanceScreen(state = state, onBack = { pop() })
                 }
 
-                entry<HomeRoute.Vpn>(swipeDismiss = swipeDismiss) {
-                    VpnScreen(onBack = { pop() })
+                entry<HomeRoute.Developer>(swipeDismiss = swipeDismiss) {
+                    DeveloperOptionsScreen(
+                        onBack = { pop() },
+                        onOpenApi = { push(HomeRoute.Api) },
+                        onOpenDebug = { push(HomeRoute.Debug) },
+                        onReplayOnboarding = replayOnboarding,
+                    )
                 }
 
                 entry<HomeRoute.Api>(swipeDismiss = swipeDismiss) {
@@ -399,11 +403,9 @@ private fun HomeShell(
     onOpenAppearance: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenDeveloper: () -> Unit,
     onOpenApi: () -> Unit,
-    onOpenDebug: () -> Unit,
-    onOpenVpn: () -> Unit,
     onOpenAbout: () -> Unit,
-    onReplayOnboarding: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val destinations = remember { BottomBarDestination.visible() }
@@ -449,6 +451,7 @@ private fun HomeShell(
     val cardScrollBehavior = MiuixScrollBehavior()
     val electricScrollBehavior = MiuixScrollBehavior()
     val waterScrollBehavior = MiuixScrollBehavior()
+    val vpnScrollBehavior = MiuixScrollBehavior()
 
     val enableBlur = LocalEnableBlur.current
     val shaderSupported = isRuntimeShaderSupported()
@@ -473,22 +476,18 @@ private fun HomeShell(
     val latestOnOpenAppearance by rememberUpdatedState(onOpenAppearance)
     val latestOnOpenNotifications by rememberUpdatedState(onOpenNotifications)
     val latestOnOpenPrivacy by rememberUpdatedState(onOpenPrivacy)
+    val latestOnOpenDeveloper by rememberUpdatedState(onOpenDeveloper)
     val latestOnOpenApi by rememberUpdatedState(onOpenApi)
-    val latestOnOpenDebug by rememberUpdatedState(onOpenDebug)
-    val latestOnOpenVpn by rememberUpdatedState(onOpenVpn)
     val latestOnOpenAbout by rememberUpdatedState(onOpenAbout)
-    val latestOnReplayOnboarding by rememberUpdatedState(onReplayOnboarding)
     val latestOnComponentSelectionChanged by rememberUpdatedState(onComponentSelectionChanged)
     val stableOnOpenAccount: () -> Unit = remember { { latestOnOpenAccount() } }
     val stableOnOpenLogin: () -> Unit = remember { { latestOnOpenLogin() } }
     val stableOnOpenAppearance: () -> Unit = remember { { latestOnOpenAppearance() } }
     val stableOnOpenNotifications: () -> Unit = remember { { latestOnOpenNotifications() } }
     val stableOnOpenPrivacy: () -> Unit = remember { { latestOnOpenPrivacy() } }
+    val stableOnOpenDeveloper: () -> Unit = remember { { latestOnOpenDeveloper() } }
     val stableOnOpenApi: () -> Unit = remember { { latestOnOpenApi() } }
-    val stableOnOpenDebug: () -> Unit = remember { { latestOnOpenDebug() } }
-    val stableOnOpenVpn: () -> Unit = remember { { latestOnOpenVpn() } }
     val stableOnOpenAbout: () -> Unit = remember { { latestOnOpenAbout() } }
-    val stableOnReplayOnboarding: () -> Unit = remember { { latestOnReplayOnboarding() } }
     val selectComponent: (Int) -> Unit = remember { { latestOnComponentSelectionChanged(it) } }
     val openSettingsTab: () -> Unit = remember(mainState) { { mainState.animateToPage(3) } }
     val openSchedule: () -> Unit = remember(mainState) { { mainState.animateToPage(2) } }
@@ -665,6 +664,7 @@ private fun HomeShell(
                                         cardScrollBehavior = cardScrollBehavior,
                                         electricScrollBehavior = electricScrollBehavior,
                                         waterScrollBehavior = waterScrollBehavior,
+                                        vpnScrollBehavior = vpnScrollBehavior,
                                         bottomContentPadding = navInnerPadding,
                                         pickerOpen = electricPickerOpen,
                                         onPickerVisibilityChanged = onPickerVisibilityChanged,
@@ -683,11 +683,8 @@ private fun HomeShell(
                                         onOpenAppearance = stableOnOpenAppearance,
                                         onOpenNotifications = stableOnOpenNotifications,
                                         onOpenPrivacy = stableOnOpenPrivacy,
-                                        onOpenApi = stableOnOpenApi,
-                                        onOpenDebug = stableOnOpenDebug,
-                                        onOpenVpn = stableOnOpenVpn,
+                                        onOpenDeveloper = stableOnOpenDeveloper,
                                         onOpenAbout = stableOnOpenAbout,
-                                        onReplayOnboarding = stableOnReplayOnboarding,
                                         bottomContentPadding = navInnerPadding,
                                     )
                                     null -> Unit
