@@ -6,6 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class CardUiState(
     val studentId: String = "",
@@ -23,10 +28,14 @@ data class CardUiState(
     val lastUpdatedMs: Long? = null,
     val notice: String? = null,
     val configured: Boolean = true,
-    val qrCode: String? = null,
-    val qrLoading: Boolean = false,
-    val qrError: String? = null,
-    val qrUpdatedMs: Long? = null,
+)
+
+/** 校园码独立状态：与余额等校园卡信息分离，刷新二维码只触发二维码卡片重组。 */
+data class CardQrState(
+    val code: String? = null,
+    val loading: Boolean = false,
+    val error: String? = null,
+    val updatedMs: Long? = null,
 )
 
 /** 校园卡页状态机：自动登录、手动登录、刷新、退出登录。 */
@@ -46,8 +55,15 @@ class CardController(private val context: Context) {
     )
         private set
 
+    /** 校园码状态独立于 [CardUiState]，避免每分钟刷新二维码时整页重组。 */
+    var qrState by mutableStateOf(CardQrState())
+        private set
+
     private var started = false
     private var lastRefreshAttemptAt = 0L
+
+    /** 防止 refresh/refreshQr 并发遇到会话过期时重复静默重登。 */
+    private val reloginMutex = Mutex()
 
     /** 接口配置可能刚变更：同步配置状态（由页面在配置变化时调用）。 */
     fun refreshConfig() {
@@ -87,7 +103,7 @@ class CardController(private val context: Context) {
         if (state.studentId.isBlank()) {
             state = state.copy(studentId = store.studentId())
         }
-        val saved: Array<String?> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val saved: Array<String?> = withContext(Dispatchers.IO) {
             arrayOf(store.token(), store.accNum(), store.loadPassword(), store.studentId())
         }
         val savedToken = saved[0].orEmpty()
@@ -103,11 +119,8 @@ class CardController(private val context: Context) {
                 accNum = accNum,
                 studentId = savedStudent.ifBlank { state.studentId },
             )
+            // 会话过期时 refresh 内部会用已保存密码静默重登一次并重试。
             refresh(silent = savedPwd == null)
-            if (!state.loggedIn && savedPwd != null && state.studentId.isNotBlank()) {
-                // 会话失效但保存了密码：用密码自动重登一次。
-                loginInternal(state.studentId, savedPwd, force = true)
-            }
             return
         }
         if (savedPwd != null && savedStudent.isNotBlank()) {
@@ -122,17 +135,21 @@ class CardController(private val context: Context) {
     suspend fun login(studentId: String, password: String) {
         if (!state.configured) return
         if (state.loading) return
+        val sid = studentId.trim()
         state = state.copy(
             loading = true,
             error = null,
             notice = null,
-            studentId = studentId.trim(),
+            studentId = sid,
         )
         try {
-            doLoginFlow(studentId.trim(), password)
-            store.saveStudentId(studentId.trim())
-            state = state.copy(loading = false, studentId = studentId.trim())
+            doLoginFlow(sid, password, clearQr = true)
+            store.saveStudentId(sid)
+            state = state.copy(loading = false, studentId = sid)
             refresh()
+        } catch (e: CancellationException) {
+            state = state.copy(loading = false)
+            throw e
         } catch (e: Exception) {
             state = state.copy(loading = false, error = friendlyError(e))
         }
@@ -142,10 +159,13 @@ class CardController(private val context: Context) {
         if (state.loading) return
         state = state.copy(loading = true, error = null, notice = null, studentId = studentId)
         try {
-            doLoginFlow(studentId, password)
+            doLoginFlow(studentId, password, clearQr = true)
             store.saveStudentId(studentId)
             state = state.copy(loading = false, loggedIn = true)
             refresh()
+        } catch (e: CancellationException) {
+            state = state.copy(loading = false)
+            throw e
         } catch (e: Exception) {
             state = state.copy(
                 loading = false,
@@ -154,7 +174,7 @@ class CardController(private val context: Context) {
         }
     }
 
-    private suspend fun doLoginFlow(studentId: String, password: String) {
+    private suspend fun doLoginFlow(studentId: String, password: String, clearQr: Boolean) {
         val sys = client.getSysParams()
         val random = client.getRandomNumber()
         val encrypted = EasytongClient.encryptPassword(password, random)
@@ -174,9 +194,11 @@ class CardController(private val context: Context) {
             epid = result.epid,
             accNum = result.accNum,
         )
+        if (clearQr) qrState = CardQrState()
         val notice = if (result.isDefaultPwd) "检测到正在使用初始查询密码，建议尽快修改" else null
         state = state.copy(
             loggedIn = true,
+            studentId = studentId,
             accNum = result.accNum,
             error = null,
             notice = notice,
@@ -185,18 +207,20 @@ class CardController(private val context: Context) {
 
     /**
      * 统一认证 WebView 完成后写入的 etToken 会话。
-     * 不保存查询密码，仅持久化 etToken/AccNum/EPID。
+     * 不保存查询密码（若之前已保存密码则保持不变），仅持久化 etToken/AccNum/EPID。
      */
     suspend fun loginWithWebToken(etToken: String, accNumRaw: String, epidRaw: String?) {
         if (state.loading) return
         state = state.copy(loading = true, error = null, notice = null)
         try {
-            token = etToken.trim()
-            if (token.isBlank()) throw EasytongException.LoginFailed("未获取到校园卡会话")
+            val newToken = etToken.trim()
+            if (newToken.isBlank()) throw EasytongException.LoginFailed("未获取到校园卡会话")
+            token = newToken
             accNum = accNumRaw.trim().ifBlank { state.studentId.trim() }
             epid = epidRaw?.trim()?.takeIf { it.isNotBlank() } ?: store.epid()
             val sid = state.studentId.ifBlank { accNum }
             store.saveSession(sid, null, token, epid, accNum)
+            qrState = CardQrState()
             state = state.copy(
                 loading = false,
                 loggedIn = true,
@@ -205,6 +229,9 @@ class CardController(private val context: Context) {
                 error = null,
             )
             refresh()
+        } catch (e: CancellationException) {
+            state = state.copy(loading = false)
+            throw e
         } catch (e: Exception) {
             state = state.copy(loading = false, error = friendlyError(e))
         }
@@ -216,8 +243,10 @@ class CardController(private val context: Context) {
         lastRefreshAttemptAt = System.currentTimeMillis()
         state = state.copy(refreshing = true, error = if (silent) state.error else null)
         try {
-            if (token.isBlank() || accNum.isBlank()) throw EasytongException.SessionExpired("登录已过期")
-            val snap = client.fetchSnapshot(accNum, epid, token, state.cardNum)
+            val snap = withSessionRetry {
+                if (token.isBlank() || accNum.isBlank()) throw EasytongException.SessionExpired("登录已过期")
+                client.fetchSnapshot(accNum, epid, token, state.cardNum)
+            }
             if (!snap.epid.isNullOrBlank() && snap.epid != epid) {
                 epid = snap.epid
                 // 更新持久化的 EPID（不清除密码）。
@@ -236,6 +265,9 @@ class CardController(private val context: Context) {
                 deals = snap.deals,
                 lastUpdatedMs = System.currentTimeMillis(),
             )
+        } catch (e: CancellationException) {
+            state = state.copy(refreshing = false)
+            throw e
         } catch (e: EasytongException.SessionExpired) {
             expireSession("登录已过期，请重新登录")
         } catch (e: Exception) {
@@ -249,36 +281,84 @@ class CardController(private val context: Context) {
     /** 一卡通支付付款码刷新：获取新码；内容属于敏感付款码，不写日志。 */
     suspend fun refreshQr() {
         if (!state.loggedIn || token.isBlank() || accNum.isBlank()) return
-        if (state.qrLoading) return
-        state = state.copy(qrLoading = true, qrError = null)
+        if (qrState.loading) return
+        val hadCode = qrState.code != null
+        if (!hadCode) {
+            // 仅首次无码时显示加载；已有码时静默刷新，避免「正在刷新…」闪动。
+            qrState = qrState.copy(loading = true, error = null)
+        }
         try {
-            val r = client.getH5QrCode(accNum, token)
-            state = state.copy(
-                qrCode = r.code,
-                qrLoading = false,
-                qrError = null,
-                qrUpdatedMs = System.currentTimeMillis(),
+            val r = withSessionRetry { client.getH5QrCode(accNum, token) }
+            val prev = qrState
+            val now = System.currentTimeMillis()
+            if (prev.code == r.code && prev.error == null && !prev.loading) return
+            qrState = prev.copy(
+                code = r.code,
+                loading = false,
+                error = null,
+                updatedMs = now,
             )
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            state = state.copy(qrLoading = false)
+        } catch (e: CancellationException) {
+            if (qrState.loading) qrState = qrState.copy(loading = false)
             throw e
         } catch (e: EasytongException.SessionExpired) {
+            if (qrState.loading) qrState = qrState.copy(loading = false)
             expireSession("登录已过期，请重新登录")
         } catch (e: Exception) {
-            state = state.copy(qrLoading = false, qrError = friendlyError(e))
+            val message = friendlyError(e)
+            if (qrState.error != message || qrState.loading) {
+                qrState = qrState.copy(loading = false, error = message)
+            }
+        }
+    }
+
+    /**
+     * 执行一次需要会话的请求；遇到会话过期时，若本机保存了密码则静默重登一次并重试原操作一次。
+     */
+    private suspend fun <T> withSessionRetry(block: suspend () -> T): T {
+        val usedToken = token
+        return try {
+            block()
+        } catch (e: EasytongException.SessionExpired) {
+            if (!reloginWithSavedPassword(usedToken)) throw e
+            block()
+        }
+    }
+
+    /**
+     * 使用本机保存的密码静默重登。
+     * 并发场景下，等待锁期间若其他协程已更新 token 则直接复用，避免重复登录。
+     */
+    private suspend fun reloginWithSavedPassword(failedToken: String): Boolean = reloginMutex.withLock {
+        if (token.isNotBlank() && token != failedToken && accNum.isNotBlank()) {
+            return@withLock true
+        }
+        val saved = withContext(Dispatchers.IO) {
+            Triple(store.loadPassword(), store.studentId(), store.accNum())
+        }
+        val password = saved.first?.takeIf { it.isNotBlank() } ?: return@withLock false
+        val studentId = saved.second.ifBlank { state.studentId }.ifBlank { saved.third }
+        if (studentId.isBlank()) return@withLock false
+        try {
+            // 静默重登不清空现有二维码，交由后续刷新结果覆盖。
+            doLoginFlow(studentId, password, clearQr = false)
+            store.saveStudentId(studentId)
+            state = state.copy(loggedIn = true, studentId = studentId, loading = false, error = null)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 
     private fun expireSession(message: String) {
         clearSessionOnly()
+        qrState = CardQrState()
         state = state.copy(
             refreshing = false,
-            qrLoading = false,
             loggedIn = false,
             error = message,
-            qrCode = null,
-            qrError = null,
-            qrUpdatedMs = null,
             deals = emptyList(),
             accName = "",
             cardNum = null,
@@ -292,15 +372,16 @@ class CardController(private val context: Context) {
         token = ""
         epid = null
         accNum = ""
-        state = CardUiState(studentId = state.studentId)
+        qrState = CardQrState()
+        state = CardUiState(studentId = state.studentId, configured = state.configured)
     }
 
     private fun clearSessionOnly() {
         token = ""
         epid = null
         accNum = ""
-        // 会话过期：清掉 token 与保存的密码，保留账号供重新登录时预填。
-        store.logout()
+        // 会话过期：只清会话，保留账号与已保存的加密密码，供静默重登或手动登录。
+        store.clearSessionKeepSessionPassword()
     }
 
     private fun friendlyError(e: Exception): String = when (e) {

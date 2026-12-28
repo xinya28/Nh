@@ -93,8 +93,9 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(state.loggedIn, lifecycleOwner) {
-        if (!state.loggedIn) return@LaunchedEffect
+    LaunchedEffect(configured, state.loggedIn, lifecycleOwner) {
+        if (!configured || !state.loggedIn) return@LaunchedEffect
+        // 仅在前台 STARTED 且已登录时轮询；进入 / 回到前台立即刷新，离页或切后台自动取消。
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 controller.refreshQr()
@@ -152,12 +153,7 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
     ) {
         if (state.loggedIn) {
             MiuixSettingsGroup(title = "校园码") {
-                CampusQrCard(
-                    code = state.qrCode,
-                    loading = state.qrLoading,
-                    error = state.qrError,
-                    onRefresh = { scope.launch { controller.refreshQr() } },
-                )
+                CampusQrSection(controller = controller)
             }
         }
         if (!state.loggedIn) {
@@ -270,6 +266,19 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
             onDismiss = { showAuth = false },
         )
     }
+}
+
+/** 仅该区块读取 [CardController.qrState]，二维码每分钟刷新不会触发整个校园卡页重组。 */
+@Composable
+private fun CampusQrSection(controller: CardController) {
+    val qr = controller.qrState
+    val scope = rememberCoroutineScope()
+    CampusQrCard(
+        code = qr.code,
+        loading = qr.loading,
+        error = qr.error,
+        onRefresh = { scope.launch { controller.refreshQr() } },
+    )
 }
 
 @Composable

@@ -68,6 +68,15 @@ class CardStore(context: Context) {
             .apply()
     }
 
+    /** 会话过期：仅清除会话字段，保留账号与已保存的加密密码，供静默重登或手动登录使用。 */
+    fun clearSessionKeepSessionPassword() {
+        prefs.edit()
+            .remove(KEY_TOKEN)
+            .remove(KEY_EPID)
+            .remove(KEY_ACC_NUM)
+            .apply()
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }

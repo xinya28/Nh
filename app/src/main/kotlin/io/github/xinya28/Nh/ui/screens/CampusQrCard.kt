@@ -5,13 +5,18 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,9 +31,19 @@ import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 二维码位图生成状态（生成中 / 成功 / 失败）。 */
+private sealed interface QrBitmapState {
+    object Generating : QrBitmapState
+    data class Ready(val bitmap: ImageBitmap) : QrBitmapState
+    object Failed : QrBitmapState
+}
 
 /**
  * 一卡通支付付款码卡片。
@@ -60,37 +75,92 @@ internal fun CampusQrCard(
                     textAlign = TextAlign.Center,
                 )
                 val qrSizePx = with(LocalDensity.current) { 220.dp.roundToPx() }
-                val qrBitmap = remember(code, qrSizePx) { generateQrBitmap(code, qrSizePx) }
-                if (qrBitmap != null) {
-                    Column(
-                        modifier = Modifier
-                            .background(Color.White, RoundedCornerShape(16.dp))
-                            .clickable { onRefresh() }
-                            .padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Image(
-                            bitmap = qrBitmap,
-                            contentDescription = "校园码",
-                            contentScale = ContentScale.Fit,
-                            filterQuality = FilterQuality.None,
-                            modifier = Modifier.size(220.dp),
+                // code 变化时重置失败重试计数。
+                var retryKey by remember(code) { mutableStateOf(0) }
+                // 在后台线程生成位图，避免 660x660 二维码编码卡主线程；
+                // code 变化或组件销毁时 produceState 自动取消协程。
+                val bitmapState by produceState<QrBitmapState>(
+                    initialValue = QrBitmapState.Generating,
+                    code,
+                    qrSizePx,
+                    retryKey,
+                ) {
+                    value = QrBitmapState.Generating
+                    val bitmap = withContext(Dispatchers.Default) {
+                        generateQrBitmap(code, qrSizePx)
+                    }
+                    if (isActive) {
+                        value = if (bitmap != null) {
+                            QrBitmapState.Ready(bitmap)
+                        } else {
+                            QrBitmapState.Failed
+                        }
+                    }
+                }
+                when (val state = bitmapState) {
+                    is QrBitmapState.Ready -> {
+                        Column(
+                            modifier = Modifier
+                                .background(Color.White, RoundedCornerShape(16.dp))
+                                .clickable { onRefresh() }
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Image(
+                                bitmap = state.bitmap,
+                                contentDescription = "校园码",
+                                contentScale = ContentScale.Fit,
+                                filterQuality = FilterQuality.None,
+                                modifier = Modifier.size(220.dp),
+                            )
+                        }
+                        Text(
+                            text = if (loading) "正在刷新…" else "点击二维码立即刷新",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
                         )
                     }
-                    Text(
-                        text = if (loading) "正在刷新…" else "点击二维码立即刷新",
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        textAlign = TextAlign.Center,
-                    )
-                } else {
-                    Text(
-                        text = "二维码生成失败，点击重试",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.clickable { onRefresh() },
-                    )
+
+                    QrBitmapState.Generating -> {
+                        Column(
+                            modifier = Modifier
+                                .background(Color.White, RoundedCornerShape(16.dp))
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                modifier = Modifier.size(220.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "正在生成二维码…",
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (loading) "正在刷新…" else "点击二维码立即刷新",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    QrBitmapState.Failed -> {
+                        Text(
+                            text = "二维码生成失败，点击重试",
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.clickable {
+                                retryKey++
+                                onRefresh()
+                            },
+                        )
+                    }
                 }
                 if (error != null) {
                     Text(
