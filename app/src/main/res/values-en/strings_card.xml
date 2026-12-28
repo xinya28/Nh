@@ -64,7 +64,7 @@
     <string name="card_login_failed_code">Sign-in failed (code=%1$s)</string>
     <string name="card_login_missing_token">The sign-in response is missing a token</string>
     <string name="card_login_missing_acc_num">The sign-in response is missing AccNum</string>
-    <string name="card_no_qr_code">The server did not return a payment QR code</string>
+    <string name="card_no_qr_code">The server did not return a campus card QR code</string>
     <string name="card_session_expired_http401">Session expired (HTTP 401)</string>
     <string name="card_response_parse_failed">Failed to parse the response</string>
 </resources>

@@ -296,7 +296,7 @@ class CardController(private val context: Context) {
         }
     }
 
-    /** 一卡通支付付款码刷新：获取新码；内容属于敏感付款码，不写日志。 */
+    /** 一卡通二维码刷新：获取新码；内容属于敏感信息，不写日志。 */
     suspend fun refreshQr(force: Boolean = false) {
         if (!state.loggedIn || token.isBlank() || accNum.isBlank()) return
         if (qrState.loading) return

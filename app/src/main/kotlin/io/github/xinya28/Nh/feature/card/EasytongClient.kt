@@ -276,7 +276,7 @@ class EasytongClient(
         return out
     }
 
-    /** 一卡通支付付款码：POST /getH5QRCode，字段仅 AccNum；非匿名（带 token 签名与 Authorization）。 */
+    /** 一卡通二维码：POST /getH5QRCode，字段仅 AccNum；非匿名（带 token 签名与 Authorization）。 */
     suspend fun getH5QrCode(accNum: String, token: String): H5QrCode {
         val json = post(PATH_H5_QR_CODE, mapOf("AccNum" to accNum), token = token)
         checkSuccess(json)

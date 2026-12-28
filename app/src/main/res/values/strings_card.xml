@@ -64,7 +64,7 @@
     <string name="card_login_failed_code">登录失败（code=%1$s）</string>
     <string name="card_login_missing_token">登录响应缺少 token</string>
     <string name="card_login_missing_acc_num">登录响应缺少 AccNum</string>
-    <string name="card_no_qr_code">未返回一卡通付款码</string>
+    <string name="card_no_qr_code">未返回一卡通二维码</string>
     <string name="card_session_expired_http401">登录已过期（HTTP 401）</string>
     <string name="card_response_parse_failed">响应解析失败</string>
 </resources>

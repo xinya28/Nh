@@ -49,10 +49,10 @@ private sealed interface QrBitmapState {
 }
 
 /**
- * 一卡通支付付款码卡片。
+ * 一卡通二维码卡片。
  *
  * 二维码文本来自 easytong 校园卡 H5 的 POST /getH5QRCode，由 zxing 本地生成二维码。
- * 二维码文本属于敏感付款码，禁止打印到日志或写入文件。
+ * 二维码文本属于敏感信息，禁止打印到日志或写入文件。
  */
 @Composable
 internal fun CampusQrCard(
