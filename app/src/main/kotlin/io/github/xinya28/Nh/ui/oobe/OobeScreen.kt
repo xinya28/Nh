@@ -198,6 +198,7 @@ fun OobeScreen(
     val reduceMotion = LocalReduceMotion.current
 
     val startupBackdrop = rememberBlurBackdrop(enableBlur = true)
+    val guideColors = remember { lightColorScheme() }
 
     var currentStep by rememberSaveable {
         mutableStateOf(OobeStep.Startup)
@@ -293,42 +294,62 @@ fun OobeScreen(
             } else {
                 currentStep
             }
-            AnimatedContent(
-                targetState = guideTarget,
-                transitionSpec = {
-                    if (reduceMotion) {
-                        fadeIn(snap()) togetherWith fadeOut(snap())
-                    } else {
-                        // 方向感知：前进新页从右侧轻滑入、旧页向左淡出；后退相反
-                        val dir = if (stepIndex(targetState) >= stepIndex(initialState)) 1 else -1
-                        val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(280, easing = FastOutSlowInEasing)
-                        val fadeSpec = tween<Float>(240, easing = FastOutSlowInEasing)
-                        (slideInHorizontally(slideSpec) { fullWidth -> fullWidth / 8 * dir } + fadeIn(fadeSpec)) togetherWith
-                            (slideOutHorizontally(slideSpec) { fullWidth -> -fullWidth / 8 * dir } + fadeOut(fadeSpec))
-                    }
-                },
-                label = "oobeStep",
-            ) { step ->
-                if (step != OobeStep.Startup) {
-                    OobeGuidePage(
-                        step = step,
-                        state = state,
-                        revealProgress = revealProgress,
+            // 引导阶段背景提升到步骤切换之外常驻：各步骤共用同一份光效实例与时间轴，
+            // 切换步骤时背景流光/配色阶段不会从头重播。
+            MiuixTheme(colors = guideColors) {
+                val guideBackdrop = rememberBlurBackdrop(enableBlur = true)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    BgEffectBackground(
+                        dynamicBackground = remember { isRuntimeShaderSupported() },
+                        isOs3Effect = true,
+                        isFullSize = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(guideBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                        effectBackground = true,
+                        isDarkTheme = false,
+                        alpha = revealProgress,
+                    ) {}
+                    AnimatedContent(
+                        targetState = guideTarget,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            if (reduceMotion) {
+                                fadeIn(snap()) togetherWith fadeOut(snap())
+                            } else {
+                                // 方向感知：前进新页从右侧轻滑入、旧页向左淡出；后退相反
+                                val dir = if (stepIndex(targetState) >= stepIndex(initialState)) 1 else -1
+                                val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(280, easing = FastOutSlowInEasing)
+                                val fadeSpec = tween<Float>(240, easing = FastOutSlowInEasing)
+                                (slideInHorizontally(slideSpec) { fullWidth -> fullWidth / 8 * dir } + fadeIn(fadeSpec)) togetherWith
+                                    (slideOutHorizontally(slideSpec) { fullWidth -> -fullWidth / 8 * dir } + fadeOut(fadeSpec))
+                            }
+                        },
+                        label = "oobeStep",
+                    ) { step ->
+                        if (step != OobeStep.Startup) {
+                            OobeGuidePage(
+                                step = step,
+                                state = state,
+                                backdrop = guideBackdrop,
+                                revealProgress = revealProgress,
 
-                        horizontalSafeInsetsStart = horizontalSafeInsets.calculateStartPadding(layoutDirection),
-                        horizontalSafeInsetsEnd = horizontalSafeInsets.calculateEndPadding(layoutDirection),
-                        displayCutoutLeft = displayCutoutInsets.calculateLeftPadding(layoutDirection),
-                        displayCutoutRight = displayCutoutInsets.calculateRightPadding(layoutDirection),
-                        navBarPadding = navBarPadding,
-                        onBack = { goBack() },
-                        onNext = { to -> currentStep = to },
-                        onFinish = onFinish,
-                        onCancel = onCancel,
-                        agreed = agreedSteps[step] == true,
-                        reachedBottom = reachedBottomSteps[step] == true,
-                        onAgreedChange = { agreedSteps[step] = it },
-                        onReachedBottom = { reachedBottomSteps[step] = true },
-                    )
+                                horizontalSafeInsetsStart = horizontalSafeInsets.calculateStartPadding(layoutDirection),
+                                horizontalSafeInsetsEnd = horizontalSafeInsets.calculateEndPadding(layoutDirection),
+                                displayCutoutLeft = displayCutoutInsets.calculateLeftPadding(layoutDirection),
+                                displayCutoutRight = displayCutoutInsets.calculateRightPadding(layoutDirection),
+                                navBarPadding = navBarPadding,
+                                onBack = { goBack() },
+                                onNext = { to -> currentStep = to },
+                                onFinish = onFinish,
+                                onCancel = onCancel,
+                                agreed = agreedSteps[step] == true,
+                                reachedBottom = reachedBottomSteps[step] == true,
+                                onAgreedChange = { agreedSteps[step] = it },
+                                onReachedBottom = { reachedBottomSteps[step] = true },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -630,6 +651,7 @@ private fun headerOf(step: OobeStep): GuideHeader = when (step) {
 private fun OobeGuidePage(
     step: OobeStep,
     state: AppState,
+    backdrop: LayerBackdrop?,
     revealProgress: () -> Float,
     horizontalSafeInsetsStart: androidx.compose.ui.unit.Dp,
     horizontalSafeInsetsEnd: androidx.compose.ui.unit.Dp,
@@ -724,11 +746,9 @@ private fun OobeGuidePage(
 
     // Privacy 步骤需要滚动到底并勾选同意后才允许继续。
     // 状态由 OobeScreen 按步骤保存：返回重进保留已勾选与滚到底状态。
-    val permLightColors = remember { lightColorScheme() }
-    MiuixTheme(colors = permLightColors) {
-        val colorScheme = permLightColors
-        val permBackdrop = rememberBlurBackdrop(enableBlur = true)
-        val permScrollBehavior = MiuixScrollBehavior()
+    val colorScheme = MiuixTheme.colorScheme
+    val permBackdrop = backdrop
+    val permScrollBehavior = MiuixScrollBehavior()
         val permListState = rememberLazyListState()
         val permContentScrolled = {
             permListState.canScrollBackward || permListState.isScrollInProgress
@@ -817,17 +837,6 @@ private fun OobeGuidePage(
             },
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
-            BgEffectBackground(
-                dynamicBackground = remember { isRuntimeShaderSupported() },
-                isOs3Effect = true,
-                isFullSize = true,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(permBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
-                effectBackground = true,
-                isDarkTheme = false,
-                alpha = revealProgress,
-            ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter,
@@ -954,12 +963,11 @@ private fun OobeGuidePage(
 
                     }
                 }
-            }
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                OobeBottomBar(
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    OobeBottomBar(
                     backdrop = permBackdrop,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1003,7 +1011,6 @@ private fun OobeGuidePage(
                         }
                     }
                 }
-            }
             }
         }
     }
