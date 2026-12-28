@@ -59,6 +59,7 @@ import io.github.xinya28.Nh.ui.theme.LocalMotion
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
+import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -71,7 +72,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.pressable
@@ -121,11 +121,7 @@ fun ComponentsScreen(
     val localBackdrop = rememberBlurBackdrop(enableBlur && rootBackdrop == null)
     val backdrop = rootBackdrop ?: localBackdrop
     val blurActive = backdrop != null
-    val recordBackdrop = if (rootBackdrop != null) {
-        if (hostActiveState.value) rootBackdrop else null
-    } else {
-        localBackdrop
-    }
+    val recordBackdrop = rootBackdrop ?: localBackdrop
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     val title = stringResource(R.string.main_components_title)
     val subPage = selected in 0..3
@@ -179,9 +175,11 @@ fun ComponentsScreen(
     // 子页按返回键先回到分类列表页（不能影响其它 Tab 与选宿舍 Picker 的返回）。
     // 仅在组件 Tab 活跃且处于子页时启用；后组合的 BackHandler 优先级更高，
     // pickerOpen 时交由 ElectricityScreen 自己的 BackHandler 处理逐级返回。
-    BackHandler(enabled = subPage && !pickerOpen && hostActiveState.value) {
-        onSelect(-1)
-    }
+    ComponentBackHandler(
+        enabled = subPage && !pickerOpen,
+        hostActiveState = hostActiveState,
+        onBack = { onSelect(-1) },
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -219,10 +217,10 @@ fun ComponentsScreen(
             }
         },
     ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (recordBackdrop != null) Modifier.layerBackdrop(recordBackdrop) else Modifier),
+        ActiveBackdropHost(
+            backdrop = recordBackdrop,
+            activeState = if (rootBackdrop != null) hostActiveState else null,
+            modifier = Modifier.fillMaxSize(),
         ) {
             val contentTopPadding = padding.calculateTopPadding()
             // 子页按需懒组合、访问后常驻：未访问过的子页不进入组合（不创建 derivedStateOf、
@@ -445,6 +443,16 @@ private fun ComponentEntryRow(
             modifier = Modifier.size(width = 10.dp, height = 16.dp),
         )
     }
+}
+
+/** 组件子页返回键处理：活跃状态读取收窄在本组件内，避免切 Tab 时整页重组。 */
+@Composable
+private fun ComponentBackHandler(
+    enabled: Boolean,
+    hostActiveState: State<Boolean>,
+    onBack: () -> Unit,
+) {
+    BackHandler(enabled = enabled && hostActiveState.value, onBack = onBack)
 }
 
 @Composable

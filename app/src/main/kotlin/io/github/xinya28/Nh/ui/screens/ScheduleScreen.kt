@@ -92,7 +92,6 @@ import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.theme.isInDarkTheme
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -108,6 +107,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.TextField as TextField
+import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 
@@ -219,7 +219,6 @@ fun ScheduleScreen(
     var ready by remember { mutableStateOf(false) }
     val screenActiveState = LocalScreenActive.current
     val rootBackdrop = LocalRootBackdrop.current
-    val recordBackdrop = if (rootBackdrop != null && screenActiveState.value) rootBackdrop else null
 
     // 预热常驻但未切到课表 Tab 时不加载，避免启动期多余请求；真正可见后再 start()。
     LaunchedEffect(apiConfig, screenActiveState) {
@@ -245,11 +244,12 @@ fun ScheduleScreen(
         displayedWeek = state.week.coerceIn(1, maxWeek)
     }
 
-    Box(
+    ActiveBackdropHost(
+        backdrop = rootBackdrop,
+        activeState = screenActiveState,
         modifier = Modifier
             .fillMaxSize()
-            .background(colorScheme.surface)
-            .then(if (recordBackdrop != null) Modifier.layerBackdrop(recordBackdrop) else Modifier),
+            .background(colorScheme.surface),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 顶栏：居中「第 N 周」+ 上下箭头；右侧刷新 / 更多

@@ -104,7 +104,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -117,6 +116,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 
@@ -405,7 +405,6 @@ fun DashboardScreen(
     // 低开销时钟：仅两个时间相关小卡在各自叶子通过 derivedStateOf 读取，每 15 秒刷新当前课程/水码过期状态
     val screenActiveState = LocalScreenActive.current
     val rootBackdrop = LocalRootBackdrop.current
-    val recordBackdrop = if (rootBackdrop != null && screenActiveState.value) rootBackdrop else null
     val ticker = rememberTickerMillis(15_000L) { screenActiveState.value }
 
     // 电费缓存变化（电费页刷新 / 小组件刷新 / 首页自动刷新）时即时重读
@@ -475,10 +474,13 @@ fun DashboardScreen(
         cardController.refreshConfig()
         refreshHomeData(appContext, force = false)
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(HOME_REFRESH_INTERVAL_MS)
-            refreshHomeData(appContext, force = false)
+    LaunchedEffect(lifecycleOwner) {
+        // 仅在前台（STARTED）运行 60 秒过期检查，退到后台不再唤醒协程与网络。
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(HOME_REFRESH_INTERVAL_MS)
+                refreshHomeData(appContext, force = false)
+            }
         }
     }
     DisposableEffect(lifecycleOwner) {
@@ -580,11 +582,12 @@ fun DashboardScreen(
     val openAbout: () -> Unit = remember { { latestOpenAbout.value() } }
     val openWater: () -> Unit = remember { { latestOpenWater.value() } }
 
-    Box(
+    ActiveBackdropHost(
+        backdrop = rootBackdrop,
+        activeState = screenActiveState,
         modifier = Modifier
             .fillMaxSize()
-            .background(surfaceColor)
-            .then(if (recordBackdrop != null) Modifier.layerBackdrop(recordBackdrop) else Modifier),
+            .background(surfaceColor),
     ) {
         // 前景层：承载右滑手势识别；命中水平右滑后消费事件，阻止外层 HorizontalPager 抢走手势。
         Box(

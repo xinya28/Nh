@@ -121,6 +121,37 @@ internal fun formatWaterValidMinutes(minutes: Int): String = when {
 }
 
 /**
+ * 用水码页活跃态副作用：仅当所在 Tab / 组件子页活跃时推进秒级时钟并按需启动控制器。
+ * 活跃状态在子组件内部读取，避免 WaterCodeScreen 整页随 Tab 切换重组。
+ */
+@Composable
+private fun WaterScreenActiveEffects(
+    screenActiveState: State<Boolean>,
+    ticker: androidx.compose.runtime.MutableLongState,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // 组合期读取活跃状态：仅在主 Tab/组件子页切换时重组本薄壳，用于启停秒级时钟。
+    val screenActive = screenActiveState.value
+    LaunchedEffect(screenActive, lifecycleOwner) {
+        if (!screenActive) return@LaunchedEffect
+        val lifecycle = lifecycleOwner.lifecycle
+        while (true) {
+            val now = System.currentTimeMillis()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                ticker.longValue = now
+            }
+            // 对齐到下一个整秒边界，避免倒计时跳秒
+            val rem = now % 1000L
+            delay((1000L - rem).coerceIn(100L, 1000L))
+        }
+    }
+    LaunchedEffect(screenActive, context) {
+        if (screenActive) WaterCodeController.start(context)
+    }
+}
+
+/**
  * 用水码页（生活用水 UWC WebApp）：
  * - 打开页面只「查询当前用水码」（queryRanCode，只读），不会自动获取；
  * - 「获取用水码」按钮由用户主动点击并二次确认后调用 createRanCode（会扣 1 次当日获取次数）。
@@ -140,32 +171,14 @@ fun WaterCodeScreen(
     val context = LocalContext.current
     val state by WaterCodeController.state.collectAsState()
     val screenActiveState = LocalScreenActive.current
-    // 组合期读取活跃状态：仅在主 Tab/组件子页切换时触发一次重组，用于启停秒级时钟。
-    // 之前把活跃判断放在 rememberTickerMillis 的协程里读取 derivedStateOf，且依赖
-    // repeatOnLifecycle(RESUMED) 启动；embedded 子页下只要活跃判断未及时生效或宿主
-    // 生命周期未到 RESUMED，时钟就永远不推进，导致倒计时静止。这里改为由组合期
-    // 读取的 screenActive 直接驱动 LaunchedEffect，并在循环内用 STARTED 兜底。
-    val screenActive = screenActiveState.value
-    val lifecycleOwner = LocalLifecycleOwner.current
     val ticker = remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(screenActive, lifecycleOwner) {
-        if (!screenActive) return@LaunchedEffect
-        val lifecycle = lifecycleOwner.lifecycle
-        while (true) {
-            val now = System.currentTimeMillis()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                ticker.longValue = now
-            }
-            // 对齐到下一个整秒边界，避免倒计时跳秒
-            val rem = now % 1000L
-            delay((1000L - rem).coerceIn(100L, 1000L))
-        }
-    }
     var showAcquireConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(screenActive) {
-        if (screenActive) WaterCodeController.start(context)
-    }
+    // 活跃状态读取与时钟/启动副作用收窄到子组件：子页/主 Tab 切换只重组该薄壳，不波及整页列表。
+    WaterScreenActiveEffects(
+        screenActiveState = screenActiveState,
+        ticker = ticker,
+    )
 
     if (!embedded) {
         BackHandler(onBack = onBack)

@@ -79,6 +79,15 @@ object AppLogger {
     }
     private val timeFormat = ThreadLocal.withInitial { SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.getDefault()) }
 
+    /** 待批量落盘的日志队列：格式化与写文件都放到 IO 线程，避免每条日志 open/close 一次文件。 */
+    private val pendingEntries = ArrayDeque<Entry>()
+
+    private val queueLock = Any()
+
+    private val writeLock = Any()
+
+    private var drainScheduled = false
+
     @Synchronized
     fun configure(context: Context) {
         val app = context.applicationContext
@@ -152,43 +161,91 @@ object AppLogger {
         synchronized(lock) {
             if (buffer.size >= MAX_BUFFER) buffer.removeFirst()
             buffer.addLast(entry)
-            _entries.value = buffer.toList()
+            // 没有调试页订阅时不复制 600 条快照，也不触发 StateFlow 发射，降低常规日志开销。
+            if (_entries.subscriptionCount.value > 0) {
+                _entries.value = buffer.toList()
+            }
         }
         val ctx = appContext
         if (ctx != null) {
-            ioExecutor.execute { runCatching { appendToFile(ctx, entry) } }
+            enqueueFileEntry(ctx, entry)
         }
         return text.length
+    }
+
+    /** 调试页开始收集前调用：把缓冲里累积的日志一次性同步到 [entries]。 */
+    fun syncEntries() {
+        val snapshot = synchronized(lock) { buffer.toList() }
+        _entries.value = snapshot
     }
 
     private fun logDir(ctx: Context): File = File(ctx.filesDir, LOG_DIR).apply { if (!exists()) mkdirs() }
 
     fun logFile(ctx: Context): File = File(logDir(ctx), LOG_FILE)
 
-    private fun appendToFile(ctx: Context, entry: Entry) {
-        synchronized(fileLock) {
-            val file = logFile(ctx)
-            if (file.exists() && file.length() > MAX_FILE_BYTES) {
-                val old = File(file.parentFile, "$LOG_FILE.1")
-                if (old.exists()) old.delete()
-                file.renameTo(old)
+    private fun enqueueFileEntry(ctx: Context, entry: Entry) {
+        val schedule = synchronized(queueLock) {
+            pendingEntries.addLast(entry)
+            if (drainScheduled) {
+                false
+            } else {
+                drainScheduled = true
+                true
             }
-            file.appendText(formatEntry(entry) + "\n")
         }
+        if (schedule) {
+            ioExecutor.execute { drainPendingEntries(ctx.applicationContext) }
+        }
+    }
+
+    /** 在单线程 IO 执行器里批量写日志，合并多条日志为一次文件打开与滚动检查。 */
+    private fun drainPendingEntries(ctx: Context) {
+        while (true) {
+            val batch = synchronized(queueLock) {
+                if (pendingEntries.isEmpty()) {
+                    drainScheduled = false
+                    return
+                }
+                val out = pendingEntries.toList()
+                pendingEntries.clear()
+                out
+            }
+            runCatching { writeLines(ctx, batch.map { formatEntry(it) }) }
+        }
+    }
+
+    private fun writeLines(ctx: Context, lines: List<String>) {
+        if (lines.isEmpty()) return
+        synchronized(writeLock) { writeLinesLocked(ctx, lines) }
     }
 
     private fun writeFileBlocking(level: Level, tag: String, msg: String) {
-        synchronized(fileLock) {
-            val ctx = appContext ?: return
+        val ctx = appContext ?: return
+        val safeMsg = LogRedactor.redact(msg)
+        val crashEntry = Entry(System.currentTimeMillis(), level, tag, safeMsg)
+        synchronized(writeLock) {
             runCatching {
-                val file = logFile(ctx)
-                val safeMsg = LogRedactor.redact(msg)
-                file.appendText(formatEntry(Entry(System.currentTimeMillis(), level, tag, safeMsg)) + "\n")
+                // 崩溃日志写入前先合并队列里尚未落盘的普通日志，保证顺序且不丢日志。
+                val pending = synchronized(queueLock) {
+                    val out = pendingEntries.toList()
+                    pendingEntries.clear()
+                    out
+                }
+                writeLinesLocked(ctx, (pending + crashEntry).map { formatEntry(it) })
             }
         }
     }
 
-    private val fileLock = Any()
+    private fun writeLinesLocked(ctx: Context, lines: List<String>) {
+        if (lines.isEmpty()) return
+        val file = logFile(ctx)
+        if (file.exists() && file.length() > MAX_FILE_BYTES) {
+            val old = File(file.parentFile, "$LOG_FILE.1")
+            if (old.exists()) old.delete()
+            file.renameTo(old)
+        }
+        file.appendText(lines.joinToString("\n", postfix = "\n"))
+    }
 
     private fun formatEntry(e: Entry): String =
         "${timeFormat.get()!!.format(Date(e.timeMillis))} ${e.level.name.first()}/${e.tag}: ${e.message}"
@@ -202,6 +259,7 @@ object AppLogger {
             buffer.clear()
             _entries.value = emptyList()
         }
+        synchronized(queueLock) { pendingEntries.clear() }
         runCatching {
             val dir = logDir(context.applicationContext)
             dir.listFiles()?.forEach { it.delete() }

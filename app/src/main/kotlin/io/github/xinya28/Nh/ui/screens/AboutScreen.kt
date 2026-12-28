@@ -290,7 +290,10 @@ private fun AboutMainPage(
             }
         }
     }
-    val scrollProgress by scrollProgressState
+    // 顶栏实底/整块模糊开关：只在滚过头部（>=1）翻转时通知顶栏子树，不在根作用域逐像素读取滚动进度。
+    val barOpaqueState = remember {
+        derivedStateOf { scrollProgressState.value >= 1f }
+    }
     // 头部区域是否仍在视口内（Logo / 标题在 scrollProgress = 0.5 时完全淡出）。
     // 滚出后彻底摘掉 Logo 采样层，避免整屏离屏录制常驻。
     val headerInView by remember {
@@ -349,13 +352,13 @@ private fun AboutMainPage(
             // 高斯模糊档位由 BlurredBar 叠整块毛玻璃；关闭模糊时回退为纯色（未滚动仍保持透明）。
             // 背景带完全交给库自己的滚动遮罩（maskProgress）控制显隐，
             // 不再额外乘一层「滚动进度」，否则头部收起期间会把实底带乘没，只剩一层很淡的高斯雾。
-            BlurredBar(barBackdrop, blurActive = barBackdrop != null && scrollProgress >= 1f) {
+            BlurredBar(barBackdrop, blurActive = barBackdrop != null && barOpaqueState.value) {
                 MilletSmallTopAppBar(
                     title = stringResource(R.string.stg_about),
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { lazyListState.canScrollBackward },
                     color = when {
-                        scrollProgress < 1f -> colorScheme.surface.copy(alpha = 0f)
+                        !barOpaqueState.value -> colorScheme.surface.copy(alpha = 0f)
                         LocalEnableBlur.current -> Color.Transparent
                         else -> colorScheme.surface
                     },
@@ -407,7 +410,7 @@ private fun AboutMainPage(
             effectBackground = true,
             isFullSize = true,
             isDarkTheme = isDark,
-            alpha = { (1f - scrollProgress).coerceIn(0f, 1f) },
+            alpha = { (1f - scrollProgressState.value).coerceIn(0f, 1f) },
         ) {
             // 居中 Logo 与标题区域（无背景卡片、无外层光圈、动态流光上色）
             Column(
@@ -704,7 +707,7 @@ internal fun AboutLicensesPage(
     val licensesListState = rememberLazyListState()
     val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
 
-    val licenseSections = LICENSE_SECTIONS
+    val licenseSections = remember { LICENSE_SECTIONS }
 
     Scaffold(
         topBar = {
@@ -956,6 +959,7 @@ internal fun AboutPrivacyPage(
     val topAppBarScrollBehavior = MiuixScrollBehavior()
     val privacyListState = rememberLazyListState()
     val backdrop = rememberBlurBackdrop(LocalEnableBlur.current)
+    val privacyItems = remember { PRIVACY_ITEMS }
 
     Scaffold(
         topBar = {
@@ -1006,7 +1010,7 @@ internal fun AboutPrivacyPage(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PRIVACY_ITEMS.forEach { itemText ->
+                        privacyItems.forEach { itemText ->
                             Row(verticalAlignment = Alignment.Top) {
                                 Box(
                                     modifier = Modifier

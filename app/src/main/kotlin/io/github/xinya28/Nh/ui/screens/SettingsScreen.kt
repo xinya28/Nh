@@ -32,6 +32,7 @@ import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.util.AppLanguage
 import io.github.xinya28.Nh.ui.util.BlurredBar
+import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -45,7 +46,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -164,11 +164,7 @@ fun SettingsScreen(
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     // 主 Tab 上下文复用根 backdrop：仅当前活跃页在内容区域（顶栏之外）挂载录制，
     // 独立页上下文仍用本地 backdrop 始终录制，避免顶栏自采样与双层重复录制。
-    val recordBackdrop = if (rootBackdrop != null) {
-        if (screenActiveState.value) rootBackdrop else null
-    } else {
-        localBackdrop
-    }
+    val recordBackdrop = rootBackdrop ?: localBackdrop
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
@@ -185,7 +181,10 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
-        Box(modifier = if (recordBackdrop != null) Modifier.layerBackdrop(recordBackdrop) else Modifier) {
+        ActiveBackdropHost(
+            backdrop = recordBackdrop,
+            activeState = if (rootBackdrop != null) screenActiveState else null,
+        ) {
             LazyColumn(
                 state = pageListState,
                 modifier = Modifier

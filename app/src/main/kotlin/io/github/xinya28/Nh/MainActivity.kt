@@ -15,6 +15,7 @@ import io.github.xinya28.Nh.feature.vpn.VpnCertPinning
 import io.github.xinya28.Nh.feature.water.WaterCodeController
 import io.github.xinya28.Nh.security.BiometricGate
 import io.github.xinya28.Nh.ui.CampusHelperApp
+import io.github.xinya28.Nh.ui.util.AppStrings
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -56,6 +57,8 @@ class MainActivity : ComponentActivity() {
             },
         )
         super.onCreate(savedInstanceState)
+        // Activity 重建（含应用内语言切换）后刷新 AppStrings 缓存的本地化 Context。
+        AppStrings.invalidateLocalizedContext()
         AppLogger.configure(applicationContext)
         AppLogger.i("MainActivity", "onCreate appearance=$appearance dark=$dark version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})")
         val statusBarStyle = if (dark) {

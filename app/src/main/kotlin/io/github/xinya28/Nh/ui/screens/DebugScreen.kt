@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,6 +99,8 @@ fun DebugScreen(onBack: () -> Unit) {
     // 导出/分享前确认弹层目标：null / "export" / "share"
     var confirmAction by remember { mutableStateOf<String?>(null) }
     val logs by AppLogger.entries.collectAsState()
+    // 无订阅者时 AppLogger 不维护快照，进入调试页时同步一次当前环形缓冲。
+    LaunchedEffect(Unit) { AppLogger.syncEntries() }
     val scope = rememberCoroutineScope()
 
     val scrollBehavior = MiuixScrollBehavior()

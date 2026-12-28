@@ -16,13 +16,17 @@ object AppStrings {
     @Volatile
     private var localizedContext: Context? = null
 
-    @Volatile
-    private var localizedTag: String? = null
-
     fun init(context: Context) {
         appContext = context.applicationContext ?: context
         localizedContext = null
-        localizedTag = null
+    }
+
+    /**
+     * 语言或系统配置变化后（Activity 重建 / Application.onConfigurationChanged）调用，
+     * 让下一次读取重新解析本地化 Context。
+     */
+    fun invalidateLocalizedContext() {
+        localizedContext = null
     }
 
     fun get(@StringRes id: Int, vararg args: Any): String {
@@ -31,16 +35,15 @@ object AppStrings {
     }
 
     private fun localized(): Context? {
+        localizedContext?.let { return it }
         val base = appContext ?: return null
         val tag = runCatching { AppLanguage.currentTag(base) }.getOrDefault("")
-        if (localizedContext == null || localizedTag != tag) {
-            localizedTag = tag
-            localizedContext = if (tag.isEmpty()) {
-                base
-            } else {
-                runCatching { AppLanguage.wrap(base) }.getOrDefault(base)
-            }
+        val ctx = if (tag.isEmpty()) {
+            base
+        } else {
+            runCatching { AppLanguage.wrap(base) }.getOrDefault(base)
         }
-        return localizedContext
+        localizedContext = ctx
+        return ctx
     }
 }

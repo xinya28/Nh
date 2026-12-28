@@ -2,6 +2,7 @@ package io.github.xinya28.Nh
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.ui.util.AppLanguage
@@ -12,6 +13,12 @@ class NhApp : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLanguage.wrap(base))
         AppStrings.init(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 系统语言 / 应用内语言变化时让 AppStrings 重新解析本地化 Context。
+        AppStrings.invalidateLocalizedContext()
     }
 
     override fun onCreate() {
