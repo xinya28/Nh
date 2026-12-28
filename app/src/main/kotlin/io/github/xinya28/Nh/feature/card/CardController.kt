@@ -259,6 +259,9 @@ class CardController(private val context: Context) {
                 qrError = null,
                 qrUpdatedMs = System.currentTimeMillis(),
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            state = state.copy(qrLoading = false)
+            throw e
         } catch (e: EasytongException.SessionExpired) {
             expireSession("登录已过期，请重新登录")
         } catch (e: Exception) {
