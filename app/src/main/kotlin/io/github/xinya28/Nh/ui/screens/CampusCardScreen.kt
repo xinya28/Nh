@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,9 +48,13 @@ import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberAnimatedFloat
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import top.yukonga.miuix.kmp.basic.Button as Button
@@ -83,11 +86,21 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
     val scope = rememberCoroutineScope()
     val state = controller.state
     var showAuth by remember { mutableStateOf(false) }
-    var qrReloadKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(apiConfig) {
         controller.refreshConfig()
         if (configured) controller.start()
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(state.loggedIn, lifecycleOwner) {
+        if (!state.loggedIn) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                controller.refreshQr()
+                delay(60_000L)
+            }
+        }
     }
 
     if (!configured) {
@@ -137,8 +150,15 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
             .padding(bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        MiuixSettingsGroup(title = "校园码") {
-            CampusQrCard(reloadKey = qrReloadKey, onRequestLogin = { showAuth = true })
+        if (state.loggedIn) {
+            MiuixSettingsGroup(title = "校园码") {
+                CampusQrCard(
+                    code = state.qrCode,
+                    loading = state.qrLoading,
+                    error = state.qrError,
+                    onRefresh = { scope.launch { controller.refreshQr() } },
+                )
+            }
         }
         if (!state.loggedIn) {
             MiuixSettingsGroup(title = "统一身份认证") {
@@ -244,7 +264,6 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
             onResult = { result ->
                 scope.launch {
                     controller.loginWithWebToken(result.etToken, result.accNum, result.epid)
-                    qrReloadKey++
                     if (controller.state.loggedIn) showAuth = false
                 }
             },

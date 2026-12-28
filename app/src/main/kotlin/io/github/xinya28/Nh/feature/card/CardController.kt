@@ -23,6 +23,10 @@ data class CardUiState(
     val lastUpdatedMs: Long? = null,
     val notice: String? = null,
     val configured: Boolean = true,
+    val qrCode: String? = null,
+    val qrLoading: Boolean = false,
+    val qrError: String? = null,
+    val qrUpdatedMs: Long? = null,
 )
 
 /** 校园卡页状态机：自动登录、手动登录、刷新、退出登录。 */
@@ -233,23 +237,51 @@ class CardController(private val context: Context) {
                 lastUpdatedMs = System.currentTimeMillis(),
             )
         } catch (e: EasytongException.SessionExpired) {
-            clearSessionOnly()
-            state = state.copy(
-                refreshing = false,
-                loggedIn = false,
-                error = "登录已过期，请重新登录",
-                deals = emptyList(),
-                accName = "",
-                cardNum = null,
-                balance = 0.0,
-                hasWallet = false,
-            )
+            expireSession("登录已过期，请重新登录")
         } catch (e: Exception) {
             state = state.copy(
                 refreshing = false,
                 error = friendlyError(e),
             )
         }
+    }
+
+    /** 一卡通支付付款码刷新：获取新码；内容属于敏感付款码，不写日志。 */
+    suspend fun refreshQr() {
+        if (!state.loggedIn || token.isBlank() || accNum.isBlank()) return
+        if (state.qrLoading) return
+        state = state.copy(qrLoading = true, qrError = null)
+        try {
+            val r = client.getH5QrCode(accNum, token)
+            state = state.copy(
+                qrCode = r.code,
+                qrLoading = false,
+                qrError = null,
+                qrUpdatedMs = System.currentTimeMillis(),
+            )
+        } catch (e: EasytongException.SessionExpired) {
+            expireSession("登录已过期，请重新登录")
+        } catch (e: Exception) {
+            state = state.copy(qrLoading = false, qrError = friendlyError(e))
+        }
+    }
+
+    private fun expireSession(message: String) {
+        clearSessionOnly()
+        state = state.copy(
+            refreshing = false,
+            qrLoading = false,
+            loggedIn = false,
+            error = message,
+            qrCode = null,
+            qrError = null,
+            qrUpdatedMs = null,
+            deals = emptyList(),
+            accName = "",
+            cardNum = null,
+            balance = 0.0,
+            hasWallet = false,
+        )
     }
 
     fun logout() {

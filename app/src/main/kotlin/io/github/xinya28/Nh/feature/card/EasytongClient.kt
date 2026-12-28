@@ -75,6 +75,12 @@ data class CardInfo(
     val cardStatus: String?,
 )
 
+data class H5QrCode(
+    val code: String,
+    val cardAccNum: String?,
+    val authNum: String?,
+)
+
 data class DealRecord(
     val money: Double,
     val moneyText: String,
@@ -248,6 +254,19 @@ class EasytongClient(
         return out
     }
 
+    /** 一卡通支付付款码：POST /getH5QRCode，字段仅 AccNum；非匿名（带 token 签名与 Authorization）。 */
+    suspend fun getH5QrCode(accNum: String, token: String): H5QrCode {
+        val json = post(PATH_H5_QR_CODE, mapOf("AccNum" to accNum), token = token)
+        checkSuccess(json)
+        val code = json.ci("qRCode", "QRCode", "qrCode")?.takeIf { it.isNotBlank() }
+            ?: throw EasytongException.Api(1, "未返回一卡通付款码")
+        return H5QrCode(
+            code = code,
+            cardAccNum = json.ci("cardAccNum", "CardAccNum"),
+            authNum = json.ci("authNum", "AuthNum"),
+        )
+    }
+
     /** 主页刷新：一次取余额、卡片和最近交易。 */
     suspend fun fetchSnapshot(
         accNum: String,
@@ -354,6 +373,8 @@ class EasytongClient(
         /** 已弃用：baseUrl 由「接口设置」提供；仅保留空值以兼容旧引用。 */
         @Deprecated("baseUrl 由接口设置提供")
         const val BASE_URL: String = ""
+
+        const val PATH_H5_QR_CODE = "/getH5QRCode"
 
         private val ANONYMOUS_NAMES = setOf(
             "getsysparams", "getrandomnumber", "getrandomnumbernew", "h5login",
