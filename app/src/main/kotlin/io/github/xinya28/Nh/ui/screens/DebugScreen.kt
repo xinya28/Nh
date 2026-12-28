@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -307,7 +306,6 @@ contentScrolledSignal = { scrollState.value > 0 },
                                     text = "${entry.level.label}/${entry.tag}  ${entry.message}",
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp,
-                                    fontFamily = FontFamily.Monospace,
                                     fontWeight = if (entry.level == AppLogger.Level.ERROR) FontWeight.Medium else FontWeight.Normal,
                                     color = logLineColor(entry.level),
                                     modifier = Modifier.fillMaxWidth(),

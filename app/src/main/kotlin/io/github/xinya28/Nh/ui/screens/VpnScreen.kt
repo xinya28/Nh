@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -580,7 +579,6 @@ fun VpnScreen(onBack: () -> Unit) {
                                     text = logs.takeLast(12).joinToString("\n"),
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp,
-                                    fontFamily = FontFamily.Monospace,
                                     color = colorScheme.onSurfaceVariantSummary,
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                                 )
