@@ -65,7 +65,15 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-private fun grantedPermissionsLocal(context: Context): List<Pair<String, Boolean>> {
+private data class PermissionEntry(
+    val permission: String,
+    val label: String,
+    val granted: Boolean,
+)
+
+private const val MIUI_PERMISSION_INSTALL_WIDGET = "com.miui.home.launcher.permission.INSTALL_WIDGET"
+
+private fun grantedPermissionsLocal(context: Context): List<PermissionEntry> {
     val pm = context.packageManager
     val info = runCatching {
         pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
@@ -82,14 +90,14 @@ private fun grantedPermissionsLocal(context: Context): List<Pair<String, Boolean
             Manifest.permission.ACCESS_NETWORK_STATE -> AppStrings.get(R.string.stg_perm_network_state)
             Manifest.permission.POST_NOTIFICATIONS -> AppStrings.get(R.string.stg_perm_notifications)
             ShortcutPermission.PERMISSION_INSTALL_SHORTCUT -> AppStrings.get(R.string.stg_perm_shortcut)
-            "com.miui.home.launcher.permission.INSTALL_WIDGET" -> AppStrings.get(R.string.stg_perm_widget)
+            MIUI_PERMISSION_INSTALL_WIDGET -> AppStrings.get(R.string.stg_perm_widget)
             else -> perm.substringAfterLast('.')
         }
-        label to granted
+        PermissionEntry(perm, label, granted)
     }
 }
 
-/** 隐私与权限二级页：直接展示已声明权限的授权状态与隐私说明。 */
+/** 隐私与权限二级页：展示已声明权限的授权状态与隐私说明；点击权限项主动向系统申请。 */
 @Composable
 fun PrivacyPermissionsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -133,6 +141,32 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
                 }
             }
             else -> openAppDetailsSettings()
+        }
+    }
+    // 点击单个权限项：已授权打开系统应用设置（可随时撤回）；未授权时按权限类型主动向系统申请。
+    val requestPermission: (PermissionEntry) -> Unit = { entry ->
+        if (entry.granted) {
+            openAppDetailsSettings()
+        } else {
+            when (entry.permission) {
+                Manifest.permission.POST_NOTIFICATIONS -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        openAppDetailsSettings()
+                    }
+                }
+                ShortcutPermission.PERMISSION_INSTALL_SHORTCUT -> {
+                    if (ShortcutPermission.canRequestRuntime(context)) {
+                        shortcutLauncher.launch(ShortcutPermission.PERMISSION_INSTALL_SHORTCUT)
+                    } else {
+                        // MIUI / HyperOS 的「桌面快捷方式」由 AppOps 管控，打开权限编辑页由用户开启。
+                        ShortcutPermission.openPermissionEditor(context)
+                    }
+                }
+                MIUI_PERMISSION_INSTALL_WIDGET -> ShortcutPermission.openPermissionEditor(context)
+                else -> openAppDetailsSettings()
+            }
         }
     }
     // 从系统设置或授权弹窗返回时刷新授权状态。
@@ -198,18 +232,19 @@ contentScrolledSignal = { scrollState.value > 0 },
                             modifier = Modifier.padding(16.dp),
                         )
                     }
-                    permissions.forEach { (label, granted) ->
+                    permissions.forEach { entry ->
                         BasicComponent(
-                            title = label,
-                            summary = if (granted) stringResource(R.string.stg_granted) else stringResource(R.string.stg_not_granted),
+                            title = entry.label,
+                            summary = if (entry.granted) stringResource(R.string.stg_granted) else stringResource(R.string.stg_not_granted),
                             startAction = {
                                 Icon(
-                                    imageVector = if (granted) AppSymbol.Check else AppSymbol.Privacy,
+                                    imageVector = if (entry.granted) AppSymbol.Check else AppSymbol.Privacy,
                                     contentDescription = null,
                                     modifier = Modifier.padding(end = 8.dp).size(24.dp),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
                             },
+                            onClick = { requestPermission(entry) },
                         )
                     }
                 }

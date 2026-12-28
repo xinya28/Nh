@@ -306,11 +306,6 @@ fun MainPage(
                             loginFlowActive = false
                             pop()
                         },
-                        onReplayOnboarding = {
-                            loginFlowActive = false
-                            popToHome()
-                            onReplayOnboarding()
-                        },
                         returnAfterLogin = loginFlowActive,
                     )
                 }

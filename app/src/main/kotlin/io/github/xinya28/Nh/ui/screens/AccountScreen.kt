@@ -80,7 +80,6 @@ import top.yukonga.miuix.kmp.basic.Card
 fun AccountScreen(
     state: AppState,
     onBack: () -> Unit,
-    onReplayOnboarding: () -> Unit,
     /** 从其它页面的「前往登录」跳转而来：登录流程结束（完成或关闭）后自动返回来源页。 */
     returnAfterLogin: Boolean = false,
 ) {
@@ -278,19 +277,6 @@ contentScrolledSignal = { scrollState.value > 0 },
                 // ---------- 其它操作 ----------
                 AnimatedItem(index = 3) {
                     MiuixSettingsGroup(title = stringResource(R.string.stg_other_actions)) {
-                        ArrowPreference(
-                            title = stringResource(R.string.stg_replay_onboarding),
-                            startAction = {
-                                Icon(
-                                    imageVector = AppSymbol.Refresh,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
-                            },
-                            summary = stringResource(R.string.stg_replay_onboarding_summary),
-                            onClick = onReplayOnboarding,
-                        )
                         if (cardLoggedIn || scheduleLoggedIn) {
                             ArrowPreference(
                                 title = stringResource(R.string.stg_sign_out),
