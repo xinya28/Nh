@@ -26,8 +26,8 @@
     <string name="card_sign_out">Sign out</string>
     <string name="card_unified_auth">Unified Authentication</string>
     <string name="card_unified_auth_login_title">Unified Authentication sign-in</string>
-    <string name="card_unified_auth_desc">Sign in to the campus card service through the university Unified Authentication system. This app does not store your Unified Authentication password. Tap to sign in on the embedded page; it returns automatically once a session (etToken) is detected.</string>
-    <string name="card_unified_auth_sign_in">Sign in with Unified Authentication</string>
+    <string name="card_unified_auth_desc">Sign in from Settings → Account → Account info. One sign-in gets both the campus card and schedule sessions. This app does not store your Unified Authentication password.</string>
+    <string name="card_unified_auth_sign_in">Go to sign in</string>
     <string name="card_fetching_card_info">Loading campus card info…</string>
     <string name="card_unified_auth_network_hint">Sign-in connects directly over the campus network (not VPN). If you are not on the campus network, it will report that a direct connection is unavailable.</string>
     <string name="card_amount_placeholder">¥ --.--</string>

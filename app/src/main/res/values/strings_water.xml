@@ -29,7 +29,7 @@
     <string name="water_action_refresh">刷新用水码</string>
     <string name="water_action_getting">正在获取…</string>
     <string name="water_action_acquire">获取用水码</string>
-    <string name="water_action_campus_card_login">去登录校园卡</string>
+    <string name="water_action_campus_card_login">前往登录</string>
     <string name="water_action_open_official">打开官方生活用水页面</string>
     <string name="water_action_copy_link">复制链接</string>
     <string name="water_clip_label">生活用水链接</string>

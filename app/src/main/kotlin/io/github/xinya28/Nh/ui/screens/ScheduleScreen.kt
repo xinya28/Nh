@@ -75,8 +75,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.R
-import io.github.xinya28.Nh.feature.auth.AuthWebMode
-import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.feature.schedule.SCHEDULE_PERIODS
@@ -202,6 +200,7 @@ fun ScheduleScreen(
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = 24.dp,
     onOpenSettings: (() -> Unit)? = null,
+    onOpenLogin: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -212,7 +211,6 @@ fun ScheduleScreen(
     }
     val controller = remember { ScheduleController.shared(context) }
     val state = controller.state
-    var showAuth by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var detailCourse by remember { mutableStateOf<ScheduleCourse?>(null) }
     val onCourseClick: (ScheduleCourse) -> Unit = remember { { course -> detailCourse = course } }
@@ -275,7 +273,7 @@ fun ScheduleScreen(
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     ScheduleLoginView(
                         error = state.error,
-                        onLogin = { showAuth = true },
+                        onLogin = onOpenLogin,
                     )
                 }
             } else {
@@ -333,7 +331,7 @@ fun ScheduleScreen(
                         level = WarningLevel.Error,
                         action = {
                             if (state.sessionExpired) {
-                                TextButton(text = stringResource(R.string.sched_action_relogin), onClick = { showAuth = true })
+                                TextButton(text = stringResource(R.string.sched_action_relogin), onClick = onOpenLogin)
                             } else {
                                 TextButton(text = stringResource(R.string.sched_action_retry), onClick = { controller.refresh() })
                             }
@@ -505,18 +503,6 @@ fun ScheduleScreen(
         onResetName = { c -> controller.resetCourseName(c) },
     )
 
-    if (showAuth) {
-        UnifiedAuthWebViewDialog(
-            mode = AuthWebMode.Schedule,
-            onResult = { result ->
-                if (result.cookies.isNotBlank()) {
-                    controller.saveSession(result.cookies)
-                    showAuth = false
-                }
-            },
-            onDismiss = { showAuth = false },
-        )
-    }
 }
 
 /** 周次紧凑格式化：1-8,10,12-16 → "1-8、10、12-16 周"。 */

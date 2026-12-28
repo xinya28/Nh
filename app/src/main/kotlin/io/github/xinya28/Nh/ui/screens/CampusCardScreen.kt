@@ -49,8 +49,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.xinya28.Nh.feature.auth.AuthWebMode
-import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.feature.card.DealRecord
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
@@ -106,6 +104,7 @@ fun CampusCardScreen(
     pagerState: PagerState? = null,
     pagerPage: Int = 2,
     embedded: Boolean = false,
+    onOpenLogin: () -> Unit = {},
 ) {
     if (!embedded) {
         SecureScreenWhenSettled(pagerState, pagerPage)
@@ -120,7 +119,6 @@ fun CampusCardScreen(
     val controller = remember { CardController.shared(context) }
     val scope = rememberCoroutineScope()
     val state = controller.state
-    var showAuth by remember { mutableStateOf(false) }
     // 校园码区块默认折叠；状态提升到页面层级保存，避免 LazyColumn 回收 item 时丢失。
     // 组件 Tab 切换分段时 ComponentsScreen 的 when(selected) 会销毁本页组合，
     // 因此同时用进程内记忆兜底，回到校园卡分段时保持展开/收起状态。
@@ -292,7 +290,7 @@ fun CampusCardScreen(
                         loading = state.loading,
                         error = state.error,
                         notice = state.notice,
-                        onLogin = { showAuth = true },
+                        onLogin = onOpenLogin,
                     )
                 }
             }
@@ -335,18 +333,6 @@ fun CampusCardScreen(
         }
     }
 
-    if (showAuth) {
-        UnifiedAuthWebViewDialog(
-            mode = AuthWebMode.Card,
-            onResult = { result ->
-                scope.launch {
-                    controller.loginWithWebToken(result.etToken, result.accNum, result.epid)
-                    if (controller.state.loggedIn) showAuth = false
-                }
-            },
-            onDismiss = { showAuth = false },
-        )
-    }
 }
 
 /**

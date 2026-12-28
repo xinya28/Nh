@@ -72,7 +72,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-enum class AuthWebMode { Card, Schedule }
+enum class AuthWebMode { Card, Schedule, Combined }
 
 data class AuthWebResult(
     val etToken: String = "",
@@ -248,13 +248,27 @@ private fun UnifiedAuthWebViewDialogImpl(
         }
     }
     val cardFollowTried = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    val initialUrl = remember(mode) {
+    val cardConfigured = endpoints.cardServiceUrl.isNotBlank()
+    val scheduleConfigured = endpoints.scheduleServiceUrl.isNotBlank()
+    val cardLoginUrl = remember { UnifiedAuth.cardLoginUrl(context) }
+    val scheduleLoginUrl = remember { UnifiedAuth.scheduleLoginUrl(context) }
+    val initialUrl = remember(mode, cardConfigured, scheduleConfigured) {
         when {
             !configured -> ""
-            mode == AuthWebMode.Card -> UnifiedAuth.cardLoginUrl(context)
-            else -> UnifiedAuth.scheduleLoginUrl(context)
+            mode == AuthWebMode.Card -> cardLoginUrl
+            mode == AuthWebMode.Schedule -> scheduleLoginUrl
+            else -> when {
+                cardConfigured -> cardLoginUrl
+                scheduleConfigured -> scheduleLoginUrl
+                else -> cardLoginUrl
+            }
         }
     }
+    var combinedStage by remember(mode, cardConfigured, scheduleConfigured) {
+        mutableStateOf(if (mode == AuthWebMode.Combined && !cardConfigured && scheduleConfigured) 1 else 0)
+    }
+    var combinedCardResult by remember { mutableStateOf<AuthWebResult?>(null) }
+    var combinedScheduleStartedAt by remember { mutableStateOf(0L) }
     val scheduleHost = remember {
         hostOf(endpoints.scheduleServiceUrl).ifBlank { hostOf(initialUrl) }.lowercase().removePrefix("www.")
     }
@@ -342,7 +356,8 @@ private fun UnifiedAuthWebViewDialogImpl(
     }
 
     fun maybeFollowCardH5(v: WebView, url: String) {
-        if (mode != AuthWebMode.Card || completed) return
+        if (completed) return
+        if (mode != AuthWebMode.Card && !(mode == AuthWebMode.Combined && combinedStage == 0)) return
         val host = hostOf(url).lowercase().removePrefix("www.")
         if (host.isBlank() || host.contains("authserver") || url.contains("authserver")) return
         // 仅在 SSO 回跳到 SSO2H5 入口域（非一卡通业务域）时，补跳一次一卡通 H5 首页。
@@ -351,6 +366,8 @@ private fun UnifiedAuthWebViewDialogImpl(
         if (alreadyBiz) return
         v.postDelayed({
             if (completed) return@postDelayed
+            // 合并登录已进入课表阶段（或已完成校园卡阶段）时不要再补跳校园卡 H5。
+            if (mode == AuthWebMode.Combined && combinedStage != 0) return@postDelayed
             if (currentUrl.contains("authserver")) return@postDelayed
             if (cardFollowTried.compareAndSet(false, true)) {
                 Log.i(TAG, "card sso landed on ${sanitizeUrl(url)}, follow ${sanitizeUrl(cardFollowUrl)}")
@@ -359,8 +376,26 @@ private fun UnifiedAuthWebViewDialogImpl(
         }, 2000L)
     }
 
+    fun completeCombined(card: AuthWebResult?, cookie: String) {
+        if (completed) return
+        completed = true
+        status = AppStrings.get(
+            if (cookie.isNotBlank()) R.string.auth_status_schedule_session_ok
+            else R.string.auth_status_card_session_ok
+        )
+        onResult(
+            AuthWebResult(
+                etToken = card?.etToken.orEmpty(),
+                accNum = card?.accNum.orEmpty(),
+                epid = card?.epid.orEmpty(),
+                cookies = cookie,
+            )
+        )
+    }
+
     fun finishScheduleIfReady(href: String, wv: WebView) {
-        if (completed || mode != AuthWebMode.Schedule) return
+        if (completed) return
+        if (mode != AuthWebMode.Schedule && !(mode == AuthWebMode.Combined && combinedStage == 1)) return
         val host = hostOf(href).lowercase().removePrefix("www.")
         if (scheduleHost.isBlank() || host != scheduleHost) return
         if (host.contains("authserver") || href.contains("authserver")) return
@@ -387,13 +422,19 @@ private fun UnifiedAuthWebViewDialogImpl(
         if (merged.isEmpty()) return
         val cookie = merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
         Log.i(TAG, "schedule cookies ready count=${merged.size}")
-        completed = true
-        status = AppStrings.get(R.string.auth_status_schedule_session_ok)
-        onResult(AuthWebResult(cookies = cookie))
+        if (mode == AuthWebMode.Combined) {
+            completeCombined(combinedCardResult, cookie)
+        } else {
+            completed = true
+            status = AppStrings.get(R.string.auth_status_schedule_session_ok)
+            onResult(AuthWebResult(cookies = cookie))
+        }
     }
+
 
     fun runProbe(wv: WebView) {
         if (completed) return
+        if (mode == AuthWebMode.Combined && combinedStage != 0) return
         wv.evaluateJavascript(probeScript) { raw ->
             val text = runCatching { JSONTokener(raw).nextValue() as? String ?: "" }.getOrDefault("")
             if (text.isBlank()) return@evaluateJavascript
@@ -407,9 +448,22 @@ private fun UnifiedAuthWebViewDialogImpl(
                 val acc = ls?.optString("AccNum").orEmpty()
                 val ep = ls?.optString("Epid").orEmpty()
                 val result = makeWebViewResult(href, token, acc, ep) ?: return@runCatching
-                completed = true
-                status = AppStrings.get(R.string.auth_status_card_session_ok)
-                onResult(result)
+                if (mode == AuthWebMode.Combined) {
+                    if (completed || combinedStage != 0) return@runCatching
+                    combinedCardResult = result
+                    if (scheduleConfigured) {
+                        combinedStage = 1
+                        combinedScheduleStartedAt = System.currentTimeMillis()
+                        status = AppStrings.get(R.string.auth_status_loading)
+                        webView?.loadUrl(scheduleLoginUrl)
+                    } else {
+                        completeCombined(result, "")
+                    }
+                } else {
+                    completed = true
+                    status = AppStrings.get(R.string.auth_status_card_session_ok)
+                    onResult(result)
+                }
             }
         }
     }
@@ -434,8 +488,23 @@ private fun UnifiedAuthWebViewDialogImpl(
             delay(if (mode == AuthWebMode.Card) 1200 else 800)
             webView?.let { wv ->
                 withContext(Dispatchers.Main) {
-                    if (mode == AuthWebMode.Card) runProbe(wv)
-                    else finishScheduleIfReady(currentUrl, wv)
+                    when {
+                        mode == AuthWebMode.Card -> runProbe(wv)
+                        mode == AuthWebMode.Schedule -> finishScheduleIfReady(currentUrl, wv)
+                        else -> {
+                            if (combinedStage == 0) {
+                                runProbe(wv)
+                            } else {
+                                finishScheduleIfReady(currentUrl, wv)
+                                if (!completed && combinedCardResult != null &&
+                                    combinedScheduleStartedAt > 0L &&
+                                    System.currentTimeMillis() - combinedScheduleStartedAt > 15000L
+                                ) {
+                                    completeCombined(combinedCardResult, "")
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -620,7 +689,9 @@ private fun UnifiedAuthWebViewDialogImpl(
                                                 v.postDelayed({ applyLayoutFix(v) }, delayMs)
                                             }
                                             v.postDelayed({ logDiag(v) }, 3000)
-                                            if (mode == AuthWebMode.Schedule) {
+                                            if (mode == AuthWebMode.Schedule ||
+                                                (mode == AuthWebMode.Combined && combinedStage == 1)
+                                            ) {
                                                 finishScheduleIfReady(url.orEmpty(), v)
                                             } else {
                                                 runProbe(v)
@@ -793,7 +864,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = if (mode == AuthWebMode.Card) stringResource(R.string.auth_status_card_logging_in) else stringResource(R.string.auth_status_schedule_session_ok_dots),
+                                text = if (mode == AuthWebMode.Card || (mode == AuthWebMode.Combined && combinedStage == 0)) stringResource(R.string.auth_status_card_logging_in) else stringResource(R.string.auth_status_schedule_session_ok_dots),
                                 fontSize = 13.sp,
                                 color = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier

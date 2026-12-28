@@ -29,7 +29,7 @@
     <string name="water_action_refresh">Refresh water code</string>
     <string name="water_action_getting">Getting…</string>
     <string name="water_action_acquire">Get water code</string>
-    <string name="water_action_campus_card_login">Sign in to campus card</string>
+    <string name="water_action_campus_card_login">Go to sign in</string>
     <string name="water_action_open_official">Open official water page</string>
     <string name="water_action_copy_link">Copy link</string>
     <string name="water_clip_label">Water service link</string>

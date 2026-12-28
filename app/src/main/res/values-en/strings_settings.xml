@@ -121,6 +121,12 @@
     <string name="stg_sign_out_confirm_action">Sign out</string>
     <string name="stg_cancel">Cancel</string>
     <string name="stg_signed_out_feedback">Signed out. Sessions on this device have been cleared.</string>
+    <string name="stg_unified_login_title">Unified Authentication sign-in</string>
+    <string name="stg_unified_login_logged_in">Signed in · Account %1$s</string>
+    <string name="stg_unified_login_partial">Sign-in incomplete · Tap to sign in again</string>
+    <string name="stg_unified_login_not_logged_in">Not signed in · Tap to sign in</string>
+    <string name="stg_login_success_feedback">Signed in. Campus card and schedule sessions updated.</string>
+    <string name="stg_login_partial_feedback">Partly signed in. Tap Unified Authentication sign-in again to retry.</string>
 
     <string name="stg_notifications_reminders">Notifications &amp; reminders</string>
     <string name="stg_notification_reminder">Notification reminders</string>

@@ -76,7 +76,7 @@ io/github/xinya28/Nh/
    ├─ screen/ThemeSettingsScreen.kt
    ├─ screens/             Dashboard/Schedule/CampusCard/Electricity/WaterCode/Settings/Account/NotificationSettings/
    │                       PrivacyPermissions/Debug/About/Appearance/ApiSettings/Vpn；ComponentsScreen 为组件 Tab
-   ├─ oobe/OobeScreen.kt   Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成（无读秒）
+   ├─ oobe/OobeScreen.kt   Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录说明 → 完成（无读秒；OOBE 内不提供登录按钮）
    ├─ page/MainPage.kt     主壳（MainPage）
    └─ icons/AppSymbol.kt
 ```
@@ -109,15 +109,16 @@ io/github/xinya28/Nh/
 - **设置结构（SettingsScreen）**：底栏「设置」Tab 根页，分三组——账号（账号信息，摘要「已登录 · 账号 XXXXXX」/「未登录 · 轻触以登录」）；通用（个性化→主题设置、语言下拉、通知→NotificationSettingsScreen）；其他（隐私与权限、清除缓存、折叠的开发者选项：接口配置/调试与诊断/校园 VPN/OOBE、关于）。通知设置页分「通知」（通知权限、全局通知开关）与「组件通知」（宿舍电表：开关+提醒阈值；课程表：开关+提前提醒时长设置），prefs 键在 `settings_extras_prefs`。debug 显示「调试」，release 显示「诊断日志」（release 隐藏日志等级与最近日志列表）。隐私与权限页支持申请未授予权限，ON_RESUME 刷新；账号信息页独立，不复用 OOBE。
 - **多语言（中 / 英）**：`AppLanguage`（Android 13+ 走 `LocaleManager` 应用内语言，12 及以下 `attachBaseContext` 包装 + `recreate()`）+ `AppStrings`（非 Compose 代码按当前语言取字符串）；界面文案在 `res/values/strings_*.xml`（简中默认）与 `res/values-en/strings_*.xml`（英文），key 按模块加前缀（`stg_`、`home_`、`api_`、`theme_`、`main_`、`color_`、`widget_`、`sched_`、`elec_`、`card_`、`water_`、`oobe_`、`auth_`、`vpn_`、`dbg_`）；AI 提示词在 `res/raw/api_prompt.txt` 与 `res/raw-en/api_prompt.txt`。新增用户可见文案必须同时提供中英文两份，禁止硬编码中文；日志、协议/解析常量、prefs/JSON key 不翻译。
 - **主题设置页（ui/screen/ThemeSettingsScreen.kt）**：导航栏与外观 / 颜色与深色模式 / 返回与手势三组；`AppearanceScreen` 仅作旧入口转发。
-- **OOBE（OobeScreen）**：Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成，无读秒、不含外观选择，可退出；使用 `GlowBackground` / `BgEffectBackground` / `GlassCard`。已移除启动/开屏动画，冷启动直接进入 OOBE 或主界面。权限步骤不自动弹窗，用户点击对应项后才申请：通知权限走 `POST_NOTIFICATIONS`；桌面快捷方式在 MIUI/HyperOS 打开权限编辑页由用户开启（AppOps 10017）；永久拒绝时引导去系统设置；ON_RESUME 刷新状态。
+- **OOBE（OobeScreen）**：Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录说明 → 完成，无读秒、不含外观选择，可退出；Auth 步骤仅阅读说明并勾选同意（底部只有「下一步」与「跳过，暂不登录」），不提供登录按钮，登录入口统一在「设置 → 账号 → 账号信息」；使用 `GlowBackground` / `BgEffectBackground` / `GlassCard`。已移除启动/开屏动画，冷启动直接进入 OOBE 或主界面。权限步骤不自动弹窗，用户点击对应项后才申请：通知权限走 `POST_NOTIFICATIONS`；桌面快捷方式在 MIUI/HyperOS 打开权限编辑页由用户开启（AppOps 10017）；永久拒绝时引导去系统设置；ON_RESUME 刷新状态。
 - **关于页**：`BgEffectBackground` / `GlassCard` / `MilletSmallTopAppBar` / `contentScrolledSignal`，含系统与环境、内容与许可、开源地址与隐私说明子页。
 - **首页（DashboardScreen）**：StatusHeroCard（账号状态→账号信息）→ 两张 DataSummaryCard（今日课程→课程表 Tab / 用水码→组件-用水码）→ 宿舍电表、校园卡（→组件对应子页）→ 接口配置（→接口设置页）、设备型号（`AboutPhoneUtils.getDeviceModel()`）、关于 Nh（→设置 Tab 并打开关于页）；支持 `PullToRefresh` 与前台自动刷新；电费经 `ElectricRepository.refreshIfStale`。
-- **课表（ScheduleScreen）**：自绘 7 列周视图网格、课程卡片、周次切换（Nexio 风格，不用通用组件替代）。
+- **课表（ScheduleScreen）**：自绘 7 列周视图网格、课程卡片、周次切换（Nexio 风格，不用通用组件替代）；未登录/会话过期时仅提示并跳转「设置 → 账号 → 账号信息」，页面内不再提供登录弹窗。
+- **统一认证登录入口**：全应用唯一登录入口在「设置 → 账号 → 账号信息」的「登录状态」分组（`stg_unified_login_title`），点击弹出 `UnifiedAuthWebViewDialog(mode = AuthWebMode.Combined)`，同一 WebView/CAS 会话一次完成校园卡 + 课表两个服务登录（先跑校园卡 probe 取 etToken/AccNum，再跳到课表 service 取 Cookie，15s 超时兜底仅回校园卡结果）；已登录时同一行用于重新登录，退出登录仍在「其它操作」。课表页、校园卡页、用水码页、OOBE 只提示并跳转账号信息，不再各自提供登录操作。
 - **Nh 专有能力**：课表自绘网格、电费逐级下拉、桌面小组件、`SecureScreen` 防截屏、敏感剪贴板标记、校园 VPN、调试页（release 为诊断日志页）。
 - **电费选宿舍**：`OverlayDropdownPreference` 逐级下拉——公寓（仙林默认 / 随园）→ 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号，按拼音排序，L1/L2 自动解析与单项跳过，选定后「添加并查询电量」保存。
 - **网络**：多数接口仅校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 仅为校园域名与 `202.119.107.126` 放行明文。
-- **统一认证**：只通过 `AuthWebViewDialog` 走 CAS，不保存统一认证密码；退出时 `WebSessionCleaner.clearAll()` 清 WebView 数据。校园卡走统一认证 SSO（`easytong_app/h5/h5FunctionList/SSO2H5`），从一卡通 H5 会话取 etToken。
-- **校园码**：校园卡页顶部「校园码」来自 easytong 校园卡 H5 的 `POST /getH5QRCode`（`AccNum` + etToken 签名），响应 `qRCode` 用 zxing 生成二维码；区块默认折叠，点击标题行展开/收起（状态在分段切换后保持），仅展开时生成位图并每 60 秒自动刷新，点击二维码立即刷新；会话过期显示统一认证登录入口。
+- **统一认证**：只通过 `AuthWebViewDialog`（唯一外部调用方 `AccountScreen`，`AuthWebMode.Combined`）走 CAS，不保存统一认证密码；退出时 `WebSessionCleaner.clearAll()` 清 WebView 数据。校园卡走统一认证 SSO（`easytong_app/h5/h5FunctionList/SSO2H5`），从一卡通 H5 会话取 etToken；`Card` / `Schedule` 模式保留可用但外部不再调用。
+- **校园码**：校园卡页顶部「校园码」来自 easytong 校园卡 H5 的 `POST /getH5QRCode`（`AccNum` + etToken 签名），响应 `qRCode` 用 zxing 生成二维码；区块默认折叠，点击标题行展开/收起（状态在分段切换后保持），仅展开时生成位图并每 60 秒自动刷新，点击二维码立即刷新；会话过期仅提示并跳转「设置 → 账号 → 账号信息」登录。
 - **课表数据**：`xscxkb.do`（不传 SKZC 拉整学期）→ `courses`；`xsdkkc.do`（「我的调课」01 换课/02 停课/03 补课）→ `changes`；`xswpkc.do` → `unscheduled`。`ScheduleEndpoint` 含 `changePath`/`unscheduledPath`（旧配置一次性迁移）。`ScheduleSnapshot` 存原始数据，运行时 `ScheduleAdjuster.adjustCourses()` 计算实际课程；`stableKey()` = `KCH|KXH`（回退 `name|teacher`）；解析清洗 `"null"`、去重、教师去 `/工号`。自定义名存 `schedule_name_prefs`（键 `"$term|$stableKey"`），不随登出清除；颜色按 stableKey 取色。
 - **课表会话**：`ScheduleUiState.sessionValid = loggedIn && !sessionExpired`，过期以黄色横幅提示（不遮挡课程）；首页与账号页同步显示。直连请求用 `DirectHttpClient.requestFollowing` 跟随 3xx 并合并 `Set-Cookie` 回写 `AuthSessionStore`；`ScheduleParser.classifyResponse` 仅认证跳转/401/403/明确登录页判 `AUTH_EXPIRED`，空响应/5xx/非 JSON 归 `TRANSIENT`，JSON 非 0/1 归 `API_ERROR`；失败时先 WebView 同源 fetch 兜底。`ScheduleController.ensureFresh()` 每 10 分钟静默 GET 保活（单探测、不改缓存、普通错误不置过期）。日志只记接口名、HTTP code、host、长度、分类与 Cookie 条数。
 - **小组件**：`ElectricWidgetProvider`（RemoteViews），仅由系统 `APPWIDGET_UPDATE` 与内部 `updateAll()` 触发（已移除外部广播入口）。
@@ -169,7 +170,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 
 - 截图/UI 树：`observe_screen(include_screenshot=true)`；操作优先 `tap_element`，坐标看截图用 normalized 坐标。
 - 虚拟屏动画卡住时可将三个动画 scale 临时置 0，结束前恢复 1.0。
-- 关键回归路径：启动 → 引导（Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录 → 完成）→ 主页卡片跳转 → 4 Tab 切换（主页/组件/课程表/设置）→ 组件内 3 个分段子页 → 设置各入口 → 个性化/主题设置 → 账号信息 → 通知/隐私与权限/开发者选项/关于 → 电费选宿舍下拉（隐藏组件顶栏与底栏）→ 课表/校园卡/用水码。
+- 关键回归路径：启动 → 引导（Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录说明 → 完成）→ 主页卡片跳转 → 4 Tab 切换（主页/组件/课程表/设置）→ 组件内 3 个分段子页 → 设置各入口 → 个性化/主题设置 → 账号信息 → 通知/隐私与权限/开发者选项/关于 → 电费选宿舍下拉（隐藏组件顶栏与底栏）→ 课表/校园卡/用水码。
 - 性能基线：冷启动约 615–676 ms；切 Tab Janky <1%、Missed Vsync 0；`logcat -b crash` 为空。
 
 ## 9. 安全设计（勿破坏）

@@ -491,7 +491,6 @@ private fun HomeShell(
             mainState.animateToPage(1)
         }
     }
-    val openCampusCardFromWater: () -> Unit = remember(selectComponent) { { selectComponent(0) } }
     val onExpandedHeight: (Int) -> Unit = remember {
         { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
     }
@@ -650,13 +649,14 @@ private fun HomeShell(
                                         bottomContentPadding = navInnerPadding,
                                         pickerOpen = electricPickerOpen,
                                         onPickerVisibilityChanged = onPickerVisibilityChanged,
-                                        onOpenCampusCard = openCampusCardFromWater,
+                                        onOpenLogin = stableOnOpenAccount,
                                     )
                                     BottomBarDestination.Schedule -> ScheduleScreen(
                                         scrollBehavior = null,
                                         topContentPadding = 0.dp,
                                         bottomContentPadding = navInnerPadding,
                                         onOpenSettings = openSettingsTab,
+                                        onOpenLogin = stableOnOpenAccount,
                                     )
                                     BottomBarDestination.Settings -> SettingsScreen(
                                         state = state,

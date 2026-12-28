@@ -99,8 +99,8 @@
     <string name="sched_period_range">第 %1$d-%2$d 节</string>
     <string name="sched_time_range_suffix">（%1$s-%2$s）</string>
     <string name="sched_auth_title">统一身份认证</string>
-    <string name="sched_login_detail">登录统一身份认证后，这里会显示本学期课表。本应用只保存登录会话，不保存账号密码。</string>
-    <string name="sched_action_login">统一认证登录</string>
+    <string name="sched_login_detail">登录入口统一在「设置 → 账号 → 账号信息」，一次登录即可同时获取校园卡与课表会话。本应用只保存登录会话，不保存账号密码。</string>
+    <string name="sched_action_login">前往登录</string>
     <string name="sched_weeks_separator">、</string>
     <string name="sched_weeks_single">%1$d 周</string>
     <string name="sched_weeks_parts_separator">,</string>

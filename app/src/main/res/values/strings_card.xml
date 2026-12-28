@@ -26,8 +26,8 @@
     <string name="card_sign_out">退出登录</string>
     <string name="card_unified_auth">统一身份认证</string>
     <string name="card_unified_auth_login_title">统一身份认证登录</string>
-    <string name="card_unified_auth_desc">通过学校统一身份认证登录校园卡服务，本应用不保存统一认证密码。点击后在内嵌页面完成登录，检测到会话（etToken）后自动返回。</string>
-    <string name="card_unified_auth_sign_in">统一认证登录</string>
+    <string name="card_unified_auth_desc">登录入口统一在「设置 → 账号 → 账号信息」，点击前往登录即可一次获取校园卡与课表会话。本应用不保存统一认证密码。</string>
+    <string name="card_unified_auth_sign_in">前往登录</string>
     <string name="card_fetching_card_info">正在获取校园卡信息…</string>
     <string name="card_unified_auth_network_hint">登录接口走校园网直连（非 VPN）；若未连接校园网会提示无法直连。</string>
     <string name="card_amount_placeholder">¥ --.--</string>

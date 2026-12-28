@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.auth.AuthSessionStore
+import io.github.xinya28.Nh.feature.auth.AuthWebMode
+import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.feature.card.CardStore
 import io.github.xinya28.Nh.feature.schedule.ScheduleController
@@ -60,6 +63,7 @@ import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -85,6 +89,9 @@ fun AccountScreen(
     val authStore = remember { AuthSessionStore(context) }
     val scheduleController = remember { ScheduleController.shared(appContext) }
     val scheduleState = scheduleController.state
+    val cardController = remember { CardController.shared(appContext) }
+    val cardState = cardController.state
+    val scope = rememberCoroutineScope()
 
     val studentIdField = rememberTextFieldState(initialText = state.studentId)
     val nicknameField = rememberTextFieldState(initialText = state.nickname)
@@ -92,12 +99,11 @@ fun AccountScreen(
     var saveFeedback by remember { mutableStateOf<String?>(null) }
     var actionFeedback by remember { mutableStateOf<String?>(null) }
 
-    var cardLoggedIn by remember {
-        mutableStateOf(cardStore.token().isNotBlank() && cardStore.accNum().isNotBlank())
-    }
-    var cardAccNum by remember { mutableStateOf(cardStore.accNum()) }
+    val cardLoggedIn = cardState.loggedIn || (cardStore.token().isNotBlank() && cardStore.accNum().isNotBlank())
+    val cardAccNum = cardState.accNum.ifBlank { cardStore.accNum() }
     val scheduleLoggedIn = scheduleState.loggedIn || authStore.scheduleLoggedIn()
     val scheduleExpired = scheduleState.sessionExpired && scheduleLoggedIn
+    var showLogin by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
     val displayStudentId = state.studentId.ifBlank { cardStore.studentId() }
@@ -243,25 +249,9 @@ contentScrolledSignal = { scrollState.value > 0 },
                 // ---------- 登录状态 ----------
                 AnimatedItem(index = 2) {
                     MiuixSettingsGroup(title = stringResource(R.string.stg_login_status)) {
+                        val loginAccount = state.studentId.ifBlank { cardAccNum }.ifBlank { boundLabel }
                         ArrowPreference(
-                            title = stringResource(R.string.stg_card_session),
-                            startAction = {
-                                Icon(
-                                    imageVector = AppSymbol.CampusCard,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                    tint = MiuixTheme.colorScheme.onBackground,
-                                )
-                            },
-                            summary = if (cardLoggedIn) {
-                                stringResource(R.string.stg_card_logged_in, cardAccNum.ifBlank { boundLabel })
-                            } else {
-                                stringResource(R.string.stg_card_not_logged_in)
-                            },
-                            onClick = {},
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.stg_schedule_auth_session),
+                            title = stringResource(R.string.stg_unified_login_title),
                             startAction = {
                                 Icon(
                                     imageVector = AppSymbol.AuthCheck,
@@ -271,11 +261,14 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 )
                             },
                             summary = when {
-                                scheduleExpired -> stringResource(R.string.stg_schedule_expired)
-                                scheduleLoggedIn -> stringResource(R.string.stg_schedule_logged_in)
-                                else -> stringResource(R.string.stg_schedule_not_logged_in)
+                                cardLoggedIn && scheduleLoggedIn && !scheduleExpired ->
+                                    stringResource(R.string.stg_unified_login_logged_in, loginAccount)
+                                cardLoggedIn || scheduleLoggedIn ->
+                                    stringResource(R.string.stg_unified_login_partial)
+                                else ->
+                                    stringResource(R.string.stg_unified_login_not_logged_in)
                             },
-                            onClick = {},
+                            onClick = { showLogin = true },
                         )
                     }
                 }
@@ -336,11 +329,37 @@ contentScrolledSignal = { scrollState.value > 0 },
             ScheduleController.shared(appContext).logout()
             cardStore.logout()
             authStore.clearScheduleSession()
-            cardLoggedIn = false
-            cardAccNum = ""
             actionFeedback = context.getString(R.string.stg_signed_out_feedback)
         },
         onDismiss = { showLogoutConfirm = false },
         )
+
+        if (showLogin) {
+            UnifiedAuthWebViewDialog(
+                mode = AuthWebMode.Combined,
+                onResult = { result ->
+                    showLogin = false
+                    scope.launch {
+                        if (result.cookies.isNotBlank()) scheduleController.saveSession(result.cookies)
+                        if (result.etToken.isNotBlank()) {
+                            cardController.loginWithWebToken(result.etToken, result.accNum, result.epid)
+                            val sid = result.accNum.trim().ifBlank { cardController.state.accNum.trim() }
+                            if (sid.isNotBlank() && cardController.state.loggedIn) {
+                                state.saveAccount(studentId = sid, nickname = state.nickname)
+                            }
+                        }
+                        actionFeedback = when {
+                            cardController.state.loggedIn &&
+                                (scheduleController.state.loggedIn || authStore.scheduleLoggedIn()) ->
+                                context.getString(R.string.stg_login_success_feedback)
+                            cardController.state.error?.isNotBlank() == true ->
+                                cardController.state.error.orEmpty()
+                            else -> context.getString(R.string.stg_login_partial_feedback)
+                        }
+                    }
+                },
+                onDismiss = { showLogin = false },
+            )
+        }
     }
 }

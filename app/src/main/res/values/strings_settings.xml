@@ -121,6 +121,12 @@
     <string name="stg_sign_out_confirm_action">确认退出</string>
     <string name="stg_cancel">取消</string>
     <string name="stg_signed_out_feedback">已退出登录，本机会话已清除</string>
+    <string name="stg_unified_login_title">统一认证登录</string>
+    <string name="stg_unified_login_logged_in">已登录 · 账号 %1$s</string>
+    <string name="stg_unified_login_partial">登录状态不完整 · 轻触重新登录</string>
+    <string name="stg_unified_login_not_logged_in">未登录 · 轻触以登录</string>
+    <string name="stg_login_success_feedback">登录成功，校园卡与课表会话已更新</string>
+    <string name="stg_login_partial_feedback">已完成部分登录，可稍后轻触「统一认证登录」重试</string>
 
     <string name="stg_notifications_reminders">通知与提醒</string>
     <string name="stg_notification_reminder">通知提醒</string>

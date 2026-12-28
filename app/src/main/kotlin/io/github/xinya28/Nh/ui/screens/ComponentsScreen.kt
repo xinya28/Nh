@@ -57,7 +57,7 @@ fun ComponentsScreen(
     bottomContentPadding: Dp,
     pickerOpen: Boolean,
     onPickerVisibilityChanged: (Boolean) -> Unit,
-    onOpenCampusCard: () -> Unit,
+    onOpenLogin: () -> Unit,
 ) {
     SecureScreenWhenSettled(pagerState, pagerPage, enabled = true)
 
@@ -133,6 +133,7 @@ fun ComponentsScreen(
                     pagerState = pagerState,
                     pagerPage = pagerPage,
                     embedded = true,
+                    onOpenLogin = onOpenLogin,
                 )
             }
             SegmentHost(activeState = electricActive, front = selected == 1) {
@@ -146,7 +147,7 @@ fun ComponentsScreen(
             SegmentHost(activeState = waterActive, front = selected == 2) {
                 WaterCodeScreen(
                     onBack = {},
-                    onOpenCampusCard = onOpenCampusCard,
+                    onOpenLogin = onOpenLogin,
                     embedded = true,
                     scrollBehavior = waterScrollBehavior,
                     topContentPadding = contentTopPadding,

@@ -103,9 +103,6 @@ import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.auth.AuthLoginNotice
 import io.github.xinya28.Nh.feature.auth.AuthLoginNoticeStore
-import io.github.xinya28.Nh.feature.auth.AuthWebMode
-import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
-import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
@@ -216,12 +213,6 @@ fun OobeScreen(
     val os3CubicEase = remember { CubicBezierEasing(0.42f, 0.0f, 0.58f, 1.0f) }
 
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-    // 统一认证登录（在 OOBE 内部弹出，登录完成/关闭后仍停留在 Auth 步骤）
-    val cardController = remember { CardController(context) }
-    var showAuth by rememberSaveable { mutableStateOf(false) }
-    var loggingIn by remember { mutableStateOf(false) }
-    var loginError by remember { mutableStateOf<String?>(null) }
 
     // OOBE 会话内按步骤记住勾选与滚到底状态：
     // 页面在 AnimatedContent 切走后会被销毁，状态提升到这里后返回重进不再重置。
@@ -340,23 +331,9 @@ fun OobeScreen(
                         displayCutoutLeft = displayCutoutInsets.calculateLeftPadding(layoutDirection),
                         displayCutoutRight = displayCutoutInsets.calculateRightPadding(layoutDirection),
                         navBarPadding = navBarPadding,
-                        loggingIn = loggingIn,
-                        loginError = loginError,
                         onBack = { goBack() },
                         onNext = { to -> currentStep = to },
                         onFinish = onFinish,
-                        onLogin = {
-                            loginError = null
-                            // 登录按钮仅在三重门禁都满足时可点；这里同步落盘确保应用内门禁放行。
-                            if (
-                                currentStep == OobeStep.Auth &&
-                                reachedBottomSteps[OobeStep.Auth] == true &&
-                                agreedSteps[OobeStep.Auth] == true
-                            ) {
-                                AuthLoginNoticeStore.markRead(context)
-                            }
-                            showAuth = true
-                        },
                         onSkip = { currentStep = OobeStep.Done },
                         onCancel = onCancel,
                         agreed = agreedSteps[step] == true,
@@ -368,37 +345,6 @@ fun OobeScreen(
             }
         }
 
-        // 统一认证登录浮层：仅在 OOBE 内部叠加，关闭后回到 Auth 步骤
-        if (showAuth) {
-            UnifiedAuthWebViewDialog(
-                mode = AuthWebMode.Card,
-                onResult = { result ->
-                    if (!loggingIn) {
-                        coroutineScope.launch {
-                            loggingIn = true
-                            loginError = null
-                            cardController.loginWithWebToken(result.etToken, result.accNum, result.epid)
-                            loggingIn = false
-                            val ok = cardController.state.loggedIn
-                            if (ok) {
-                                val sid = result.accNum.trim()
-                                    .ifBlank { cardController.state.studentId.trim() }
-                                    .ifBlank { cardController.state.accNum.trim() }
-                                if (sid.isNotBlank()) {
-                                    state.saveAccount(studentId = sid, nickname = state.nickname)
-                                }
-                                showAuth = false
-                            } else {
-                                loginError = cardController.state.error?.takeIf { it.isNotBlank() }
-                                    ?: AppStrings.get(R.string.oobe_login_failed)
-                                showAuth = false
-                            }
-                        }
-                    }
-                },
-                onDismiss = { showAuth = false },
-            )
-        }
     }
 }
 
@@ -703,12 +649,9 @@ private fun OobeGuidePage(
     displayCutoutLeft: androidx.compose.ui.unit.Dp,
     displayCutoutRight: androidx.compose.ui.unit.Dp,
     navBarPadding: androidx.compose.ui.unit.Dp,
-    loggingIn: Boolean,
-    loginError: String?,
     onBack: () -> Unit,
     onNext: (OobeStep) -> Unit,
     onFinish: () -> Unit,
-    onLogin: () -> Unit,
     onSkip: () -> Unit,
     onCancel: (() -> Unit)? = null,
     agreed: Boolean,
@@ -1078,11 +1021,7 @@ private fun OobeGuidePage(
                                     onBack = onBack,
                                 )
                                 OobeStep.Auth -> AuthBottom(
-                                    studentId = state.studentId,
-                                    enabled = reachedBottom && agreed && !loggingIn,
-                                    loggingIn = loggingIn,
-                                    error = loginError,
-                                    onLogin = onLogin,
+                                    enabled = reachedBottom && agreed,
                                     onNext = { onNext(OobeStep.Done) },
                                     onSkip = onSkip,
                                     onBack = onBack,
@@ -1381,27 +1320,11 @@ private fun LazyListScope.authContent(
 
 @Composable
 private fun AuthBottom(
-    studentId: String,
     enabled: Boolean,
-    loggingIn: Boolean,
-    error: String?,
-    onLogin: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val loggedIn = studentId.isNotBlank()
-    if (!error.isNullOrBlank()) {
-        Text(
-            text = error,
-            fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.error,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-        )
-    }
     OobeBottomRow(
         onBack = onBack,
         topAction = {
@@ -1413,13 +1336,9 @@ private fun AuthBottom(
         },
     ) {
         PrimaryButton(
-            text = when {
-                loggedIn -> stringResource(R.string.oobe_next)
-                loggingIn -> stringResource(R.string.oobe_auth_logging_in)
-                else -> stringResource(R.string.oobe_auth_sign_in)
-            },
+            text = stringResource(R.string.oobe_next),
             enabled = enabled,
-            onClick = { if (loggedIn) onNext() else onLogin() },
+            onClick = onNext,
         )
     }
 }

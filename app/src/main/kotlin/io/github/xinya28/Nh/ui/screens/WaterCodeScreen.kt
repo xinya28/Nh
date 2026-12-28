@@ -121,7 +121,7 @@ internal fun formatWaterValidMinutes(minutes: Int): String = when {
 @Composable
 fun WaterCodeScreen(
     onBack: () -> Unit = {},
-    onOpenCampusCard: (() -> Unit)? = null,
+    onOpenLogin: (() -> Unit)? = null,
     embedded: Boolean = false,
     scrollBehavior: ScrollBehavior? = null,
     topContentPadding: Dp = 0.dp,
@@ -412,9 +412,9 @@ fun WaterCodeScreen(
                                         )
                                     }
                                 }
-                                if (state.needsCardLogin && onOpenCampusCard != null) {
+                                if (state.needsCardLogin && onOpenLogin != null) {
                                     Button(
-                                        onClick = onOpenCampusCard,
+                                        onClick = onOpenLogin,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Text(stringResource(R.string.water_action_campus_card_login))

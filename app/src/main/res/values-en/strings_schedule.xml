@@ -99,8 +99,8 @@
     <string name="sched_period_range">Periods %1$d–%2$d</string>
     <string name="sched_time_range_suffix"> (%1$s–%2$s)</string>
     <string name="sched_auth_title">Unified Authentication</string>
-    <string name="sched_login_detail">Sign in with Unified Authentication to see this semester\'s schedule. This app only stores your login session, not your account or password.</string>
-    <string name="sched_action_login">Sign in with Unified Authentication</string>
+    <string name="sched_login_detail">Sign in from Settings → Account → Account info to get both the campus card and schedule sessions at once. This app only stores your login session, not your account or password.</string>
+    <string name="sched_action_login">Go to sign in</string>
     <string name="sched_weeks_separator">", "</string>
     <string name="sched_weeks_single">Week %1$d</string>
     <string name="sched_weeks_parts_separator">", "</string>
