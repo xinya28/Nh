@@ -58,6 +58,7 @@ import io.github.xinya28.Nh.ui.theme.LocalMotion
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
+import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.util.SecureScreenWhenSettled
@@ -115,8 +116,15 @@ fun ComponentsScreen(
 
     val hostActiveState = LocalScreenActive.current
     val enableBlur = LocalEnableBlur.current
-    val backdrop = rememberBlurBackdrop(enableBlur)
+    val rootBackdrop = LocalRootBackdrop.current
+    val localBackdrop = rememberBlurBackdrop(enableBlur && rootBackdrop == null)
+    val backdrop = rootBackdrop ?: localBackdrop
     val blurActive = backdrop != null
+    val recordBackdrop = if (rootBackdrop != null) {
+        if (hostActiveState.value) rootBackdrop else null
+    } else {
+        localBackdrop
+    }
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     val title = stringResource(R.string.main_components_title)
     val subPage = selected in 0..3
@@ -204,7 +212,7 @@ fun ComponentsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                .then(if (recordBackdrop != null) Modifier.layerBackdrop(recordBackdrop) else Modifier),
         ) {
             val contentTopPadding = padding.calculateTopPadding()
             // 三个子页常驻组合：把切换时的整页组合/测量挪出首帧，非当前子页透明度置 0、

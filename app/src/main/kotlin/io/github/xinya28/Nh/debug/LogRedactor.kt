@@ -74,21 +74,32 @@ object LogRedactor {
         if (input.isEmpty()) return input
         return try {
             var out = input
-            out = redactUrls(out)
-            out = COOKIE_RE.replace(out) { m -> m.groupValues[1] + MASK }
-            out = AUTH_SCHEME_RE.replace(out) { m -> m.groupValues[1] + " $MASK" }
-            out = redactKeyValues(out, TOKEN_KEY_RE) { MASK }
-            out = redactKeyValues(out, SECRET_KEY_RE) { MASK }
-            out = redactKeyValues(out, ID_KEY_RE, ::maskId)
-            out = redactKeyValues(out, NAME_KEY_RE, ::maskName)
-            out = EMAIL_RE.replace(out) { m ->
-                val local = m.groupValues[1]
-                val prefix = if (local.length <= 2) local.take(1) else local.take(2)
-                "$prefix$MASK@${m.groupValues[2]}"
+            // 便宜字符预检：大部分普通日志不含 URL/键值/邮箱/数字，跳过对应正则可明显降低每日志开销。
+            if (out.contains("http", ignoreCase = true)) out = redactUrls(out)
+            if (out.indexOf('=') >= 0 || out.indexOf(':') >= 0) {
+                out = COOKIE_RE.replace(out) { m -> m.groupValues[1] + MASK }
+                out = redactKeyValues(out, TOKEN_KEY_RE) { MASK }
+                out = redactKeyValues(out, SECRET_KEY_RE) { MASK }
+                out = redactKeyValues(out, ID_KEY_RE, ::maskId)
+                out = redactKeyValues(out, NAME_KEY_RE, ::maskName)
             }
-            out = ID_CARD_RE.replace(out) { m -> maskIdCard(m.groupValues[1]) }
-            out = PHONE_RE.replace(out) { m -> maskPhone(m.groupValues[1]) }
-            out = LONG_DIGITS_RE.replace(out) { m -> maskId(m.groupValues[1]) }
+            if (out.indexOf(' ') >= 0) {
+                out = AUTH_SCHEME_RE.replace(out) { m -> m.groupValues[1] + " $MASK" }
+            }
+            if (out.indexOf('@') >= 0) {
+                out = EMAIL_RE.replace(out) { m ->
+                    val local = m.groupValues[1]
+                    val prefix = if (local.length <= 2) local.take(1) else local.take(2)
+                    "$prefix$MASK@${m.groupValues[2]}"
+                }
+            }
+            if (out.any { it in '0'..'9' }) {
+                out = ID_CARD_RE.replace(out) { m -> maskIdCard(m.groupValues[1]) }
+                out = PHONE_RE.replace(out) { m -> maskPhone(m.groupValues[1]) }
+                if (out.length >= 8) {
+                    out = LONG_DIGITS_RE.replace(out) { m -> maskId(m.groupValues[1]) }
+                }
+            }
             out
         } catch (_: Throwable) {
             // 极端情况下宁可返回原文本也不让日志调用崩溃；正常不会走到这里

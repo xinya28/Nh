@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -99,6 +100,7 @@ import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.LocalBarCollapsedRailObstruction
 import io.github.xinya28.Nh.ui.util.LocalPopupMenuBackdrop
 import io.github.xinya28.Nh.ui.util.LocalRailTitleAlpha
+import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.LocalTopLayer
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -425,15 +427,29 @@ private fun HomeShell(
     // 避免 HorizontalPager 在滑动首帧现场组合目标页造成 100ms+ 长帧。
     // beyondViewportPageCount 从 0 逐步提升到最后一页，保持每步只组合一页，且不拖慢冷启动首帧。
     var warmPages by remember { mutableIntStateOf(0) }
+    val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
     LaunchedEffect(destinations.size) {
         if (destinations.size <= 1) return@LaunchedEffect
-        delay(350)
+        // 等冷启动首帧与首屏稳定后再开始预热，避免和用户刚启动就切 Tab 的动画撞车。
+        delay(900)
         while (warmPages < destinations.size - 1) {
+            // 用户正在滑动/切页或程序化切页动画期间暂停推进，直到页面停稳。
+            while (pagerState.isScrollInProgress || mainState.isNavigating) {
+                delay(120)
+            }
+            // 连续两帧间隔明显超过正常 vsync（约 20ms）说明主线程正吃紧，先让出再重试。
+            val frame1 = withFrameNanos { it }
+            val frame2 = withFrameNanos { it }
+            if (frame2 - frame1 > 20_000_000L) {
+                delay(200)
+                continue
+            }
+            if (pagerState.isScrollInProgress || mainState.isNavigating) continue
             warmPages += 1
-            delay(220)
+            // 每推进一页至少间隔 450ms，给组合/measure/绘制留出余量。
+            delay(450)
         }
     }
-    val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { mainState.syncPage() }
@@ -532,28 +548,37 @@ private fun HomeShell(
         val boxMaxWidth = maxWidth
         @Suppress("UNUSED_VARIABLE")
         val showRail = false
-        val glassRail = themeState.blurMode == BlurMode.Progressive
-        val glassRailState = rememberGlassNavigationRailState(initialExpanded = !themeState.glassRailCollapsed)
+        val glassRail = showRail && themeState.blurMode == BlurMode.Progressive
+        // showRail=false 时彻底跳过侧栏状态机、动画与 prefs 写回，避免启动期无意义的组合与磁盘写入。
+        val glassRailState = if (showRail) {
+            rememberGlassNavigationRailState(initialExpanded = !themeState.glassRailCollapsed)
+        } else null
         val basicRailExpanded = !themeState.basicRailCollapsed
-        val basicRailState = rememberNavigationRailState(
-            initialValue = if (basicRailExpanded) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
-        )
-        LaunchedEffect(glassRailState) {
-            snapshotFlow { glassRailState.expanded }.collect { themeState.setGlassRailExpanded(it) }
-        }
-        LaunchedEffect(basicRailExpanded) {
-            if (basicRailState.isExpanded != basicRailExpanded) {
-                if (basicRailExpanded) basicRailState.expand() else basicRailState.collapse()
+        val basicRailState = if (showRail) {
+            rememberNavigationRailState(
+                initialValue = if (basicRailExpanded) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
+            )
+        } else null
+        if (showRail) {
+            LaunchedEffect(glassRailState) {
+                snapshotFlow { glassRailState?.expanded ?: false }.collect { themeState.setGlassRailExpanded(it) }
+            }
+            LaunchedEffect(basicRailExpanded) {
+                if (basicRailState != null && basicRailState.isExpanded != basicRailExpanded) {
+                    if (basicRailExpanded) basicRailState.expand() else basicRailState.collapse()
+                }
+            }
+            LaunchedEffect(basicRailState) {
+                snapshotFlow { basicRailState?.isExpanded ?: false }.collect { themeState.setBasicRailExpanded(it) }
             }
         }
-        LaunchedEffect(basicRailState) {
-            snapshotFlow { basicRailState.isExpanded }.collect { themeState.setBasicRailExpanded(it) }
-        }
-        val basicRailProgress = animateFloatAsState(
-            targetValue = if (basicRailState.isExpanded) 1f else 0f,
-            animationSpec = folmeSpring(damping = 1f, response = 0.35f, visibilityThreshold = 0.001f),
-            label = "basicRailProgress",
-        )
+        val basicRailProgress = if (showRail) {
+            animateFloatAsState(
+                targetValue = if (basicRailState?.isExpanded == true) 1f else 0f,
+                animationSpec = folmeSpring(damping = 1f, response = 0.35f, visibilityThreshold = 0.001f),
+                label = "basicRailProgress",
+            )
+        } else null
         val railBackdrop = rememberBlurBackdrop(enableBlur && showRail)
         val expandedRailInset: Dp = when {
             !showRail -> 0.dp
@@ -574,12 +599,14 @@ private fun HomeShell(
             layout(constraints.maxWidth, placeable.height) { placeable.place(inset, 0) }
         }
         val liveRailInsetModifier: Modifier = remember(showRail, glassRail, basicRailExpanded, basicRailState, basicRailProgress, glassRailState, railDensity) {
-            if (!showRail) Modifier else railInsetLayout { if (glassRail) glassRailState.progress else basicRailProgress.value }
+            if (!showRail) Modifier else railInsetLayout {
+                if (glassRail) glassRailState?.progress ?: 0f else basicRailProgress?.value ?: 0f
+            }
         }
         val settledRailInsetModifier: Modifier = remember(showRail, glassRail, basicRailExpanded, glassRailState, railDensity) {
             if (!showRail) Modifier else railInsetLayout {
                 if (glassRail) {
-                    if (glassRailState.expanded) 1f else 0f
+                    if (glassRailState?.expanded == true) 1f else 0f
                 } else {
                     if (basicRailExpanded) 1f else 0f
                 }
@@ -597,15 +624,17 @@ private fun HomeShell(
         val hideBottomBar = componentSubPageActive || electricPickerOpen
         val componentsBottomPadding = if (componentSubPageActive) componentSubPageBottomPadding else navInnerPadding
         val railTitleAlpha: () -> Float = remember(showRail, glassRail, glassRailState) {
-            if (showRail && glassRail) {
-                { glassRailState.progress }
+            val state = glassRailState
+            if (showRail && glassRail && state != null) {
+                { state.progress }
             } else {
                 { 1f }
             }
         }
         val railObstruction: () -> Dp = remember(showRail, glassRail, glassRailState) {
-            if (showRail && glassRail) {
-                { 56.dp * (1f - glassRailState.progress) }
+            val state = glassRailState
+            if (showRail && glassRail && state != null) {
+                { 56.dp * (1f - state.progress) }
             } else {
                 { 0.dp }
             }
@@ -627,6 +656,7 @@ private fun HomeShell(
                     containerColor = MiuixTheme.colorScheme.surface,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { _ ->
+                    CompositionLocalProvider(LocalRootBackdrop provides if (!showRail) backdrop else null) {
                     PagerScrollSemanticsGate(
                         pagerState = pagerState,
                         mainState = mainState,
@@ -635,8 +665,7 @@ private fun HomeShell(
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .then(if (!showRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+                                .fillMaxSize(),
                             beyondViewportPageCount = warmPages,
                             overscrollEffect = null,
                             flingBehavior = PagerDefaults.flingBehavior(
@@ -719,6 +748,7 @@ private fun HomeShell(
                             }
                         }
                     }
+                    }
                 }
 
                 // 顶栏覆盖层：位于内容 layerBackdrop 录制范围之外，按 Pager 偏移随页滑动。
@@ -739,26 +769,30 @@ private fun HomeShell(
                 if (!hideBottomBar) {
                     if (showRail) {
                         if (glassRail) {
-                            MiuixGlassNavigationRail(
-                                mainState = mainState,
-                                backdrop = railSampleBackdrop,
-                                destinations = destinations,
-                                state = glassRailState,
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .fillMaxHeight(),
-                            )
+                            glassRailState?.let { state ->
+                                MiuixGlassNavigationRail(
+                                    mainState = mainState,
+                                    backdrop = railSampleBackdrop,
+                                    destinations = destinations,
+                                    state = state,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .fillMaxHeight(),
+                                )
+                            }
                         } else {
-                            MiuixBasicNavigationRail(
-                                mainState = mainState,
-                                destinations = destinations,
-                                state = basicRailState,
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .fillMaxHeight(),
-                                containerColor = if (themeState.blurMode == BlurMode.Gaussian) Color.Transparent else MiuixTheme.colorScheme.surface,
-                                blurBackdrop = if (themeState.blurMode == BlurMode.Gaussian) railSampleBackdrop else null,
-                            )
+                            basicRailState?.let { state ->
+                                MiuixBasicNavigationRail(
+                                    mainState = mainState,
+                                    destinations = destinations,
+                                    state = state,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .fillMaxHeight(),
+                                    containerColor = if (themeState.blurMode == BlurMode.Gaussian) Color.Transparent else MiuixTheme.colorScheme.surface,
+                                    blurBackdrop = if (themeState.blurMode == BlurMode.Gaussian) railSampleBackdrop else null,
+                                )
+                            }
                         }
                     }
                 }

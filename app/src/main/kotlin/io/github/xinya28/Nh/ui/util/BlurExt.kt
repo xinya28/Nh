@@ -34,6 +34,15 @@ import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.material.isRenderEffectSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/**
+ * 主壳根 backdrop：由 MainPage 向 Pager 子树下发，主 Tab 页优先复用它作为顶栏/页内模糊采样源，
+ * 避免页面各自创建整屏录制层造成双层 FBO 重复录制。二级页/独立页上下文没有根 backdrop 时仍回退本地录制。
+ *
+ * 注意：采样源所在的 layerBackdrop 录制范围不能包含消费该 backdrop 的模糊顶栏（否则会自采样被跳过或递归）。
+ * 主 Tab 页只在自己的内容 Box（顶栏之外）上按活跃状态挂载根 backdrop 录制。
+ */
+val LocalRootBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
 @Composable
 fun rememberBlurBackdrop(enableBlur: Boolean): LayerBackdrop? {
     if (!enableBlur || !isRenderEffectSupported()) return null

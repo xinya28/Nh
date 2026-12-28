@@ -209,6 +209,8 @@ class ScheduleController(context: Context) {
         foregroundKeepAliveJob?.cancel()
         foregroundKeepAliveJob = scope.launch {
             AppLogger.i("Schedule", "前台会话保活启动")
+            // 启动首帧附近先让出，避免首轮 loadState/状态写回与冷启动/首屏绘制抢占主线程。
+            delay(FOREGROUND_KEEPALIVE_FIRST_DELAY_MS)
             while (isActive) {
                 try {
                     foregroundKeepAliveTick()
@@ -620,6 +622,7 @@ class ScheduleController(context: Context) {
 
         /** 前台保活检查周期（秒级检查，是否真正探测由间隔决定）。 */
         private const val FOREGROUND_KEEPALIVE_TICK_MS = 60_000L
+        private const val FOREGROUND_KEEPALIVE_FIRST_DELAY_MS = 2_500L
 
         @Volatile
         private var instance: ScheduleController? = null

@@ -98,10 +98,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -114,6 +117,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 
 /** 首页自动刷新：定时检查各数据源是否过期（校园卡 10 分钟内不重复请求；电费 6 小时；课表 12 小时）。 */
@@ -390,12 +394,18 @@ fun DashboardScreen(
 
     val loggedIn = cardState.loggedIn || scheduleState.loggedIn
     val scheduleExpired = scheduleConfigured && scheduleState.sessionExpired
-    val casUser = remember(loggedIn, cardState.studentId, scheduleState.loggedIn) {
-        authStore.casUser().ifBlank { cardStore.studentId() }
+    // casUser 可能走 Keystore 解密：首帧先用明文 studentId 占位，IO 线程异步补齐，避免组合期阻塞主线程。
+    var casUser by remember { mutableStateOf(cardStore.studentId()) }
+    LaunchedEffect(loggedIn, cardState.studentId, scheduleState.loggedIn) {
+        casUser = withContext(Dispatchers.IO) {
+            authStore.casUser().ifBlank { cardStore.studentId() }
+        }
     }
 
     // 低开销时钟：仅两个时间相关小卡在各自叶子通过 derivedStateOf 读取，每 15 秒刷新当前课程/水码过期状态
     val screenActiveState = LocalScreenActive.current
+    val rootBackdrop = LocalRootBackdrop.current
+    val recordBackdrop = if (rootBackdrop != null && screenActiveState.value) rootBackdrop else null
     val ticker = rememberTickerMillis(15_000L) { screenActiveState.value }
 
     // 电费缓存变化（电费页刷新 / 小组件刷新 / 首页自动刷新）时即时重读
@@ -570,7 +580,12 @@ fun DashboardScreen(
     val openAbout: () -> Unit = remember { { latestOpenAbout.value() } }
     val openWater: () -> Unit = remember { { latestOpenWater.value() } }
 
-    Box(modifier = Modifier.fillMaxSize().background(surfaceColor)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surfaceColor)
+            .then(if (recordBackdrop != null) Modifier.layerBackdrop(recordBackdrop) else Modifier),
+    ) {
         // 前景层：承载右滑手势识别；命中水平右滑后消费事件，阻止外层 HorizontalPager 抢走手势。
         Box(
             modifier = Modifier

@@ -71,6 +71,9 @@ object AppLogger {
     @Volatile
     private var configured = false
 
+    @Volatile
+    private var levelRevision = 0L
+
     private val ioExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "NNUHelper-LogIo").apply { isDaemon = true }
     }
@@ -80,10 +83,17 @@ object AppLogger {
     fun configure(context: Context) {
         val app = context.applicationContext
         appContext = app
-        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        level = Level.fromKey(prefs.getString(KEY_LEVEL, Level.INFO.key))
         if (!configured) {
             configured = true
+            // 日志等级读取延后到 IO 线程，避免冷启动主线程同步读 SharedPreferences；默认先 INFO。
+            val revision = levelRevision
+            ioExecutor.execute {
+                runCatching {
+                    val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    val loaded = Level.fromKey(prefs.getString(KEY_LEVEL, Level.INFO.key))
+                    if (levelRevision == revision) level = loaded
+                }
+            }
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
                 runCatching {
@@ -101,6 +111,7 @@ object AppLogger {
     fun currentLevel(): Level = level
 
     fun setLevel(context: Context, newLevel: Level) {
+        levelRevision++
         level = newLevel
         appContext = context.applicationContext
         context.applicationContext

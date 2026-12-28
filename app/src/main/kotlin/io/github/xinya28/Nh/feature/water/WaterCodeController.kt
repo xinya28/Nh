@@ -106,7 +106,7 @@ object WaterCodeController {
                 )
             }
         }
-        syncConfigured()
+        // syncConfigured 会 resolve 配置，移到 IO scope 内执行（collect 初次发射即同步一次），避免 onStart 阻塞主线程。
         if (configJob?.isActive != true) {
             configJob = scope.launch {
                 ApiConfigStore.state.collect {

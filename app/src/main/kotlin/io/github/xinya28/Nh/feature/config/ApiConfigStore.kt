@@ -369,12 +369,30 @@ object ApiConfigStore {
     @Volatile
     private var prefs: SharedPreferences? = null
 
-    /** 绑定 Context 并首次加载；重复调用无副作用。 */
+    private val configLock = Any()
+
+    private val loadExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "NNUHelper-ConfigLoad").apply { isDaemon = true }
+    }
+
+    /**
+     * 绑定 Context 并异步加载配置：同步阶段只取 SharedPreferences 句柄并提交后台加载任务，
+     * migrateSecrets / Keystore 解密 / JSON 解析与迁移都在后台线程完成，完成后更新 StateFlow 驱动 UI。
+     * 重复调用幂等。加载与 [mutate] 共用 [configLock] 串行化，保证加载完成不会覆盖加载期间用户已做的修改。
+     */
     @Synchronized
     fun bind(context: Context) {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = p
+        loadExecutor.execute {
+            synchronized(configLock) {
+                runCatching { loadBlocking(p) }
+            }
+        }
+    }
+
+    private fun loadBlocking(p: SharedPreferences) {
         p.migrateSecrets(KEY_JSON)
         val raw = p.getSecretString(KEY_JSON, null)
         if (!raw.isNullOrBlank()) {
@@ -493,8 +511,10 @@ object ApiConfigStore {
     fun current(): ApiConfig = _state.value
 
     private fun mutate(next: ApiConfig) {
-        _state.value = next
-        prefs?.edit()?.putSecretString(KEY_JSON, toJson(next).toString())?.apply()
+        synchronized(configLock) {
+            _state.value = next
+            prefs?.edit()?.putSecretString(KEY_JSON, toJson(next).toString())?.apply()
+        }
     }
 
     fun update(transform: (ApiConfig) -> ApiConfig) = mutate(transform(current()))
@@ -591,8 +611,10 @@ object ApiConfigStore {
     }
 
     fun resetAll() {
-        prefs?.edit()?.putBoolean(KEY_NNU_AUTO_APPLIED, true)?.apply()
-        mutate(ApiConfig())
+        synchronized(configLock) {
+            prefs?.edit()?.putBoolean(KEY_NNU_AUTO_APPLIED, true)?.apply()
+            mutate(ApiConfig())
+        }
     }
 
     // ---- JSON 编解码 ----
