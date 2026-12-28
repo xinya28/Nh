@@ -6,6 +6,8 @@
     <string name="card_api_not_configured_desc">No NNU campus card API configuration was found. Reinstall the app or clear app data and try again.</string>
     <string name="card_api_path_missing">The campus card API path is not configured</string>
     <string name="card_campus_code">Campus code</string>
+    <string name="card_qr_expand_hint">Tap to show campus code</string>
+    <string name="card_qr_collapse_hint">Tap to hide campus code</string>
     <string name="card_loading_info">Loading campus card info…</string>
     <string name="card_qr_loading">Loading campus code…</string>
     <string name="card_qr_refresh_every_minute">Refreshes every minute</string>

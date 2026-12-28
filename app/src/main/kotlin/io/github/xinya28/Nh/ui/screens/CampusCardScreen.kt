@@ -1,8 +1,15 @@
 package io.github.xinya28.Nh.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,11 +33,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.SecureScreenWhenSettled
 import io.github.xinya28.Nh.ui.util.rememberSettledOnPage
@@ -49,6 +59,8 @@ import io.github.xinya28.Nh.ui.component.ListLoadingIndicator
 import io.github.xinya28.Nh.ui.component.MiuixSettingsCard
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
 import io.github.xinya28.Nh.ui.util.AppStrings
+import io.github.xinya28.Nh.ui.util.CardClickLock
+import io.github.xinya28.Nh.ui.util.LocalCardClickLock
 import io.github.xinya28.Nh.ui.util.RotatingRefreshIcon
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
@@ -65,9 +77,14 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import top.yukonga.miuix.kmp.basic.Button as Button
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton as TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -103,15 +120,20 @@ fun CampusCardScreen(
     val scope = rememberCoroutineScope()
     val state = controller.state
     var showAuth by remember { mutableStateOf(false) }
+    // 校园码区块默认折叠；状态提升到页面层级保存，避免 LazyColumn 回收 item 时丢失。
+    // 组件 Tab 切换分段时 ComponentsScreen 的 when(selected) 会销毁本页组合，
+    // 因此同时用进程内记忆兜底，回到校园卡分段时保持展开/收起状态。
+    var qrExpanded by rememberSaveable { mutableStateOf(CampusQrFoldMemory.expanded) }
 
-    // 仅当已配置、已登录且真正停在校园卡页时才轮询二维码：
-    // 进入/回到前台立即刷新，离页、切后台或 Pager 滚动途中自动取消。
+    // 仅当已配置、已登录、真正停在校园卡页且校园码区块展开时才轮询二维码：
+    // 展开/回到前台立即刷新，收起、离页、切后台或 Pager 滚动途中自动取消。
     CampusSettledEffects(
         controller = controller,
         configured = configured,
         loggedIn = state.loggedIn,
         pagerState = pagerState,
         pagerPage = pagerPage,
+        qrExpanded = qrExpanded,
     )
 
     if (!configured) {
@@ -162,8 +184,20 @@ fun CampusCardScreen(
     ) {
         if (state.loggedIn) {
             item(key = "qr") {
-                MiuixSettingsGroup(title = stringResource(R.string.card_campus_code)) {
-                    CampusQrSection(controller = controller)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 6.dp, bottom = 12.dp),
+                ) {
+                    CampusQrFoldSection(
+                        controller = controller,
+                        expanded = qrExpanded,
+                        onExpandedChange = {
+                            qrExpanded = it
+                            CampusQrFoldMemory.expanded = it
+                        },
+                    )
                 }
             }
             if (state.loading) {
@@ -327,6 +361,7 @@ private fun CampusSettledEffects(
     loggedIn: Boolean,
     pagerState: PagerState?,
     pagerPage: Int,
+    qrExpanded: Boolean,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val settled by rememberSettledOnPage(pagerState, pagerPage)
@@ -335,14 +370,77 @@ private fun CampusSettledEffects(
         controller.refreshConfig()
         if (configured) controller.start()
     }
-    LaunchedEffect(configured, loggedIn, settled, lifecycleOwner) {
-        if (!configured || !loggedIn || !settled) return@LaunchedEffect
-        // 仅在前台 STARTED 且已登录时轮询；进入 / 回到前台立即刷新，离页或切后台自动取消。
+    LaunchedEffect(configured, loggedIn, settled, qrExpanded, lifecycleOwner) {
+        if (!configured || !loggedIn || !settled || !qrExpanded) return@LaunchedEffect
+        // 仅在前台 STARTED、已登录且校园码区块展开时轮询；
+        // 展开时立即强制刷新一次（绕过 10s 节流），之后每分钟刷新，收起或离页自动取消。
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            controller.refreshQr(force = true)
             while (true) {
-                controller.refreshQr()
                 delay(60_000L)
+                controller.refreshQr()
             }
+        }
+    }
+}
+
+/** 进程内记住校园码折叠状态，供分段切换销毁页面组合后恢复；进程重启后回到默认折叠。 */
+private object CampusQrFoldMemory {
+    var expanded: Boolean = false
+}
+
+/**
+ * 校园码折叠区块：标题行样式与设置页 FoldablePreferenceSection 一致
+ * （BasicComponent + 旋转 chevron + AnimatedVisibility 弹簧展开），
+ * 但展开状态由页面层级持有，便于轮询副作用据此开关。
+ */
+@Composable
+private fun CampusQrFoldSection(
+    controller: CardController,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+) {
+    val clickLock = LocalCardClickLock.current
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "campusQrFoldArrow",
+    )
+    BasicComponent(
+        title = stringResource(R.string.card_campus_code),
+        summary = stringResource(
+            if (expanded) R.string.card_qr_collapse_hint else R.string.card_qr_expand_hint,
+        ),
+        endActions = {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                contentDescription = if (expanded) stringResource(R.string.stg_collapse) else stringResource(R.string.stg_expand),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = arrowRotation },
+            )
+        },
+        onClick = {
+            if (clickLock.tryAcquire(CardClickLock.ExpandWindowMillis)) {
+                onExpandedChange(!expanded)
+            }
+        },
+    )
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically(
+            animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold),
+            expandFrom = Alignment.Top,
+        ) + fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
+        exit = shrinkVertically(
+            animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium, IntSize.VisibilityThreshold),
+            shrinkTowards = Alignment.Top,
+        ) + fadeOut(spring(stiffness = Spring.StiffnessMedium)),
+    ) {
+        Column {
+            CampusQrSection(controller = controller)
         }
     }
 }

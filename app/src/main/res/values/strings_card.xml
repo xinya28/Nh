@@ -6,6 +6,8 @@
     <string name="card_api_not_configured_desc">未找到南师大校园卡接口配置，请重新安装应用或清除应用数据后重试。</string>
     <string name="card_api_path_missing">校园卡接口路径缺少配置</string>
     <string name="card_campus_code">校园码</string>
+    <string name="card_qr_expand_hint">点击展开查看校园码</string>
+    <string name="card_qr_collapse_hint">点击收起校园码</string>
     <string name="card_loading_info">正在加载校园卡信息…</string>
     <string name="card_qr_loading">正在加载校园码…</string>
     <string name="card_qr_refresh_every_minute">每分钟刷新一次</string>
