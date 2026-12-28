@@ -108,6 +108,8 @@ class CardStore(context: Context) {
             .putString(KEY_CACHE_BALANCE_RAW, snapshot.balanceRaw)
             .putBoolean(KEY_CACHE_HAS_WALLET, snapshot.hasWallet)
             .putLong(KEY_CACHE_UPDATED_MS, snapshot.lastUpdatedMs ?: System.currentTimeMillis())
+            // 刷新成功说明当前 token 仍然有效：同步明文会话标记，下次冷启动首帧即可直接展示该缓存余额。
+            .putBoolean(KEY_HAS_SESSION, true)
             .apply()
     }
 
