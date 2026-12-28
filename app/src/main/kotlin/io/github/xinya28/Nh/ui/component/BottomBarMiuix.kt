@@ -100,10 +100,11 @@ class MainPagerState(
         navJob = coroutineScope.launch {
             val myJob = coroutineContext.job
             try {
-                // 与 miuix example 同口径：一条作用于像素距离的弹簧，距离只影响时长。
-                // 不再对多页跳转做「瞬跳 + 滑入」的特例：那样会把目标页首帧组合、
-                // 以及一条与指示器不同曲率的时间线叠在点击帧里。
-                if (animatePageChanges) {
+                val from = pagerState.currentPage
+                // 跨多个 Tab（距离 > 1）直接瞬切到目标页：不滑过、不绘制任何中间页，
+                // 中间页不会进入视口，省去逐帧 measure/layout/draw、背景录制与副作用激活；
+                // 相邻 Tab（距离 ≤ 1）仍保留弹簧滑动。
+                if (animatePageChanges && kotlin.math.abs(targetIndex - from) <= 1) {
                     pagerState.springAnimateToPage(targetIndex)
                 } else {
                     pagerState.scrollToPage(targetIndex)
