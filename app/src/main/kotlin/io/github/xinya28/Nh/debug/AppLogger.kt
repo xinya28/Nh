@@ -141,12 +141,13 @@ object AppLogger {
             Level.ERROR -> android.util.Log.ERROR
             Level.OFF -> android.util.Log.INFO
         }
-        if (level != Level.OFF) {
-            runCatching { android.util.Log.println(androidPriority, tag, msg) }
-        }
         if (level.priority < this.level.priority || this.level == Level.OFF) return 0
         val raw = if (tr != null) "$msg\n${tr.stackTraceToString()}" else msg
         val text = LogRedactor.redact(raw)
+        // logcat 只输出脱敏文本；release 仅保留 WARN 及以上，降低敏感日志外泄面。
+        if (level != Level.OFF && (BuildConfig.DEBUG || level.priority >= Level.WARN.priority)) {
+            runCatching { android.util.Log.println(androidPriority, tag, text) }
+        }
         val entry = Entry(System.currentTimeMillis(), level, tag, text)
         synchronized(lock) {
             if (buffer.size >= MAX_BUFFER) buffer.removeFirst()

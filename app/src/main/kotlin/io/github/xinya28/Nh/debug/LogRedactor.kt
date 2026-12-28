@@ -130,7 +130,9 @@ object LogRedactor {
         val baseEnd = listOf(hashIdx, queryIdx).filter { it >= 0 }.minOrNull() ?: raw.length
         val base = raw.substring(0, baseEnd)
         val host = base.substringAfter("://", "").substringBefore('/').substringBefore(':').lowercase()
-        val isCampusHost = host == "nnu.edu.cn" || host.endsWith(".nnu.edu.cn")
+        val isCampusHost = host == "nnu.edu.cn" || host.endsWith(".nnu.edu.cn") ||
+            host == "njnu.edu.cn" || host.endsWith(".njnu.edu.cn") ||
+            host == "202.119.107.126"
         val query = if (queryIdx >= 0) {
             val end = if (hashIdx > queryIdx) hashIdx else raw.length
             raw.substring(queryIdx + 1, end)

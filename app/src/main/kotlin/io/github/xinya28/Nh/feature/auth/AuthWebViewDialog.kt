@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Message
+import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.debug.AppLogger as Log
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
@@ -158,6 +159,61 @@ private fun standardUserAgent(context: Context, configured: String): String {
 }
 
 private fun hostOf(url: String): String = runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
+@Suppress("DEPRECATION")
+private fun applySecureWebSettings(webView: WebView, userAgent: String) {
+    webView.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        databaseEnabled = true
+        allowFileAccess = false
+        allowContentAccess = false
+        allowFileAccessFromFileURLs = false
+        allowUniversalAccessFromFileURLs = false
+        setSupportMultipleWindows(false)
+        javaScriptCanOpenWindowsAutomatically = false
+        useWideViewPort = true
+        loadWithOverviewMode = true
+        builtInZoomControls = true
+        displayZoomControls = false
+        // 学校认证页可能包含 HTTP 资源；兼容模式会拦截不安全的主动混合内容，同时避免直接破坏登录。
+        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        mediaPlaybackRequiresUserGesture = false
+        if (userAgent.isNotBlank()) userAgentString = userAgent
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            safeBrowsingEnabled = true
+        }
+    }
+}
+
+private fun configurePopupWebView(main: WebView, popup: WebView, onForward: (String) -> Unit) {
+    applySecureWebSettings(popup, main.settings.userAgentString.orEmpty())
+    CookieManager.getInstance().setAcceptCookie(true)
+    CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
+    popup.webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(pv: WebView, request: WebResourceRequest): Boolean {
+            return handle(pv, request.url.toString())
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun shouldOverrideUrlLoading(pv: WebView, url: String): Boolean = handle(pv, url)
+
+        private fun handle(pv: WebView, url: String): Boolean {
+            val scheme = runCatching { Uri.parse(url).scheme }.getOrNull()?.lowercase()
+            val allowed = scheme == "http" || scheme == "https" || scheme == "about"
+            if (allowed) {
+                onForward(url)
+            }
+            pv.destroy()
+            return true
+        }
+
+        override fun onReceivedSslError(v: WebView, handler: SslErrorHandler, error: SslError) {
+            handler.cancel()
+            v.destroy()
+        }
+    }
+}
+
 
 /**
  * 统一身份认证登录入口（加载学校真实身份认证页，不提供自绘账号密码表单）。
@@ -307,18 +363,6 @@ private fun UnifiedAuthWebViewDialogImpl(
           }catch(e){return '';}
         })()
         """.trimIndent()
-    }
-
-    fun logDiag(wv: WebView) {
-        wv.evaluateJavascript(probeScript) { raw ->
-            val text = runCatching { JSONTokener(raw).nextValue() as? String ?: "" }.getOrDefault("")
-            // 脱敏 href 中的 query（可能含 ticket），再截断记录。
-            val safe = text.replace(
-                Regex("\"href\":\"[^\"]*\""),
-                "\"href\":\"…\"",
-            )
-            Log.i(TAG, "diag ${safe.take(300)}")
-        }
     }
 
     fun applyLayoutFix(wv: WebView) {
@@ -614,22 +658,13 @@ private fun UnifiedAuthWebViewDialogImpl(
                             modifier = Modifier.fillMaxSize(),
                             factory = { ctx ->
                                 val appCtx = ctx.applicationContext
-                                WebView.setWebContentsDebuggingEnabled(true)
+                                if (BuildConfig.DEBUG) {
+                                    WebView.setWebContentsDebuggingEnabled(true)
+                                }
                                 WebView(appCtx).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.databaseEnabled = true
-                                    settings.allowFileAccess = false
-                                    settings.allowContentAccess = false
+                                    applySecureWebSettings(this, standardUserAgent(appCtx, endpoints.userAgent))
                                     settings.setSupportMultipleWindows(true)
                                     settings.javaScriptCanOpenWindowsAutomatically = true
-                                    settings.useWideViewPort = true
-                                    settings.loadWithOverviewMode = true
-                                    settings.builtInZoomControls = true
-                                    settings.displayZoomControls = false
-                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                                    settings.mediaPlaybackRequiresUserGesture = false
-                                    settings.userAgentString = standardUserAgent(appCtx, endpoints.userAgent)
                                     CookieManager.getInstance().setAcceptCookie(true)
                                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                                     setBackgroundColor(android.graphics.Color.WHITE)
@@ -684,11 +719,9 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             progress = 100
                                             Log.i(TAG, "onPageFinished ${sanitizeUrl(url)}")
                                             applyLayoutFix(v)
-                                            logDiag(v)
                                             for (delayMs in longArrayOf(300L, 1000L, 2500L)) {
                                                 v.postDelayed({ applyLayoutFix(v) }, delayMs)
                                             }
-                                            v.postDelayed({ logDiag(v) }, 3000)
                                             if (mode == AuthWebMode.Schedule ||
                                                 (mode == AuthWebMode.Combined && combinedStage == 1)
                                             ) {
@@ -707,7 +740,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             super.onReceivedError(v, request, error)
                                             if (request.isForMainFrame) {
                                                 val desc = error.description?.toString().orEmpty()
-                                                Log.w(TAG, "onReceivedError ${request.url} $desc")
+                                                Log.w(TAG, "onReceivedError ${sanitizeUrl(request.url.toString())} $desc")
                                                 showError(AppStrings.get(R.string.auth_error_load_failed, desc.ifBlank { AppStrings.get(R.string.auth_error_network) }))
                                             }
                                         }
@@ -717,7 +750,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             handler: SslErrorHandler,
                                             error: SslError,
                                         ) {
-                                            Log.w(TAG, "onReceivedSslError ${error.url} ${error.primaryError}")
+                                            Log.w(TAG, "onReceivedSslError ${sanitizeUrl(error.url)} ${error.primaryError}")
                                             handler.cancel()
                                             showError(AppStrings.get(R.string.auth_error_ssl))
                                         }
@@ -725,9 +758,10 @@ private fun UnifiedAuthWebViewDialogImpl(
 
                                     webChromeClient = object : WebChromeClient() {
                                         override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
+                                            // 页面 console 可能输出账号/密码/token，只记录级别与脱敏来源，不记录正文。
                                             Log.w(
                                                 TAG,
-                                                "console[${msg.messageLevel()}] ${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})",
+                                                "console[${msg.messageLevel()}] ${sanitizeUrl(msg.sourceId())}:${msg.lineNumber()}",
                                             )
                                             return true
                                         }
@@ -748,7 +782,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             message: String?,
                                             result: android.webkit.JsResult?,
                                         ): Boolean {
-                                            Log.i(TAG, "jsAlert $message")
+                                            Log.i(TAG, "jsAlert url=${sanitizeUrl(url)}")
                                             return false
                                         }
 
@@ -758,7 +792,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             message: String?,
                                             result: android.webkit.JsResult?,
                                         ): Boolean {
-                                            Log.i(TAG, "jsConfirm $message")
+                                            Log.i(TAG, "jsConfirm url=${sanitizeUrl(url)}")
                                             return false
                                         }
 
@@ -769,30 +803,15 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             resultMsg: Message?,
                                         ): Boolean {
                                             val main = v ?: return false
-                                            val popup = WebView(main.context)
-                                            popup.webViewClient = object : WebViewClient() {
-                                                override fun shouldOverrideUrlLoading(
-                                                    pv: WebView,
-                                                    request: WebResourceRequest,
-                                                ): Boolean {
-                                                    main.loadUrl(request.url.toString())
-                                                    pv.destroy()
-                                                    return true
-                                                }
-
-                                                @Deprecated("Deprecated in Java")
-                                                override fun shouldOverrideUrlLoading(pv: WebView, url: String): Boolean {
-                                                    main.loadUrl(url)
-                                                    pv.destroy()
-                                                    return true
-                                                }
-                                            }
+                                            val popup = WebView(main.context.applicationContext)
+                                            configurePopupWebView(main, popup) { url -> main.loadUrl(url) }
                                             val transport = resultMsg?.obj as? WebView.WebViewTransport
                                             if (transport != null) {
                                                 transport.webView = popup
                                                 resultMsg.sendToTarget()
                                                 return true
                                             }
+                                            popup.destroy()
                                             return false
                                         }
                                     }
