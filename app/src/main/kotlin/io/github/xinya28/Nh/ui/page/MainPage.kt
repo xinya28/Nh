@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -621,18 +623,6 @@ private fun HomeShell(
 ) {
     val destinations = remember { BottomBarDestination.visible() }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { destinations.size })
-    // 当前与视口相交的页位掩码（静止只含当前页，滑动时包含相邻页）。
-    // 读取 Pager 状态但只在位掩码变化时触发重组，滑动过程中每帧只是廉价位运算。
-    val topBarVisiblePages by remember(pagerState) {
-        derivedStateOf {
-            val current = pagerState.currentPage.coerceIn(0, pagerState.pageCount - 1)
-            val offset = pagerState.currentPageOffsetFraction
-            var mask = 1 shl current
-            if (offset > 0f) mask = mask or (1 shl (current + 1).coerceAtMost(pagerState.pageCount - 1))
-            if (offset < 0f) mask = mask or (1 shl (current - 1).coerceAtLeast(0))
-            mask
-        }
-    }
     val scope = rememberCoroutineScope()
     val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
 
@@ -670,6 +660,7 @@ private fun HomeShell(
         if (floatingBottomBarStyle != 0) 96.dp else 72.dp
 
     var electricPickerOpen by remember { mutableStateOf(false) }
+    val onPickerVisibilityChanged: (Boolean) -> Unit = remember { { electricPickerOpen = it } }
     var miuixTopHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val pageTopPadding = with(density) { miuixTopHeightPx.toDp() }
@@ -677,6 +668,19 @@ private fun HomeShell(
     val fallbackBackdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    // 稳定化的页面回调与高度回调，避免每次 HomeShell 重组都向子页面传新 lambda。
+    val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
+    val latestOnOpenApi by rememberUpdatedState(onOpenApi)
+    val latestOnOpenWater by rememberUpdatedState(onOpenWater)
+    val stableOnOpenSettings: () -> Unit = remember { { latestOnOpenSettings() } }
+    val stableOnOpenApi: () -> Unit = remember { { latestOnOpenApi() } }
+    val stableOnOpenWater: () -> Unit = remember { { latestOnOpenWater() } }
+    val openSchedule: () -> Unit = remember(mainState) { { mainState.animateToPage(1) } }
+    val openCampusCard: () -> Unit = remember(mainState) { { mainState.animateToPage(2) } }
+    val openElectricity: () -> Unit = remember(mainState) { { mainState.animateToPage(3) } }
+    val onExpandedHeight: (Int) -> Unit = remember {
+        { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val boxMaxWidth = maxWidth
@@ -782,7 +786,11 @@ private fun HomeShell(
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .then(if (pagerState.currentPage == page) liveRailInsetModifier else settledRailInsetModifier),
+                                    .then(
+                                        if (!showRail) Modifier
+                                        else if (pagerState.currentPage == page) liveRailInsetModifier
+                                        else settledRailInsetModifier,
+                                    ),
                             ) {
                                 when (destinations.getOrNull(page)) {
                                     BottomBarDestination.Home -> DashboardScreen(
@@ -790,18 +798,18 @@ private fun HomeShell(
                                         topContentPadding = pageTopPadding,
                                         bottomContentPadding = navInnerPadding,
                                         state = state,
-                                        onOpenSettings = onOpenSettings,
-                                        onOpenSchedule = { mainState.animateToPage(1) },
-                                        onOpenCampusCard = { mainState.animateToPage(2) },
-                                        onOpenElectricity = { mainState.animateToPage(3) },
-                                        onOpenApi = onOpenApi,
-                                        onOpenWater = onOpenWater,
+                                        onOpenSettings = stableOnOpenSettings,
+                                        onOpenSchedule = openSchedule,
+                                        onOpenCampusCard = openCampusCard,
+                                        onOpenElectricity = openElectricity,
+                                        onOpenApi = stableOnOpenApi,
+                                        onOpenWater = stableOnOpenWater,
                                     )
                                     BottomBarDestination.Schedule -> ScheduleScreen(
                                         scrollBehavior = null,
                                         topContentPadding = 0.dp,
                                         bottomContentPadding = navInnerPadding,
-                                        onOpenSettings = onOpenSettings,
+                                        onOpenSettings = stableOnOpenSettings,
                                     )
                                     BottomBarDestination.CampusCard -> CampusCardScreen(
                                         scrollBehavior = cardScrollBehavior,
@@ -812,7 +820,7 @@ private fun HomeShell(
                                         scrollBehavior = electricScrollBehavior,
                                         topContentPadding = pageTopPadding,
                                         bottomContentPadding = navInnerPadding,
-                                        onPickerVisibilityChanged = { electricPickerOpen = it },
+                                        onPickerVisibilityChanged = onPickerVisibilityChanged,
                                     )
                                     null -> Unit
                                 }
@@ -824,42 +832,19 @@ private fun HomeShell(
                 // 顶栏覆盖层：位于内容 layerBackdrop 录制范围之外，按 Pager 偏移随页滑动
                 if (!electricPickerOpen) {
                     val widthPx = with(density) { boxMaxWidth.toPx() }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .then(liveRailInsetModifier),
-                    ) {
-                        val onExpandedHeight: (Int) -> Unit = { h -> if (h > miuixTopHeightPx) miuixTopHeightPx = h }
-                        // 只为当前与视口相交的页组合顶栏：静止时仅 1 套 GlassTopAppBar/渐进模糊采样，
-                        // 滑动时相邻页进入视口即及时补上，避免不可见页常驻参与布局与合成。
-                        if ((topBarVisiblePages and (1 shl 0)) != 0) {
-                            MiuixTabTopBarSlot(
-                                page = 0, pagerState = pagerState, title = "NNU Helper",
-                                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                                barColor = barColor, scrollBehavior = homeScrollBehavior,
-                                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                            )
-                        }
-                        // 顶栏覆盖层与页面共用 liveRailInsetModifier：侧栏展开时整体右让，
-                        // 标题由 MilletTopAppBar 消费 LocalRailTitleAlpha 淡出，收起态胶囊遮挡由 GlassBars 处理。
-                        if ((topBarVisiblePages and (1 shl 2)) != 0) {
-                            MiuixTabTopBarSlot(
-                                page = 2, pagerState = pagerState, title = "校园卡",
-                                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                                barColor = barColor, scrollBehavior = cardScrollBehavior,
-                                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                            )
-                        }
-                        if ((topBarVisiblePages and (1 shl 3)) != 0) {
-                            MiuixTabTopBarSlot(
-                                page = 3, pagerState = pagerState, title = "电费",
-                                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
-                                barColor = barColor, scrollBehavior = electricScrollBehavior,
-                                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
-                            )
-                        }
-                    }
+                    TopBarOverlay(
+                        pagerState = pagerState,
+                        widthPx = widthPx,
+                        backdrop = backdrop,
+                        blurActive = blurActive,
+                        barColor = barColor,
+                        liveRailInsetModifier = liveRailInsetModifier,
+                        homeScrollBehavior = homeScrollBehavior,
+                        cardScrollBehavior = cardScrollBehavior,
+                        electricScrollBehavior = electricScrollBehavior,
+                        onOpenSettings = stableOnOpenSettings,
+                        onExpandedHeight = onExpandedHeight,
+                    )
                 }
 
                 if (!electricPickerOpen) {
@@ -897,6 +882,73 @@ private fun HomeShell(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 顶栏覆盖层：只在这里读取可见页位掩码，使掩码（滑动中相邻页进出）变化时
+ * 仅重组顶栏子树，不波及 HomeShell 内的 Pager 页面与底栏。
+ */
+@Composable
+private fun BoxScope.TopBarOverlay(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    widthPx: Float,
+    backdrop: LayerBackdrop?,
+    blurActive: Boolean,
+    barColor: Color,
+    liveRailInsetModifier: Modifier,
+    homeScrollBehavior: ScrollBehavior,
+    cardScrollBehavior: ScrollBehavior,
+    electricScrollBehavior: ScrollBehavior,
+    onOpenSettings: () -> Unit,
+    onExpandedHeight: (Int) -> Unit,
+) {
+    // 当前与视口相交的页位掩码（静止只含当前页，滑动时包含相邻页）。
+    // 读取 Pager 状态但只在位掩码变化时触发重组，滑动过程中每帧只是廉价位运算。
+    val topBarVisiblePages by remember(pagerState) {
+        derivedStateOf {
+            val current = pagerState.currentPage.coerceIn(0, pagerState.pageCount - 1)
+            val offset = pagerState.currentPageOffsetFraction
+            var mask = 1 shl current
+            if (offset > 0f) mask = mask or (1 shl (current + 1).coerceAtMost(pagerState.pageCount - 1))
+            if (offset < 0f) mask = mask or (1 shl (current - 1).coerceAtLeast(0))
+            mask
+        }
+    }
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .then(liveRailInsetModifier),
+    ) {
+        // 只为当前与视口相交的页组合顶栏：静止时仅 1 套 GlassTopAppBar/渐进模糊采样，
+        // 滑动时相邻页进入视口即及时补上，避免不可见页常驻参与布局与合成。
+        if ((topBarVisiblePages and (1 shl 0)) != 0) {
+            MiuixTabTopBarSlot(
+                page = 0, pagerState = pagerState, title = "NNU Helper",
+                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                barColor = barColor, scrollBehavior = homeScrollBehavior,
+                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+            )
+        }
+        // 顶栏覆盖层与页面共用 liveRailInsetModifier：侧栏展开时整体右让，
+        // 标题由 MilletTopAppBar 消费 LocalRailTitleAlpha 淡出，收起态胶囊遮挡由 GlassBars 处理。
+        if ((topBarVisiblePages and (1 shl 2)) != 0) {
+            MiuixTabTopBarSlot(
+                page = 2, pagerState = pagerState, title = "校园卡",
+                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                barColor = barColor, scrollBehavior = cardScrollBehavior,
+                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+            )
+        }
+        if ((topBarVisiblePages and (1 shl 3)) != 0) {
+            MiuixTabTopBarSlot(
+                page = 3, pagerState = pagerState, title = "电费",
+                pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
+                barColor = barColor, scrollBehavior = electricScrollBehavior,
+                onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
+            )
         }
     }
 }

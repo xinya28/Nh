@@ -127,22 +127,25 @@ fun MilletTopAppBar(
     val railTitleAlpha = LocalRailTitleAlpha.current
     val progressive = LocalEnableProgressiveBlur.current && backdrop != null && isRuntimeShaderSupported()
     val blurEnabled = LocalEnableBlur.current
-    val band: Brush = when {
-        // 该页不画顶栏背景：静止时任何模糊档位都不铺色带。
-        // 渐进式模糊下仍需自上而下的渐隐画刷——内容滚到顶栏下面时显现，
-        // 否则该页没有内容遮挡顶栏时的模糊。
-        bandless && !progressive -> SolidColor(Color.Transparent)
-        bandless -> GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface)
-        // 背景模糊关闭时不做任何模糊，但保留调用方传入的底色：
-        // 关于页用 color 的 alpha 做「滚过头部才上色」，若在这里强制 surface，
-        // 关闭模糊后顶栏只要被内容压住就会露出实底，彩色页面会被切掉一截。
-        !blurEnabled -> SolidColor(
-            if (color.isSpecified) color else MiuixTheme.colorScheme.surface,
-        )
-        progressive -> GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface)
-        color == Color.Transparent -> SolidColor(Color.Transparent)
-        color.isSpecified -> GlassTopAppBarDefaults.bandBrush(color)
-        else -> GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface)
+    val surface = MiuixTheme.colorScheme.surface
+    val band: Brush = remember(progressive, blurEnabled, bandless, color, surface) {
+        when {
+            // 该页不画顶栏背景：静止时任何模糊档位都不铺色带。
+            // 渐进式模糊下仍需自上而下的渐隐画刷——内容滚到顶栏下面时显现，
+            // 否则该页没有内容遮挡顶栏时的模糊。
+            bandless && !progressive -> SolidColor(Color.Transparent)
+            bandless -> GlassTopAppBarDefaults.bandBrush(surface)
+            // 背景模糊关闭时不做任何模糊，但保留调用方传入的底色：
+            // 关于页用 color 的 alpha 做「滚过头部才上色」，若在这里强制 surface，
+            // 关闭模糊后顶栏只要被内容压住就会露出实底，彩色页面会被切掉一截。
+            !blurEnabled -> SolidColor(
+                if (color.isSpecified) color else surface,
+            )
+            progressive -> GlassTopAppBarDefaults.bandBrush(surface)
+            color == Color.Transparent -> SolidColor(Color.Transparent)
+            color.isSpecified -> GlassTopAppBarDefaults.bandBrush(color)
+            else -> GlassTopAppBarDefaults.bandBrush(surface)
+        }
     }
     // 与 Miuix 一致：顶栏被内容遮挡时，按钮浮起圆形液态玻璃。
     // 「被遮挡」含三种情形：列表已滚过顶部（contentScrolledSignal）、大标题已折叠、向上弹性越界（overscrollOffset < -1f）。

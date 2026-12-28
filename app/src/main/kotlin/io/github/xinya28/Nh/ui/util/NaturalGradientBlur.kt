@@ -2,6 +2,7 @@ package io.github.xinya28.Nh.ui.util
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -98,13 +99,19 @@ fun NaturalGradientBlur(
         return
     }
 
-    val pipeline = NaturalGradientBlurPipeline(
-        radiusPx = radiusPx,
-        edge = edge,
-        curve = curve,
-        uniform = uniform,
-        noise = noiseCoefficient,
-    )
+    val pipeline = remember(radiusPx, edge, curve, uniform, noiseCoefficient) {
+        NaturalGradientBlurPipeline(
+            radiusPx = radiusPx,
+            edge = edge,
+            curve = curve,
+            uniform = uniform,
+            noise = noiseCoefficient,
+        )
+    }
+    val saveLayerPaint = remember { Paint() }
+    val tailFadeBrush = remember(edge, fadeFraction) {
+        buildTailFadeBrush(edge = edge, fadeFraction = fadeFraction, heightPx = 1f, color = Color.Black)
+    }
     Box(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha() }
@@ -112,15 +119,19 @@ fun NaturalGradientBlur(
                 if (fadeFraction > 0f) {
                     // 显式 saveLayer 隔离 DstIn，避免遮罩清除下方真实页面内容。
                     val bounds = Rect(0f, 0f, size.width, size.height)
-                    drawContext.canvas.saveLayer(bounds, Paint())
+                    drawContext.canvas.saveLayer(bounds, saveLayerPaint)
                     drawContent()
                     drawRect(
-                        brush = buildTailFadeBrush(
-                            edge = edge,
-                            fadeFraction = fadeFraction,
-                            heightPx = size.height,
-                            color = Color.Black,
-                        ),
+                        brush = if (size.height > 0f) {
+                            tailFadeBrush
+                        } else {
+                            buildTailFadeBrush(
+                                edge = edge,
+                                fadeFraction = fadeFraction,
+                                heightPx = size.height,
+                                color = Color.Black,
+                            )
+                        },
                         blendMode = BlendMode.DstIn,
                     )
                     drawContext.canvas.restore()

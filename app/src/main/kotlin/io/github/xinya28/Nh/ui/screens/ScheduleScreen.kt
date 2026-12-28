@@ -290,12 +290,14 @@ fun ScheduleScreen(
                     }
                 }
 
-                val displayedWeekNow = pagerState.currentPage + 1
+                val displayedWeekNow = displayedWeek
                 val mondayThisWeek = today.minusDays((todayIndex - 1).toLong())
                 val displayedMonday = mondayThisWeek.plusDays(7L * (displayedWeekNow - state.currentWeek))
                 ScheduleNoticeSection(
                     unscheduled = state.unscheduled,
-                    swapNotices = state.changes.filter { it.isSwap }.map { it.noticeText() },
+                    swapNotices = remember(state.changes) {
+                        state.changes.filter { it.isSwap }.map { it.noticeText() }
+                    },
                 )
                 WeekdayHeader(
                     monday = displayedMonday,
@@ -465,12 +467,13 @@ fun ScheduleScreen(
 
     // 课程详情：Miuix 玻璃底部面板（带弹簧 \/ 渐显动画）
     val detail = detailCourse
+    val detailPeriods = remember(state.periods) { state.periods.associateBy { it.index } }
     CourseDetailSheetHost(
         show = detail != null,
         course = detail,
         displayName = detail?.let { state.displayName(it) },
         isRenamed = detail?.let { state.courseRenames.containsKey(it.stableKey()) } == true,
-        periods = state.periods.associateBy { it.index },
+        periods = detailPeriods,
         bottomInset = bottomContentPadding,
         onDismiss = { detailCourse = null },
         onRename = { c, newName -> controller.renameCourse(c, newName) },
