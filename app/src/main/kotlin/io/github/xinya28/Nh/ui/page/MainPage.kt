@@ -431,7 +431,8 @@ private fun HomeShell(
     LaunchedEffect(destinations.size) {
         if (destinations.size <= 1) return@LaunchedEffect
         // 等冷启动首帧与首屏稳定后再开始预热，避免和用户刚启动就切 Tab 的动画撞车。
-        delay(900)
+        // 组件 Tab 子页已按需懒组合，预热只组合轻量分类列表，600ms 起即可。
+        delay(600)
         while (warmPages < destinations.size - 1) {
             // 用户正在滑动/切页或程序化切页动画期间暂停推进，直到页面停稳。
             while (pagerState.isScrollInProgress || mainState.isNavigating) {

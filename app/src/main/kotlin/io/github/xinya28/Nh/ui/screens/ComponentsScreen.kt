@@ -33,6 +33,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,9 +143,18 @@ fun ComponentsScreen(
     }
     // 二级页退场期间 selected 已变回 -1，仍需记住最后显示的二级页完成反向动画。
     var lastSubPage by remember { mutableIntStateOf(if (selected in 0..3) selected else -1) }
-    LaunchedEffect(selected) {
-        if (selected in 0..3) lastSubPage = selected
+    // 已访问过的子页位掩码：按需懒组合，访问后常驻以保留切换与退场动画。
+    var visitedMask by rememberSaveable {
+        mutableIntStateOf(if (selected in 0..3) 1 shl selected else 0)
     }
+    LaunchedEffect(selected) {
+        if (selected in 0..3) {
+            lastSubPage = selected
+            visitedMask = visitedMask or (1 shl selected)
+        }
+    }
+    // 同帧包含当前 selected，首次点开子页立即进入组合，不等 LaunchedEffect。
+    val composedMask = visitedMask or (if (selected in 0..3) 1 shl selected else 0)
     val shownSubPage = if (subPage) selected else lastSubPage
     val revealProgress: () -> Float = { reveal.value }
 
@@ -215,68 +225,78 @@ fun ComponentsScreen(
                 .then(if (recordBackdrop != null) Modifier.layerBackdrop(recordBackdrop) else Modifier),
         ) {
             val contentTopPadding = padding.calculateTopPadding()
-            // 三个子页常驻组合：把切换时的整页组合/测量挪出首帧，非当前子页透明度置 0、
-            // 清空语义并吞掉指针事件，且通过 LocalScreenActive 停掉加载/轮询。
-            val cardActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 0 } }
-            val electricActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 1 } }
-            val waterActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 2 } }
-            val vpnActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 3 } }
-            SegmentHost(
-                activeState = cardActive,
-                visible = shownSubPage == 0,
-                front = selected == 0,
-                reveal = revealProgress,
-            ) {
-                CampusCardScreen(
-                    scrollBehavior = cardScrollBehavior,
-                    topContentPadding = contentTopPadding,
-                    bottomContentPadding = bottomContentPadding,
-                    pagerState = pagerState,
-                    pagerPage = pagerPage,
-                    embedded = true,
-                    onOpenLogin = onOpenLogin,
-                )
+            // 子页按需懒组合、访问后常驻：未访问过的子页不进入组合（不创建 derivedStateOf、
+            // SegmentHost 与 Screen），避免首次预热/切入组件 Tab 时同时组合 4 个重页造成长帧；
+            // 访问过的页保持常驻，非当前子页透明度置 0、清空语义并吞掉指针事件，
+            // 且通过 LocalScreenActive 停掉加载/轮询。
+            if (composedMask and (1 shl 0) != 0) {
+                val cardActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 0 } }
+                SegmentHost(
+                    activeState = cardActive,
+                    visible = shownSubPage == 0,
+                    front = selected == 0,
+                    reveal = revealProgress,
+                ) {
+                    CampusCardScreen(
+                        scrollBehavior = cardScrollBehavior,
+                        topContentPadding = contentTopPadding,
+                        bottomContentPadding = bottomContentPadding,
+                        pagerState = pagerState,
+                        pagerPage = pagerPage,
+                        embedded = true,
+                        onOpenLogin = onOpenLogin,
+                    )
+                }
             }
-            SegmentHost(
-                activeState = electricActive,
-                visible = shownSubPage == 1,
-                front = selected == 1,
-                reveal = revealProgress,
-            ) {
-                ElectricityScreen(
-                    scrollBehavior = electricScrollBehavior,
-                    topContentPadding = contentTopPadding,
-                    bottomContentPadding = bottomContentPadding,
-                    onPickerVisibilityChanged = onPickerVisibilityChanged,
-                )
+            if (composedMask and (1 shl 1) != 0) {
+                val electricActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 1 } }
+                SegmentHost(
+                    activeState = electricActive,
+                    visible = shownSubPage == 1,
+                    front = selected == 1,
+                    reveal = revealProgress,
+                ) {
+                    ElectricityScreen(
+                        scrollBehavior = electricScrollBehavior,
+                        topContentPadding = contentTopPadding,
+                        bottomContentPadding = bottomContentPadding,
+                        onPickerVisibilityChanged = onPickerVisibilityChanged,
+                    )
+                }
             }
-            SegmentHost(
-                activeState = waterActive,
-                visible = shownSubPage == 2,
-                front = selected == 2,
-                reveal = revealProgress,
-            ) {
-                WaterCodeScreen(
-                    onBack = {},
-                    onOpenLogin = onOpenLogin,
-                    embedded = true,
-                    scrollBehavior = waterScrollBehavior,
-                    topContentPadding = contentTopPadding,
-                    bottomContentPadding = bottomContentPadding,
-                )
+            if (composedMask and (1 shl 2) != 0) {
+                val waterActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 2 } }
+                SegmentHost(
+                    activeState = waterActive,
+                    visible = shownSubPage == 2,
+                    front = selected == 2,
+                    reveal = revealProgress,
+                ) {
+                    WaterCodeScreen(
+                        onBack = {},
+                        onOpenLogin = onOpenLogin,
+                        embedded = true,
+                        scrollBehavior = waterScrollBehavior,
+                        topContentPadding = contentTopPadding,
+                        bottomContentPadding = bottomContentPadding,
+                    )
+                }
             }
-            SegmentHost(
-                activeState = vpnActive,
-                visible = shownSubPage == 3,
-                front = selected == 3,
-                reveal = revealProgress,
-            ) {
-                VpnScreen(
-                    onBack = {},
-                    embedded = true,
-                    topContentPadding = contentTopPadding,
-                    bottomContentPadding = bottomContentPadding,
-                )
+            if (composedMask and (1 shl 3) != 0) {
+                val vpnActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 3 } }
+                SegmentHost(
+                    activeState = vpnActive,
+                    visible = shownSubPage == 3,
+                    front = selected == 3,
+                    reveal = revealProgress,
+                ) {
+                    VpnScreen(
+                        onBack = {},
+                        embedded = true,
+                        topContentPadding = contentTopPadding,
+                        bottomContentPadding = bottomContentPadding,
+                    )
+                }
             }
             // 分类列表页常驻组合以便播放入场/退场动画；打开二级页后清空语义并吞掉指针，
             // 由当前二级页承接交互。返回列表时二级页同样立即失活。
