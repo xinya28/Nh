@@ -1,6 +1,10 @@
 package io.github.xinya28.Nh.ui.page
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -102,6 +106,7 @@ import io.github.xinya28.Nh.ui.util.PopupBackdropHolder
 import io.github.xinya28.Nh.ui.util.TopLayerHost
 import io.github.xinya28.Nh.ui.util.TopLayerState
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
@@ -404,7 +409,42 @@ private fun HomeShell(
             delay(220)
         }
     }
-    val mainState = rememberMainPagerState(pagerState = pagerState, coroutineScope = scope, animatePageChanges = true)
+    // 跨页 Tab 过渡：只过出发页与目标页两页的快速淡出 / 淡入+轻微滑入，不滑过中间页。
+    val crossJumpAlpha = remember { Animatable(1f) }
+    val crossJumpSlide = remember { Animatable(0f) }
+    var crossJumpDir by remember { mutableIntStateOf(1) }
+    val crossJumpTransition: (suspend (Int, Int, suspend () -> Unit) -> Unit) =
+        remember(pagerState, scope) {
+            { from, to, jump ->
+                crossJumpDir = if (to > from) 1 else -1
+                // 先淡出出发页，切到目标页后再淡入并轻微滑入到位。
+                crossJumpAlpha.animateTo(0f, tween(durationMillis = 90, easing = FastOutLinearInEasing))
+                crossJumpSlide.snapTo(1f)
+                jump()
+                coroutineScope {
+                    launch {
+                        crossJumpAlpha.animateTo(1f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        crossJumpSlide.animateTo(0f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+                    }
+                }
+            }
+        }
+    // 复位被新点击打断的过渡，避免残留半透明或偏移。
+    val resetCrossJumpAnimation: suspend () -> Unit = remember(pagerState, scope) {
+        {
+            if (crossJumpAlpha.value != 1f) crossJumpAlpha.snapTo(1f)
+            if (crossJumpSlide.value != 0f) crossJumpSlide.snapTo(0f)
+        }
+    }
+    val mainState = rememberMainPagerState(
+        pagerState = pagerState,
+        coroutineScope = scope,
+        animatePageChanges = true,
+        onBeforeNavigate = resetCrossJumpAnimation,
+        crossPageTransition = crossJumpTransition,
+    )
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { mainState.syncPage() }
@@ -614,6 +654,10 @@ private fun HomeShell(
                                         else if (pagerState.currentPage == page) liveRailInsetModifier
                                         else settledRailInsetModifier,
                                     )
+                                    .graphicsLayer {
+                                        alpha = crossJumpAlpha.value
+                                        translationX = crossJumpDir * crossJumpSlide.value * 24.dp.toPx()
+                                    }
                                     .then(
                                         if (pageActive) Modifier
                                         else Modifier.clearAndSetSemantics { invisibleToUser() },
@@ -687,6 +731,9 @@ private fun HomeShell(
                     homeScrollBehavior = homeScrollBehavior,
                     onOpenSettings = openSettingsTab,
                     onExpandedHeight = onExpandedHeight,
+                    crossJumpAlpha = { crossJumpAlpha.value },
+                    crossJumpSlide = { crossJumpSlide.value },
+                    crossJumpDir = { crossJumpDir },
                 )
 
                 if (!electricPickerOpen) {
@@ -744,6 +791,9 @@ private fun BoxScope.TopBarOverlay(
     homeScrollBehavior: ScrollBehavior,
     onOpenSettings: () -> Unit,
     onExpandedHeight: (Int) -> Unit,
+    crossJumpAlpha: () -> Float,
+    crossJumpSlide: () -> Float,
+    crossJumpDir: () -> Int,
 ) {
     val homeVisible = remember(pagerState) {
         derivedStateOf {
@@ -767,9 +817,9 @@ private fun BoxScope.TopBarOverlay(
                 .fillMaxWidth()
                 .graphicsLayer {
                     val visible = homeVisible.value
-                    alpha = if (visible) 1f else 0f
+                    alpha = if (visible) crossJumpAlpha() else 0f
                     val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                    translationX = -position * widthPx
+                    translationX = -position * widthPx + crossJumpDir() * crossJumpSlide() * 24.dp.toPx()
                 },
         ) {
             BlurredBar(

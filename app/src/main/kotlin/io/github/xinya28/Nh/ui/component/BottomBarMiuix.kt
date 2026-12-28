@@ -80,6 +80,8 @@ class MainPagerState(
     val pagerState: PagerState,
     private val coroutineScope: CoroutineScope,
     private val animatePageChanges: Boolean = true,
+    private val onBeforeNavigate: (suspend () -> Unit)? = null,
+    private val crossPageTransition: (suspend (from: Int, to: Int, jump: suspend () -> Unit) -> Unit)? = null,
 ) {
     var selectedPage by mutableIntStateOf(pagerState.currentPage)
         private set
@@ -100,14 +102,23 @@ class MainPagerState(
         navJob = coroutineScope.launch {
             val myJob = coroutineContext.job
             try {
+                onBeforeNavigate?.invoke()
                 val from = pagerState.currentPage
-                // 跨多个 Tab（距离 > 1）直接瞬切到目标页：不滑过、不绘制任何中间页，
-                // 中间页不会进入视口，省去逐帧 measure/layout/draw、背景录制与副作用激活；
+                // 跨多个 Tab（距离 > 1）只做出发页/目标页两页过渡，不滑过、不绘制任何中间页，
+                // 省去中间页逐帧 measure/layout/draw、背景录制与副作用激活；
                 // 相邻 Tab（距离 ≤ 1）仍保留弹簧滑动。
-                if (animatePageChanges && kotlin.math.abs(targetIndex - from) <= 1) {
-                    pagerState.springAnimateToPage(targetIndex)
-                } else {
+                if (!animatePageChanges) {
                     pagerState.scrollToPage(targetIndex)
+                } else if (kotlin.math.abs(targetIndex - from) > 1) {
+                    val jump: suspend () -> Unit = { pagerState.scrollToPage(targetIndex) }
+                    val transition = crossPageTransition
+                    if (transition != null) {
+                        transition(from, targetIndex, jump)
+                    } else {
+                        jump()
+                    }
+                } else {
+                    pagerState.springAnimateToPage(targetIndex)
                 }
             } finally {
                 if (navJob == myJob) {
@@ -148,9 +159,17 @@ fun rememberMainPagerState(
     pagerState: PagerState,
     coroutineScope: CoroutineScope = rememberCoroutineScope(),
     animatePageChanges: Boolean = true,
+    onBeforeNavigate: (suspend () -> Unit)? = null,
+    crossPageTransition: (suspend (from: Int, to: Int, jump: suspend () -> Unit) -> Unit)? = null,
 ): MainPagerState {
-    return remember(pagerState, coroutineScope, animatePageChanges) {
-        MainPagerState(pagerState, coroutineScope, animatePageChanges)
+    return remember(pagerState, coroutineScope, animatePageChanges, onBeforeNavigate, crossPageTransition) {
+        MainPagerState(
+            pagerState = pagerState,
+            coroutineScope = coroutineScope,
+            animatePageChanges = animatePageChanges,
+            onBeforeNavigate = onBeforeNavigate,
+            crossPageTransition = crossPageTransition,
+        )
     }
 }
 
