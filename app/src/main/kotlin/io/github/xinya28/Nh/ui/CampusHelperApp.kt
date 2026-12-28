@@ -40,7 +40,6 @@ fun CampusHelperApp(state: AppState) {
                 if (!onboarded) {
                     OobeScreen(
                         state = state,
-                        startAtAccount = state.startOobeAtAccount,
                         onFinish = { state.finishOobe() },
                         onCancel = if (state.oobeEscapable) {
                             { state.cancelOobe() }

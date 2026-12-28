@@ -101,8 +101,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.R
-import io.github.xinya28.Nh.feature.auth.AuthLoginNotice
-import io.github.xinya28.Nh.feature.auth.AuthLoginNoticeStore
 import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
@@ -163,7 +161,6 @@ enum class OobeStep {
     Disclaimer,
     Privacy,
     Permissions,
-    Auth,
     Done,
 }
 
@@ -171,7 +168,6 @@ private val guideSteps = listOf(
     OobeStep.Disclaimer,
     OobeStep.Privacy,
     OobeStep.Permissions,
-    OobeStep.Auth,
     OobeStep.Done,
 )
 
@@ -181,8 +177,7 @@ private fun stepIndex(step: OobeStep): Int = when (step) {
     OobeStep.Disclaimer -> 1
     OobeStep.Privacy -> 2
     OobeStep.Permissions -> 3
-    OobeStep.Auth -> 4
-    OobeStep.Done -> 5
+    OobeStep.Done -> 4
 }
 
 /**
@@ -194,7 +189,6 @@ private fun stepIndex(step: OobeStep): Int = when (step) {
 @Composable
 fun OobeScreen(
     state: AppState,
-    startAtAccount: Boolean = false,
     onFinish: () -> Unit,
     onCancel: (() -> Unit)? = null,
 ) {
@@ -206,7 +200,7 @@ fun OobeScreen(
     val startupBackdrop = rememberBlurBackdrop(enableBlur = true)
 
     var currentStep by rememberSaveable {
-        mutableStateOf(if (startAtAccount) OobeStep.Auth else OobeStep.Startup)
+        mutableStateOf(OobeStep.Startup)
     }
     var isTransitioning by remember { mutableStateOf(false) }
     val transitionProgress = remember { Animatable(0f) }
@@ -244,7 +238,7 @@ fun OobeScreen(
 
     fun handleNextFromStartup() {
         if (isTransitioning) return
-        val target = if (startAtAccount) OobeStep.Auth else guideSteps.first()
+        val target = guideSteps.first()
         if (reduceMotion) {
             currentStep = target
             return
@@ -265,11 +259,6 @@ fun OobeScreen(
         when (currentStep) {
             OobeStep.Startup -> Unit
             OobeStep.Disclaimer -> handleBackToStartup()
-            OobeStep.Auth -> if (startAtAccount) {
-                if (onCancel != null) onCancel() else onFinish()
-            } else {
-                currentStep = OobeStep.Permissions
-            }
             else -> {
                 val idx = guideSteps.indexOf(currentStep)
                 if (idx > 0) currentStep = guideSteps[idx - 1]
@@ -300,7 +289,7 @@ fun OobeScreen(
             // 动画进度只在 graphicsLayer / 着色器绘制阶段读取，避免 600ms 转场期间每帧整页重组
             val revealProgress: () -> Float = { if (isTransitioning) transitionProgress.value else 1f }
             val guideTarget = if (isTransitioning && currentStep == OobeStep.Startup) {
-                if (startAtAccount) OobeStep.Auth else guideSteps.first()
+                guideSteps.first()
             } else {
                 currentStep
             }
@@ -334,7 +323,6 @@ fun OobeScreen(
                         onBack = { goBack() },
                         onNext = { to -> currentStep = to },
                         onFinish = onFinish,
-                        onSkip = { currentStep = OobeStep.Done },
                         onCancel = onCancel,
                         agreed = agreedSteps[step] == true,
                         reachedBottom = reachedBottomSteps[step] == true,
@@ -634,7 +622,6 @@ private fun headerOf(step: OobeStep): GuideHeader = when (step) {
     OobeStep.Disclaimer -> GuideHeader(AppSymbol.Info, stringResource(R.string.oobe_header_disclaimer_title), stringResource(R.string.oobe_header_disclaimer_subtitle))
     OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, stringResource(R.string.oobe_header_privacy_title), stringResource(R.string.oobe_header_privacy_subtitle))
     OobeStep.Permissions -> GuideHeader(MiuixIcons.Symbol.SecurityStatus.toImageVector(), stringResource(R.string.oobe_header_permissions_title), stringResource(R.string.oobe_header_permissions_subtitle))
-    OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, stringResource(R.string.oobe_header_auth_title), stringResource(R.string.oobe_header_auth_subtitle))
     OobeStep.Done -> GuideHeader(AppSymbol.Check, stringResource(R.string.oobe_header_done_title), stringResource(R.string.oobe_header_done_subtitle))
     OobeStep.Startup -> GuideHeader(AppSymbol.Check, "", "")
 }
@@ -652,7 +639,6 @@ private fun OobeGuidePage(
     onBack: () -> Unit,
     onNext: (OobeStep) -> Unit,
     onFinish: () -> Unit,
-    onSkip: () -> Unit,
     onCancel: (() -> Unit)? = null,
     agreed: Boolean,
     reachedBottom: Boolean,
@@ -736,14 +722,8 @@ private fun OobeGuidePage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Privacy / Auth 步骤需要滚动到底并勾选同意后才允许继续。
+    // Privacy 步骤需要滚动到底并勾选同意后才允许继续。
     // 状态由 OobeScreen 按步骤保存：返回重进保留已勾选与滚到底状态。
-    // Auth 步骤滚动到底 + 勾选同意才持久化「已阅读登录说明」；点跳过不写。
-    LaunchedEffect(step, reachedBottom, agreed) {
-        if (step == OobeStep.Auth && reachedBottom && agreed) {
-            AuthLoginNoticeStore.markRead(context)
-        }
-    }
     val permLightColors = remember { lightColorScheme() }
     MiuixTheme(colors = permLightColors) {
         val colorScheme = permLightColors
@@ -774,7 +754,7 @@ private fun OobeGuidePage(
         fun permCollapse(start: Float): Float =
             ((permHeaderProgress.value - start) / 0.15f).coerceIn(0f, 1f)
 
-        if ((step == OobeStep.Privacy || step == OobeStep.Auth) && !reachedBottom) {
+        if (step == OobeStep.Privacy && !reachedBottom) {
             LaunchedEffect(step, permListState) {
                 snapshotFlow {
                     val info = permListState.layoutInfo
@@ -967,11 +947,6 @@ private fun OobeGuidePage(
                                     agreed = agreed,
                                     onAgreedChange = onAgreedChange,
                                 )
-                                OobeStep.Auth -> authContent(
-                                    state = state,
-                                    agreed = agreed,
-                                    onAgreedChange = onAgreedChange,
-                                )
                                 OobeStep.Done -> doneContent(state)
                                 OobeStep.Startup -> Unit
                             }
@@ -1012,18 +987,12 @@ private fun OobeGuidePage(
                                     notificationGranted = notificationGranted,
                                     notificationPermanentlyDenied = notificationPermanentlyDenied,
                                     onRequestNotification = requestNotificationPermission,
-                                    onNext = { onNext(OobeStep.Auth) },
+                                    onNext = { onNext(OobeStep.Done) },
                                     onBack = onBack,
                                 )
                                 OobeStep.Privacy -> PrivacyBottom(
                                     enabled = reachedBottom && agreed,
                                     onNext = { onNext(OobeStep.Permissions) },
-                                    onBack = onBack,
-                                )
-                                OobeStep.Auth -> AuthBottom(
-                                    enabled = reachedBottom && agreed,
-                                    onNext = { onNext(OobeStep.Done) },
-                                    onSkip = onSkip,
                                     onBack = onBack,
                                 )
                                 OobeStep.Done -> OobeBottomRow(onBack = onBack) {
@@ -1279,66 +1248,6 @@ private fun PermissionsBottom(
             onClick = {
                 if (notificationGranted) onNext() else onRequestNotification()
             },
-        )
-    }
-}
-
-private fun LazyListScope.authContent(
-    state: AppState,
-    agreed: Boolean,
-    onAgreedChange: (Boolean) -> Unit,
-) {
-    if (state.studentId.isNotBlank()) {
-        item(key = "auth_logged_in") {
-            OobeCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-            ) {
-                BasicComponent(
-                    title = AppStrings.get(R.string.oobe_auth_logged_in),
-                    summary = AppStrings.get(R.string.oobe_auth_account, state.studentId),
-                    endActions = { GrantedCheckIndicator() },
-                )
-            }
-        }
-    }
-    AuthLoginNotice.sections.forEach { section ->
-        legalSection(
-            key = section.key,
-            title = section.title,
-            body = section.body,
-        )
-    }
-    agreementItem(
-        key = "auth_agree",
-        title = AuthLoginNotice.AGREEMENT,
-        agreed = agreed,
-        onAgreedChange = onAgreedChange,
-    )
-}
-
-@Composable
-private fun AuthBottom(
-    enabled: Boolean,
-    onNext: () -> Unit,
-    onSkip: () -> Unit,
-    onBack: () -> Unit,
-) {
-    OobeBottomRow(
-        onBack = onBack,
-        topAction = {
-            TextButton(
-                text = stringResource(R.string.oobe_auth_skip),
-                onClick = onSkip,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-    ) {
-        PrimaryButton(
-            text = stringResource(R.string.oobe_next),
-            enabled = enabled,
-            onClick = onNext,
         )
     }
 }

@@ -6,7 +6,6 @@
     <string name="oobe_next">Next</string>
     <string name="oobe_previous">Back</string>
     <string name="oobe_get_started">Get started</string>
-    <string name="oobe_login_failed">Sign-in failed. Please try again.</string>
     <string name="oobe_selected">Selected</string>
 
     <!-- Step headers -->
@@ -16,8 +15,6 @@
     <string name="oobe_header_privacy_subtitle">Please read this Privacy Policy and User Agreement carefully</string>
     <string name="oobe_header_permissions_title">Permissions</string>
     <string name="oobe_header_permissions_subtitle">Grant the permissions needed for reminders and the home screen widget</string>
-    <string name="oobe_header_auth_title">Unified Authentication sign-in</string>
-    <string name="oobe_header_auth_subtitle">This page only explains Unified Authentication; sign in from Settings → Account → Account info</string>
     <string name="oobe_header_done_title">Setup complete</string>
     <string name="oobe_header_done_subtitle">You\'re all set. Start using NNU Helper.</string>
 
@@ -70,12 +67,6 @@
     <string name="oobe_perm_allow_notifications">Allow notifications</string>
 
     <!-- Unified Authentication step -->
-    <string name="oobe_auth_logged_in">Signed in</string>
-    <string name="oobe_auth_account">Account %1$s</string>
-    <string name="oobe_auth_skip">Skip for now</string>
-    <string name="oobe_auth_logging_in">Signing in…</string>
-    <string name="oobe_auth_sign_in">Sign in</string>
-
     <!-- Done summary -->
     <string name="oobe_done_summary_title">Setup summary</string>
     <string name="oobe_done_account_title">Account</string>
@@ -92,7 +83,7 @@
     <string name="auth_notice_subtitle">Please read the following before signing in</string>
     <string name="auth_notice_agreement">I have read and understood the Unified Authentication sign-in notice above</string>
     <string name="auth_notice_section_intro_title">Unified Authentication sign-in notice</string>
-    <string name="auth_notice_section_intro_body">This app uses the university\'s Unified Authentication to obtain a login session for features such as Schedule and Campus card. Please read the following notice carefully, scroll to the bottom, and check the box to agree before signing in. You can also choose \"Skip for now\" at any time and sign in later from Settings → Account → Account info.</string>
+    <string name="auth_notice_section_intro_body">This app uses the university\'s Unified Authentication to obtain a login session for features such as Schedule and Campus card. Tap \"Unified Authentication sign-in\" under Settings → Account → Account info; before signing in, please read the following notice carefully, scroll to the bottom, and check the box to agree to continue.</string>
     <string name="auth_notice_section_how_title">1. How sign-in works</string>
     <string name="auth_notice_section_how_body">• After you tap \"Unified Authentication sign-in\" in Settings → Account → Account info, this app loads the official university Unified Authentication page in an embedded WebView. You enter your account and password yourself on the official page and complete any captcha, human verification, or multi-factor verification that appears.\n• The sign-in page is provided by the official university service. This app does not draw its own account/password form and does not intercept or record the password you enter.\n• After you sign in, the app reads the required login credentials and session information from the signed-in campus service pages for later requests.</string>
     <string name="auth_notice_section_password_title">2. Password and session</string>
@@ -100,7 +91,7 @@
     <string name="auth_notice_section_expiry_title">3. Session expiry and security checks</string>
     <string name="auth_notice_section_expiry_body">• University Unified Authentication sessions expire and require signing in again once they expire or become invalid. Some pages will show a session expired notice.\n• If you encounter a captcha, human verification, or multi-factor authentication during sign-in, complete it as prompted on the official page. If a page fails to load, close it and try again.\n• If the university changes its authentication flow or APIs, sign-in may fail temporarily. Please refer to official university channels.</string>
     <string name="auth_notice_section_logout_title">4. Skipping and signing out</string>
-    <string name="auth_notice_section_logout_body">• You can tap \"Skip for now\" at any time to skip this step; other features that do not require sign-in will still work.\n• After signing in, you can sign out from Settings → Account → Account info. Signing out clears the saved session on this device and the WebView login data.\n• You can also delete all local login information by clearing app data or uninstalling the app.</string>
+    <string name="auth_notice_section_logout_body">• If you do not want to sign in now, just close the sign-in notice or authentication page; other features that do not require sign-in will still work.\n• After signing in, you can sign out under Settings → Account → Account info. Signing out clears the saved session on this device and the WebView login data.\n• You can also delete all local login information by clearing app data or uninstalling the app.</string>
     <string name="auth_notice_section_non_official_title">5. Unofficial app notice</string>
     <string name="auth_notice_section_non_official_body">• This app is an unofficial personal tool and is not affiliated with the university. The Unified Authentication page and account system are provided by the university and subject to its rules.\n• Do not stay signed in on public devices, do not lend your account to others, and do not use it for any purpose that violates laws, regulations, or university rules.</string>
 

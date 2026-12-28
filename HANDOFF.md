@@ -76,7 +76,7 @@ io/github/xinya28/Nh/
    ├─ screen/ThemeSettingsScreen.kt
    ├─ screens/             Dashboard/Schedule/CampusCard/Electricity/WaterCode/Settings/Account/NotificationSettings/
    │                       PrivacyPermissions/Debug/About/Appearance/ApiSettings/Vpn；ComponentsScreen 为组件 Tab
-   ├─ oobe/OobeScreen.kt   Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录说明 → 完成（无读秒；OOBE 内不提供登录按钮）
+   ├─ oobe/OobeScreen.kt   Startup → 免责声明 → 隐私与协议 → 权限获取 → 完成（无读秒；OOBE 内不提供登录按钮、无统一认证登录步骤）
    ├─ page/MainPage.kt     主壳（MainPage）
    └─ icons/AppSymbol.kt
 ```
@@ -109,11 +109,11 @@ io/github/xinya28/Nh/
 - **设置结构（SettingsScreen）**：底栏「设置」Tab 根页，分三组——账号（账号信息，摘要「已登录 · 账号 XXXXXX」/「未登录 · 轻触以登录」）；通用（个性化→主题设置、语言下拉、通知→NotificationSettingsScreen）；其他（隐私与权限、清除缓存、折叠的开发者选项：接口配置/调试与诊断/校园 VPN/OOBE、关于）。通知设置页分「通知」（通知权限、全局通知开关）与「组件通知」（宿舍电表：开关+提醒阈值；课程表：开关+提前提醒时长设置），prefs 键在 `settings_extras_prefs`。debug 显示「调试」，release 显示「诊断日志」（release 隐藏日志等级与最近日志列表）。隐私与权限页支持申请未授予权限，ON_RESUME 刷新；账号信息页独立，不复用 OOBE。
 - **多语言（中 / 英）**：`AppLanguage`（Android 13+ 走 `LocaleManager` 应用内语言，12 及以下 `attachBaseContext` 包装 + `recreate()`）+ `AppStrings`（非 Compose 代码按当前语言取字符串）；界面文案在 `res/values/strings_*.xml`（简中默认）与 `res/values-en/strings_*.xml`（英文），key 按模块加前缀（`stg_`、`home_`、`api_`、`theme_`、`main_`、`color_`、`widget_`、`sched_`、`elec_`、`card_`、`water_`、`oobe_`、`auth_`、`vpn_`、`dbg_`）；AI 提示词在 `res/raw/api_prompt.txt` 与 `res/raw-en/api_prompt.txt`。新增用户可见文案必须同时提供中英文两份，禁止硬编码中文；日志、协议/解析常量、prefs/JSON key 不翻译。
 - **主题设置页（ui/screen/ThemeSettingsScreen.kt）**：导航栏与外观 / 颜色与深色模式 / 返回与手势三组；`AppearanceScreen` 仅作旧入口转发。
-- **OOBE（OobeScreen）**：Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录说明 → 完成，无读秒、不含外观选择，可退出；Auth 步骤仅阅读说明并勾选同意（底部只有「下一步」与「跳过，暂不登录」），不提供登录按钮，登录入口统一在「设置 → 账号 → 账号信息」；使用 `GlowBackground` / `BgEffectBackground` / `GlassCard`。已移除启动/开屏动画，冷启动直接进入 OOBE 或主界面。权限步骤不自动弹窗，用户点击对应项后才申请：通知权限走 `POST_NOTIFICATIONS`；桌面快捷方式在 MIUI/HyperOS 打开权限编辑页由用户开启（AppOps 10017）；永久拒绝时引导去系统设置；ON_RESUME 刷新状态。
+- **OOBE（OobeScreen）**：Startup → 免责声明 → 隐私与协议 → 权限获取 → 完成，无读秒、不含外观选择，可退出；已移除原「统一认证登录」步骤（OOBE 内不提供登录入口），登录入口统一在「设置 → 账号 → 账号信息」，首次在该页点击「统一认证登录」时由 `AuthLoginNoticeDialog` 展示登录说明并要求勾选同意；使用 `GlowBackground` / `BgEffectBackground` / `GlassCard`。已移除启动/开屏动画，冷启动直接进入 OOBE 或主界面。权限步骤不自动弹窗，用户点击对应项后才申请：通知权限走 `POST_NOTIFICATIONS`；桌面快捷方式在 MIUI/HyperOS 打开权限编辑页由用户开启（AppOps 10017）；永久拒绝时引导去系统设置；ON_RESUME 刷新状态。
 - **关于页**：`BgEffectBackground` / `GlassCard` / `MilletSmallTopAppBar` / `contentScrolledSignal`，含系统与环境、内容与许可、开源地址与隐私说明子页。
 - **首页（DashboardScreen）**：StatusHeroCard（账号状态→账号信息）→ 两张 DataSummaryCard（今日课程→课程表 Tab / 用水码→组件-用水码）→ 宿舍电表、校园卡（→组件对应子页）→ 接口配置（→接口设置页）、设备型号（`AboutPhoneUtils.getDeviceModel()`）、关于 Nh（→设置 Tab 并打开关于页）；支持 `PullToRefresh` 与前台自动刷新；电费经 `ElectricRepository.refreshIfStale`。
 - **课表（ScheduleScreen）**：自绘 7 列周视图网格、课程卡片、周次切换（Nexio 风格，不用通用组件替代）；未登录/会话过期时仅提示并跳转「设置 → 账号 → 账号信息」，页面内不再提供登录弹窗。
-- **统一认证登录入口**：全应用唯一登录入口在「设置 → 账号 → 账号信息」的「登录状态」分组（`stg_unified_login_title`），点击弹出 `UnifiedAuthWebViewDialog(mode = AuthWebMode.Combined)`，同一 WebView/CAS 会话一次完成校园卡 + 课表两个服务登录（先跑校园卡 probe 取 etToken/AccNum，再跳到课表 service 取 Cookie，15s 超时兜底仅回校园卡结果）；已登录时同一行用于重新登录，退出登录仍在「其它操作」。课表页、校园卡页、用水码页、OOBE 只提示并跳转账号信息，不再各自提供登录操作。从其它页面的「前往登录」跳转到账号信息时（`loginFlowActive`），登录弹窗关闭或完成后自动返回来源页面；从设置正常进入账号信息则停留在本页。
+- **统一认证登录入口**：全应用唯一登录入口在「设置 → 账号 → 账号信息」的「登录状态」分组（`stg_unified_login_title`），点击弹出 `UnifiedAuthWebViewDialog(mode = AuthWebMode.Combined)`，同一 WebView/CAS 会话一次完成校园卡 + 课表两个服务登录（先跑校园卡 probe 取 etToken/AccNum，再跳到课表 service 取 Cookie，15s 超时兜底仅回校园卡结果）；已登录时同一行用于重新登录，退出登录仍在「其它操作」。课表页、校园卡页、用水码页只提示并跳转账号信息，不再各自提供登录操作；OOBE 不含登录入口。从其它页面的「前往登录」跳转到账号信息时（`loginFlowActive`），登录弹窗关闭或完成后自动返回来源页面；从设置正常进入账号信息则停留在本页。
 - **Nh 专有能力**：课表自绘网格、电费逐级下拉、桌面小组件、`SecureScreen` 防截屏、敏感剪贴板标记、校园 VPN、调试页（release 为诊断日志页）。
 - **电费选宿舍**：`OverlayDropdownPreference` 逐级下拉——公寓（仙林默认 / 随园）→ 区/宿舍楼 → 宿舍楼 → 层（或单元）→ 宿舍号，按拼音排序，L1/L2 自动解析与单项跳过，选定后「添加并查询电量」保存。
 - **网络**：多数接口仅校园网开放且部分要求明文 HTTP。`DirectNetwork` 绑定非默认网络直连，`NnuApiSigner` 生成时间戳签名；`network_security_config.xml` 仅为校园域名与 `202.119.107.126` 放行明文。
@@ -170,7 +170,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 
 - 截图/UI 树：`observe_screen(include_screenshot=true)`；操作优先 `tap_element`，坐标看截图用 normalized 坐标。
 - 虚拟屏动画卡住时可将三个动画 scale 临时置 0，结束前恢复 1.0。
-- 关键回归路径：启动 → 引导（Startup → 免责声明 → 隐私与协议 → 权限获取 → 统一认证登录说明 → 完成）→ 主页卡片跳转 → 4 Tab 切换（主页/组件/课程表/设置）→ 组件内 3 个分段子页 → 设置各入口 → 个性化/主题设置 → 账号信息 → 通知/隐私与权限/开发者选项/关于 → 电费选宿舍下拉（隐藏组件顶栏与底栏）→ 课表/校园卡/用水码。
+- 关键回归路径：启动 → 引导（Startup → 免责声明 → 隐私与协议 → 权限获取 → 完成）→ 主页卡片跳转 → 4 Tab 切换（主页/组件/课程表/设置）→ 组件内 3 个分段子页 → 设置各入口 → 个性化/主题设置 → 账号信息 → 通知/隐私与权限/开发者选项/关于 → 电费选宿舍下拉（隐藏组件顶栏与底栏）→ 课表/校园卡/用水码。
 - 性能基线：冷启动约 615–676 ms；切 Tab Janky <1%、Missed Vsync 0；`logcat -b crash` 为空。
 
 ## 9. 安全设计（勿破坏）
