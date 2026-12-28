@@ -49,10 +49,21 @@ class CardController(private val context: Context) {
     private var epid: String? = null
     private var accNum: String = ""
 
+    private val cachedSnapshot = runCatching { store.cachedSnapshot() }.getOrNull()
+    private val hasPlainSession = runCatching { store.hasSessionPlain() }.getOrDefault(false)
+
     var state by mutableStateOf(
         CardUiState(
             studentId = store.studentId(),
+            loggedIn = hasPlainSession,
             configured = ApiConfigStore.isFeatureConfigured(context, ApiFeature.CARD),
+            accName = cachedSnapshot?.accName.orEmpty(),
+            accNum = cachedSnapshot?.accNum.orEmpty(),
+            cardNum = cachedSnapshot?.cardNum,
+            balance = cachedSnapshot?.balance ?: 0.0,
+            balanceRaw = cachedSnapshot?.balanceRaw,
+            hasWallet = cachedSnapshot?.hasWallet ?: false,
+            lastUpdatedMs = cachedSnapshot?.lastUpdatedMs,
         )
     )
         private set
@@ -92,7 +103,8 @@ class CardController(private val context: Context) {
         val now = System.currentTimeMillis()
         val updated = state.lastUpdatedMs
         if (updated != null && now - updated < maxAgeMs) return
-        if (now - lastRefreshAttemptAt < MIN_REFRESH_GAP_MS) return
+        // 手动强制刷新（maxAgeMs <= 0）跳过最小间隔节流；自动刷新仍保留节流避免频繁请求。
+        if (maxAgeMs > 0L && now - lastRefreshAttemptAt < MIN_REFRESH_GAP_MS) return
         lastRefreshAttemptAt = now
         refresh(silent = true)
     }
@@ -127,7 +139,23 @@ class CardController(private val context: Context) {
         }
         if (savedPwd != null && savedStudent.isNotBlank()) {
             loginInternal(savedStudent, savedPwd, force = true)
+            return
         }
+        // 本机既无 token 也无保存密码：清掉可能残留的明文会话标记与缓存快照，避免误显示已登录。
+        if (!state.loggedIn && cachedSnapshot == null) return
+        runCatching {
+            store.clearSessionKeepSessionPassword()
+        }
+        state = state.copy(
+            loggedIn = false,
+            accName = "",
+            cardNum = null,
+            balance = 0.0,
+            balanceRaw = null,
+            hasWallet = false,
+            lastUpdatedMs = null,
+            deals = emptyList(),
+        )
     }
 
     fun setError(message: String?) {
@@ -203,6 +231,7 @@ class CardController(private val context: Context) {
         if (clearQr) {
             qrState = CardQrState()
             CardQrBitmapCache.clear()
+            runCatching { store.clearCacheSnapshot() }
         }
         val notice = if (result.isDefaultPwd) {
             AppStrings.get(R.string.card_default_password_notice)
@@ -223,41 +252,57 @@ class CardController(private val context: Context) {
      * 不保存查询密码（若之前已保存密码则保持不变），仅持久化 etToken/AccNum/EPID。
      */
     suspend fun loginWithWebToken(etToken: String, accNumRaw: String, epidRaw: String?) {
-        if (state.loading) return
-        state = state.copy(loading = true, error = null, notice = null)
+        // 不因已有 loading/refreshing 直接返回：统一认证刚完成时必须用新 token 建会话并强制刷新。
+        state = state.copy(loading = true, refreshing = false, error = null, notice = null)
+        started = true
         try {
             val newToken = etToken.trim()
             if (newToken.isBlank()) {
                 throw EasytongException.LoginFailed(AppStrings.get(R.string.card_no_session_obtained))
             }
             token = newToken
-            accNum = accNumRaw.trim().ifBlank { state.studentId.trim() }
-            epid = epidRaw?.trim()?.takeIf { it.isNotBlank() } ?: store.epid()
-            val sid = state.studentId.ifBlank { accNum }
+            // accNum 回退链：回调参数 → 当前状态 → 明文缓存账号 → 学号。
+            val cachedAcc = runCatching { store.cachedAccNum() }.getOrDefault("")
+            val fallbackAcc = state.accNum.trim()
+                .ifBlank { cachedAcc.trim() }
+                .ifBlank { state.studentId.trim() }
+            accNum = accNumRaw.trim().ifBlank { fallbackAcc }
+            epid = epidRaw?.trim()?.takeIf { it.isNotBlank() }
+                ?: runCatching { store.epid() }.getOrNull()
+            val sid = state.studentId.ifBlank { accNum.ifBlank { store.studentId() } }
+            if (accNum.isBlank()) accNum = sid
             store.saveSession(sid, null, token, epid, accNum)
+            // 新会话切换账号：清掉旧快照与二维码，等待下方刷新写入新数据。
+            runCatching { store.clearCacheSnapshot() }
             qrState = CardQrState()
             CardQrBitmapCache.clear()
             state = state.copy(
                 loading = false,
+                refreshing = false,
                 loggedIn = true,
                 studentId = sid,
                 accNum = accNum,
                 error = null,
             )
-            refresh()
+            // 登录成功必定执行一次真实刷新并等待完成（force 绕过并发标志与节流）。
+            refresh(force = true)
         } catch (e: CancellationException) {
-            state = state.copy(loading = false)
+            state = state.copy(loading = false, refreshing = false)
             throw e
         } catch (e: Exception) {
-            state = state.copy(loading = false, error = friendlyError(e))
+            state = state.copy(loading = false, refreshing = false, error = friendlyError(e))
         }
     }
 
-    suspend fun refresh(silent: Boolean = false) {
-        if (state.refreshing || state.loading) return
-        if (!state.loggedIn && token.isBlank()) return
+    suspend fun refresh(silent: Boolean = false, force: Boolean = false) {
+        if (!force && (state.refreshing || state.loading)) return
+        if (!force && !state.loggedIn && token.isBlank()) return
         lastRefreshAttemptAt = System.currentTimeMillis()
-        state = state.copy(refreshing = true, error = if (silent) state.error else null)
+        state = state.copy(
+            loading = false,
+            refreshing = true,
+            error = if (silent) state.error else null,
+        )
         try {
             val snap = withSessionRetry {
                 if (token.isBlank() || accNum.isBlank()) {
@@ -270,26 +315,45 @@ class CardController(private val context: Context) {
                 // 更新持久化的 EPID（不清除密码）。
                 store.saveSession(state.studentId, null, token, epid, accNum)
             }
+            val resolvedAccNum = snap.accNum.ifBlank { accNum }
+            if (resolvedAccNum.isNotBlank()) accNum = resolvedAccNum
+            val updatedAt = System.currentTimeMillis()
+            runCatching {
+                store.saveCacheSnapshot(
+                    CardCacheSnapshot(
+                        accName = snap.accName,
+                        accNum = resolvedAccNum,
+                        cardNum = snap.cardNum,
+                        balance = snap.balance,
+                        balanceRaw = snap.balanceRaw,
+                        hasWallet = snap.hasWallet,
+                        lastUpdatedMs = updatedAt,
+                    )
+                )
+            }
             state = state.copy(
+                loading = false,
                 refreshing = false,
                 loggedIn = true,
                 error = null,
                 accName = snap.accName,
-                accNum = snap.accNum,
+                accNum = resolvedAccNum,
                 cardNum = snap.cardNum,
                 balance = snap.balance,
                 balanceRaw = snap.balanceRaw,
                 hasWallet = snap.hasWallet,
                 deals = snap.deals,
-                lastUpdatedMs = System.currentTimeMillis(),
+                lastUpdatedMs = updatedAt,
             )
         } catch (e: CancellationException) {
-            state = state.copy(refreshing = false)
+            state = state.copy(loading = false, refreshing = false)
             throw e
         } catch (e: EasytongException.SessionExpired) {
             expireSession(AppStrings.get(R.string.card_session_expired_relogin))
         } catch (e: Exception) {
+            // 刷新失败保留已缓存的余额与更新时间。
             state = state.copy(
+                loading = false,
                 refreshing = false,
                 error = friendlyError(e),
             )
@@ -381,6 +445,7 @@ class CardController(private val context: Context) {
         qrState = CardQrState()
         CardQrBitmapCache.clear()
         state = state.copy(
+            loading = false,
             refreshing = false,
             loggedIn = false,
             error = message,
@@ -388,7 +453,9 @@ class CardController(private val context: Context) {
             accName = "",
             cardNum = null,
             balance = 0.0,
+            balanceRaw = null,
             hasWallet = false,
+            lastUpdatedMs = null,
         )
     }
 

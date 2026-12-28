@@ -266,7 +266,7 @@ fun CampusCardScreen(
                             state.lastUpdatedMs?.let { ts ->
                                 AppStrings.get(
                                     R.string.card_last_updated,
-                                    SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ts)),
+                                    SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(ts)),
                                 )
                             } ?: notUpdatedText
                         }

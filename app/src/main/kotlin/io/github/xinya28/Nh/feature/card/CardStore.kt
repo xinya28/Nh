@@ -13,14 +13,28 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** 最近一次成功刷新的校园卡快照（明文缓存，仅用于启动首帧展示，不含凭据）。 */
+data class CardCacheSnapshot(
+    val accName: String = "",
+    val accNum: String = "",
+    val cardNum: String? = null,
+    val balance: Double = 0.0,
+    val balanceRaw: String? = null,
+    val hasWallet: Boolean = false,
+    val lastUpdatedMs: Long? = null,
+)
+
 /**
  * 校园卡账号与登录态存储（SharedPreferences）。
  * 密码使用 Android Keystore 的 AES/GCM 密钥加密后再保存，避免明文落盘。
+ * 余额快照与「是否存在会话」标记存放在独立的明文 SharedPreferences 中，
+ * 以便启动首帧无需解密 Keystore 即可展示上次余额。
  */
 class CardStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val appPrefs = appContext.getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE)
+    private val cachePrefs = appContext.getSharedPreferences(CACHE_PREFS_NAME, Context.MODE_PRIVATE)
 
     init {
         prefs.migrateSecrets(KEY_TOKEN, KEY_EPID, KEY_ACC_NUM)
@@ -47,6 +61,7 @@ class CardStore(context: Context) {
             ed.putString(KEY_PASSWORD_ENC, enc)
         }
         ed.apply()
+        cachePrefs.edit().putBoolean(KEY_HAS_SESSION, true).apply()
     }
 
     fun loadPassword(): String? {
@@ -58,6 +73,57 @@ class CardStore(context: Context) {
     fun epid(): String? = prefs.getSecretString(KEY_EPID, null)?.takeIf { it.isNotBlank() }
     fun accNum(): String = prefs.getSecretString(KEY_ACC_NUM, "").orEmpty()
 
+    /** 明文会话存在标记：启动首帧无需读取 Keystore 即可判断是否展示缓存余额。 */
+    fun hasSessionPlain(): Boolean = cachePrefs.getBoolean(KEY_HAS_SESSION, false)
+
+    /** 读取最近一次成功刷新的缓存快照（明文，读取开销低）。 */
+    fun cachedSnapshot(): CardCacheSnapshot? {
+        if (!cachePrefs.contains(KEY_CACHE_UPDATED_MS)) return null
+        return CardCacheSnapshot(
+            accName = cachePrefs.getString(KEY_CACHE_ACC_NAME, "").orEmpty(),
+            accNum = cachePrefs.getString(KEY_CACHE_ACC_NUM, "").orEmpty(),
+            cardNum = cachePrefs.getString(KEY_CACHE_CARD_NUM, null)?.takeIf { it.isNotBlank() },
+            balance = java.lang.Double.longBitsToDouble(
+                cachePrefs.getLong(KEY_CACHE_BALANCE_BITS, java.lang.Double.doubleToRawLongBits(0.0))
+            ),
+            balanceRaw = cachePrefs.getString(KEY_CACHE_BALANCE_RAW, null),
+            hasWallet = cachePrefs.getBoolean(KEY_CACHE_HAS_WALLET, false),
+            lastUpdatedMs = cachePrefs.getLong(KEY_CACHE_UPDATED_MS, 0L).takeIf { it > 0L },
+        )
+    }
+
+    /** 明文缓存中的账号（无缓存时为空），避免启动路径解密 Keystore。 */
+    fun cachedAccNum(): String = cachePrefs.getString(KEY_CACHE_ACC_NUM, "").orEmpty()
+
+    /** 刷新成功后保存快照，供下次启动首帧展示。 */
+    fun saveCacheSnapshot(snapshot: CardCacheSnapshot) {
+        cachePrefs.edit()
+            .putString(KEY_CACHE_ACC_NAME, snapshot.accName)
+            .putString(KEY_CACHE_ACC_NUM, snapshot.accNum)
+            .putString(KEY_CACHE_CARD_NUM, snapshot.cardNum)
+            .putLong(
+                KEY_CACHE_BALANCE_BITS,
+                java.lang.Double.doubleToRawLongBits(snapshot.balance),
+            )
+            .putString(KEY_CACHE_BALANCE_RAW, snapshot.balanceRaw)
+            .putBoolean(KEY_CACHE_HAS_WALLET, snapshot.hasWallet)
+            .putLong(KEY_CACHE_UPDATED_MS, snapshot.lastUpdatedMs ?: System.currentTimeMillis())
+            .apply()
+    }
+
+    /** 清空余额快照（退出登录 / 会话过期 / 切换账号）。 */
+    fun clearCacheSnapshot() {
+        cachePrefs.edit()
+            .remove(KEY_CACHE_ACC_NAME)
+            .remove(KEY_CACHE_ACC_NUM)
+            .remove(KEY_CACHE_CARD_NUM)
+            .remove(KEY_CACHE_BALANCE_BITS)
+            .remove(KEY_CACHE_BALANCE_RAW)
+            .remove(KEY_CACHE_HAS_WALLET)
+            .remove(KEY_CACHE_UPDATED_MS)
+            .apply()
+    }
+
     /** 手动退出：清除会话与已保存密码，保留账号用于下次预填。 */
     fun logout() {
         prefs.edit()
@@ -66,6 +132,10 @@ class CardStore(context: Context) {
             .remove(KEY_ACC_NUM)
             .remove(KEY_PASSWORD_ENC)
             .apply()
+        cachePrefs.edit()
+            .putBoolean(KEY_HAS_SESSION, false)
+            .apply()
+        clearCacheSnapshot()
     }
 
     /** 会话过期：仅清除会话字段，保留账号与已保存的加密密码，供静默重登或手动登录使用。 */
@@ -75,6 +145,10 @@ class CardStore(context: Context) {
             .remove(KEY_EPID)
             .remove(KEY_ACC_NUM)
             .apply()
+        cachePrefs.edit()
+            .putBoolean(KEY_HAS_SESSION, false)
+            .apply()
+        clearCacheSnapshot()
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -113,7 +187,16 @@ class CardStore(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "campus_card_prefs"
+        private const val CACHE_PREFS_NAME = "campus_card_cache_prefs"
         private const val APP_PREFS_NAME = "campus_helper_prefs"
+        private const val KEY_HAS_SESSION = "has_session"
+        private const val KEY_CACHE_ACC_NAME = "cache_acc_name"
+        private const val KEY_CACHE_ACC_NUM = "cache_acc_num"
+        private const val KEY_CACHE_CARD_NUM = "cache_card_num"
+        private const val KEY_CACHE_BALANCE_BITS = "cache_balance_bits"
+        private const val KEY_CACHE_BALANCE_RAW = "cache_balance_raw"
+        private const val KEY_CACHE_HAS_WALLET = "cache_has_wallet"
+        private const val KEY_CACHE_UPDATED_MS = "cache_updated_ms"
         private const val APP_KEY_STUDENT_ID = "student_id"
         private const val KEY_STUDENT_ID = "student_id"
         private const val KEY_TOKEN = "et_token"

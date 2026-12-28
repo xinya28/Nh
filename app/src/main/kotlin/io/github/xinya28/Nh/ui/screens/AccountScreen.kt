@@ -100,8 +100,8 @@ fun AccountScreen(
     var saveFeedback by remember { mutableStateOf<String?>(null) }
     var actionFeedback by remember { mutableStateOf<String?>(null) }
 
-    val cardLoggedIn = cardState.loggedIn || (cardStore.token().isNotBlank() && cardStore.accNum().isNotBlank())
-    val cardAccNum = cardState.accNum.ifBlank { cardStore.accNum() }
+    val cardLoggedIn = cardState.loggedIn || cardStore.hasSessionPlain()
+    val cardAccNum = cardState.accNum.ifBlank { cardStore.cachedAccNum() }
     val scheduleLoggedIn = scheduleState.loggedIn || authStore.scheduleLoggedIn()
     val scheduleExpired = scheduleState.sessionExpired && scheduleLoggedIn
     var showLogin by remember { mutableStateOf(false) }
@@ -330,18 +330,25 @@ contentScrolledSignal = { scrollState.value > 0 },
                     scope.launch {
                         if (result.cookies.isNotBlank()) scheduleController.saveSession(result.cookies)
                         if (result.etToken.isNotBlank()) {
+                            // loginWithWebToken 内部会等待一次真实校园卡快照刷新完成后再返回。
                             cardController.loginWithWebToken(result.etToken, result.accNum, result.epid)
-                            val sid = result.accNum.trim().ifBlank { cardController.state.accNum.trim() }
+                            val sid = result.accNum.trim()
+                                .ifBlank { cardController.state.accNum.trim() }
+                                .ifBlank { cardController.state.studentId.trim() }
                             if (sid.isNotBlank() && cardController.state.loggedIn) {
                                 state.saveAccount(studentId = sid, nickname = state.nickname)
                             }
                         }
+                        val cardError = cardController.state.error
+                        val cardOk = cardController.state.loggedIn && cardError.isNullOrBlank()
+                        val scheduleOk = scheduleController.state.loggedIn || authStore.scheduleLoggedIn()
                         actionFeedback = when {
-                            cardController.state.loggedIn &&
-                                (scheduleController.state.loggedIn || authStore.scheduleLoggedIn()) ->
+                            cardOk && scheduleOk ->
                                 context.getString(R.string.stg_login_success_feedback)
-                            cardController.state.error?.isNotBlank() == true ->
-                                cardController.state.error.orEmpty()
+                            cardError?.isNotBlank() == true ->
+                                cardError
+                            cardOk && !scheduleOk ->
+                                context.getString(R.string.stg_login_partial_feedback)
                             else -> context.getString(R.string.stg_login_partial_feedback)
                         }
                         // 从其它页面的「前往登录」进入时，登录流程结束后自动回到来源页面。

@@ -38,13 +38,14 @@
     <string name="home_warning_not_configured">NNU APIs are not configured yet. Tap to open API settings and apply the NNU preset.</string>
     <string name="home_dorm_electricity">Dorm electricity</string>
     <string name="home_campus_card_balance">Campus card</string>
+    <string name="home_card_balance_updated">%1$s · as of %2$s</string>
     <string name="home_api_config">API configuration</string>
     <string name="home_api_configured_nnu">Configured (NNU)</string>
     <string name="home_version">Version</string>
     <string name="home_device_model">Device model</string>
     <string name="home_about_nh">About NNU Helper</string>
     <string name="home_about_nh_summary">Version info · Open-source licenses · Repository</string>
-    <string name="home_qr_pull_hint">Keep pulling to show campus code</string>
+    <string name="home_qr_pull_hint">Keep swiping right to show campus code</string>
     <string name="home_qr_pull_release_hint">Release to show campus code</string>
     <string name="home_qr_pull_need_login">Sign in to show campus code</string>
     <string name="home_qr_pull_not_configured">Configure the campus card API first</string>
