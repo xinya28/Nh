@@ -10,22 +10,32 @@
 - 推送 `dev` 后构建 pre：在 `dev` 分支触发 `Build Release APK` 工作流（workflow_dispatch，tag 用当前版本号），自动发布下一版 `vX.Y.Z-pre-dev` prerelease；不要手工创建 `main` 正式 Release。
 - 提交信息统一使用中文；不要把密钥、Token、账号、Cookie 写入仓库。
 
-## 待完成（本轮反馈）
+## 本轮反馈（已完成）
 
-- [ ] **VPN 无法登录 + 密码输入安全**
-  - 修复 VPN 门户登录失败（对照 auth_psw.js 非 MITM 路径核对 `svpn_rand_code` 等参数与流程）。
-  - VPN 密码与二次认证密码输入框改为真正面向密码的安全输入（禁止输入法学习/联想/复制粘贴），保留「保存密码 / 自动登录」。
-- [ ] **安全全面检查与修复**
-  - 审计并修复 WebView 调试开关、FileProvider 暴露范围、明文流量域名范围、备份策略、日志脱敏、证书校验/固定、组件导出、生物验证是否真正生效等安全问题。
-- [ ] **性能与图形性能检查与优化**
-  - 审计当前主线程/组合/绘制/模糊与离屏录制开销，落地安全的图形性能与处理器性能优化。
-- [ ] **背景模糊设计回退**
-  - 回退到此前用户反馈「边缘感强、过渡不自然」时的模糊设计（更早于 f5558a9 的回滚），移除后续加的顶栏 32dp 渐隐尾部/自绘渐变模糊，恢复 Miuix 默认渐进模糊与均匀毛玻璃；保留既有性能优化。
-- [ ] **弹出菜单玻璃材质透明度调整**
-  - 「弹出菜单材质 → 玻璃」进一步调透并保持朦胧模糊玻璃感（顶栏菜单与设置下拉统一），纯色档不变。
-- [ ] **仓库文档与应用内免责/隐私内容校对**
-  - 检查仓库文档（AGENTS/HANDOFF/TASKS/README/BUILD 等）与 README 功能描述是否过时。
-  - 检查并修正应用内免责声明、隐私与协议、隐私说明、权限说明、设置摘要等与实际实现不符或错误之处；统一「账号」口径（禁止「学号」）。
+- [x] **VPN 无法登录 + 密码输入安全**
+  - 根因：`auth_psw.js` 非 MITM（Android）路径提交原始图形验证码作为 `svpn_rand_code`，旧代码错误提交 md5；已改为提交原始验证码并补齐 Referer、Accept-Language 与 psw_config 响应头 TWFID 更新，密码 RSA 加密流程保持。
+  - 门户密码与二次认证密码改用 Compose `BasicSecureTextField`（`KeyboardType.Password`、关闭自动纠错、系统密码遮蔽/禁止复制剪切，圆角卡片外观与 Miuix 一致）；保留保存密码/自动登录；独立 VPN 页启用防截屏。
+  - 验证：debug 构建安装虚拟屏，VPN 页面截图确认安全密码框样式、保存密码/自动登录与页面顺序正常。
+- [x] **安全全面检查与修复**
+  - release 关闭 WebView 调试；统一安全 WebSettings（禁用文件/内容/跨源访问、收紧混合内容为兼容模式、启用 Safe Browsing）；弹窗 WebView 同步安全设置；删除含 token/账号/页面正文的诊断日志并脱敏 console/错误日志。
+  - AppLogger 先脱敏再输出 logcat，release 仅 WARN+；LogRedactor 扩展 njnu.edu.cn/202.119.107.126 URL 整段打码；FileProvider 仅暴露 cache/exports；新增 `data_extraction_rules.xml` 禁用云备份与设备迁移。
+  - 生物验证真正生效：新增 `security/BiometricGate.kt`，冷启动与后台回前台验证（BiometricPrompt 或锁屏凭据），未通过时遮挡内容、拦截触摸/返回、隐藏底层无障碍语义并防截屏；首次组合已处理 ON_RESUME 晚到场景。
+  - 验证：debug 构建安装启动正常，logcat crash 无新增；既有明文域名策略与临时文件共享路径经核对保留。
+- [x] **性能与图形性能检查与优化**
+  - `AboutScreen` 去掉根作用域逐像素滚动状态读取，阈值读取收窄到顶栏绘制层并 remember 静态列表，解决滚动时整页重组。
+  - `AppStrings` 缓存本地化 Context 并在 Activity 重建/配置变化时失效，避免高频系统 LocaleManager 查询。
+  - `AppLogger` 无订阅时不复制 600 条快照；文件写入改单线程批量队列；`DebugScreen` 首次进入同步缓冲；Dashboard 60 秒检查跟随 STARTED 生命周期；主 Tab/组件子页活跃态读取收窄到 `ActiveBackdropHost` 薄壳，避免切页停稳整页重组。
+  - 验证：合并后 debug 构建成功，冷启动/虚拟屏首页正常，`logcat -b crash` 无异常。
+- [x] **背景模糊设计回退**
+  - 回到 `f13fb46^` 时的模糊实现：`BlurredBar` 恢复简单 `Box + textureBlur` 均匀毛玻璃（删除 32dp smootherstep 渐隐尾部和 UniformBarBlur）；`GlassTopAppBar` 恢复默认 `BandOverhang`（移除 ProgressiveBandOverhang 32dp），保留 `LocalRootBackdrop` 等既有性能优化与 OOBE 底部遮罩。
+  - 验证：构建成功；设置页等顶栏/页面显示正常。
+- [x] **弹出菜单玻璃材质透明度调整**
+  - `PopupMenus` 新增共享玻璃 visuals：保留 60dp 模糊、描边与阴影，着色层 alpha 缩放到 0.45、动态取色蒙层 SrcOver alpha 降至 0.42，顶栏弹出菜单与设置下拉统一更透更朦胧；纯色档不变。
+  - 验证：虚拟屏设置页语言下拉截图确认面板半透明、背景朦胧透出且文字可读。
+- [x] **仓库文档与应用内免责/隐私内容校对**
+  - 修正通知权限/提醒描述（当前仅校园 VPN 运行状态通知；课程/电费提醒为预留仅保存偏好）、补充 VPN 保存密码与退出登录范围、补齐明文域名/系统 CA/VPN TOFU 证书说明、补全隐私数据处理范围与校园卡明文快照说明；统一「账号」口径。
+  - 更新 HANDOFF/AGENTS/TASKS/README/BUILD 到当前四组设置、隐私/权限分级、通知折叠卡片、组件动画/隐藏底栏、下拉刷新+右滑二维码、VPN 保存密码、生物验证门禁、安全加固与性能优化现状；修正 HANDOFF 生物验证门禁描述。
+  - 验证：debug 构建资源解析通过；虚拟屏设置页/组件页显示正常。
 
 ## 进行中
 
