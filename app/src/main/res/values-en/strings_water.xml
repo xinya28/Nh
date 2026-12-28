@@ -52,6 +52,11 @@
     <string name="water_confirm_acquire">Confirm and get</string>
 
     <!-- 时间/倒计时 -->
+    <string name="water_progress_duration_label">Time remaining</string>
+    <string name="water_progress_uses_label">Uses remaining</string>
+    <string name="water_progress_percent">%1$d%%</string>
+    <string name="water_progress_uses_value">%1$d uses left</string>
+    <string name="water_progress_uses_unknown">Unknown</string>
     <string name="water_remain_prefix">%1$s left</string>
     <string name="water_remain_days">%1$d days %2$02d:%3$02d:%4$02d</string>
     <string name="water_remain_one_day">1 day %1$02d:%2$02d:%3$02d</string>
