@@ -11,9 +11,15 @@ import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.feature.config.ScheduleEndpoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 data class ScheduleUiState(
@@ -90,8 +96,41 @@ class ScheduleController(context: Context) {
     @Volatile
     private var keepAliveInFlight = false
 
+    /** 探测进行中收到的刷新请求，等探测结束后再执行，避免并发请求/Cookie 写回竞争。 */
+    @Volatile
+    private var pendingRefresh = false
+
+    /** 前台保活循环（仅应用前台运行）。 */
+    private var foregroundKeepAliveJob: Job? = null
+
+    /** 前台保活循环是否处于活动状态。 */
+    @Volatile
+    private var foregroundActive = false
+
+    /** 缓存/配置加载互斥，避免前台保活与页面同时初始化状态。 */
+    private val loadMutex = Mutex()
+
     /** 进入页面调用：读取缓存与配置，仅在缓存过期时自动刷新。读盘与解密放到 IO 线程，避免切页动画卡顿。 */
     suspend fun start() {
+        if (hasLoaded) {
+            // 已加载过缓存：不重读磁盘、不重置状态，仅同步数据源配置并按需刷新/保活。
+            val available = withContext(Dispatchers.IO) {
+                ApiConfigStore.isFeatureConfigured(appContext, ApiFeature.SCHEDULE)
+            }
+            if (available != state.sourceAvailable) {
+                state = state.copy(sourceAvailable = available)
+            }
+            ensureFresh()
+            return
+        }
+        loadState(autoRefresh = true)
+    }
+
+    /**
+     * 读取本地会话/配置/快照快照。
+     * [autoRefresh] 为 false 时只读初始化，不触发完整课表刷新（前台保活专用）。
+     */
+    private suspend fun loadState(autoRefresh: Boolean) = loadMutex.withLock {
         val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val loggedIn = sessionStore.scheduleLoggedIn()
             val available = ApiConfigStore.isFeatureConfigured(appContext, ApiFeature.SCHEDULE)
@@ -126,7 +165,7 @@ class ScheduleController(context: Context) {
         hasLoaded = true
         // 以最近一次快照/已有探测时间作为活动基线，避免启动后立刻触发保活。
         lastSessionProbeAt = maxOf(lastSessionProbeAt, loaded.snap.fetchedAt, state.fetchedAt)
-        if (loaded.needAuto) refresh()
+        if (autoRefresh && loaded.needAuto) refresh()
     }
 
     /**
@@ -156,31 +195,99 @@ class ScheduleController(context: Context) {
     }
 
     /**
-     * 轻量会话保活：直接 GET 一个小接口（约 10 秒超时），成功即续期；
-     * 明确 AUTH_EXPIRED 时标记 sessionExpired；普通网络/接口错误只记日志。
-     * 异步执行并立即返回，避免阻塞首页其它数据刷新。
+     * 应用进入前台：启动会话保活循环（幂等），由 MainActivity.onStart 调用。
+     * 不依赖首页是否可见：前台每约 60 秒检查一次，仅在已配置、已登录、未过期且
+     * 距最近活动/探测超过 [SESSION_KEEPALIVE_INTERVAL_MS] 时才发一次轻量探测，
+     * 不触发完整课表刷新；退到后台时由 [stopForegroundKeepAlive] 停止。
+     */
+    @Synchronized
+    fun startForegroundKeepAlive() {
+        if (foregroundActive && foregroundKeepAliveJob?.isActive == true) return
+        foregroundActive = true
+        foregroundKeepAliveJob?.cancel()
+        foregroundKeepAliveJob = scope.launch {
+            AppLogger.i("Schedule", "前台会话保活启动")
+            while (isActive) {
+                try {
+                    foregroundKeepAliveTick()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // 单次检查异常不应终止整个前台保活循环。
+                    AppLogger.w("Schedule", "前台保活检查失败 error=${e::class.simpleName}")
+                }
+                delay(FOREGROUND_KEEPALIVE_TICK_MS)
+            }
+        }
+    }
+
+    /** 应用退到后台：停止前台保活循环，后台不额外耗电（幂等）。 */
+    @Synchronized
+    fun stopForegroundKeepAlive() {
+        val running = foregroundKeepAliveJob?.isActive == true
+        foregroundActive = false
+        foregroundKeepAliveJob?.cancel()
+        foregroundKeepAliveJob = null
+        if (running) AppLogger.i("Schedule", "前台会话保活停止")
+    }
+
+    /** 前台保活单次检查：只读状态 + 必要时轻量探测，不拉取完整课表。 */
+    private suspend fun foregroundKeepAliveTick() {
+        if (!ApiConfigStore.isFeatureConfigured(appContext, ApiFeature.SCHEDULE)) return
+        if (!hasLoaded) {
+            // 只做本地初始化，不因保活触发完整刷新（刷新仍由原有入口触发）。
+            loadState(autoRefresh = false)
+        }
+        if (!state.sourceAvailable || !state.loggedIn || state.sessionExpired) return
+        if (state.refreshing || keepAliveInFlight) return
+        val now = System.currentTimeMillis()
+        val lastActivity = maxOf(lastSessionProbeAt, state.fetchedAt)
+        if (now - lastActivity > SESSION_KEEPALIVE_INTERVAL_MS) {
+            launchSessionKeepAlive()
+        }
+    }
+
+    /**
+     * 轻量会话保活：直接 GET 一个小接口（10 秒超时），成功即续期；
+     * 明确 AUTH_EXPIRED 时标记 sessionExpired；普通网络/接口错误只记日志，不改过期状态。
+     * 探测路径优先 currentTermPath，其次 weekByDatePath，最后 timetablePath。
+     * 异步执行并立即返回，避免阻塞其它数据刷新。
      */
     private fun launchSessionKeepAlive() {
-        if (keepAliveInFlight) return
+        if (keepAliveInFlight || state.refreshing) return
         keepAliveInFlight = true
         lastSessionProbeAt = System.currentTimeMillis()
         scope.launch {
             try {
                 val ep = ApiConfigStore.resolve(appContext, ApiFeature.SCHEDULE).schedule
-                val path = ep.weekByDatePath.ifBlank {
-                    ep.currentTermPath.ifBlank { ep.timetablePath }
+                val path: String
+                val params: Map<String, String>
+                when {
+                    ep.currentTermPath.isNotBlank() -> {
+                        path = ep.currentTermPath
+                        params = emptyMap()
+                    }
+                    ep.weekByDatePath.isNotBlank() -> {
+                        path = ep.weekByDatePath
+                        params = mapOf("RQ" to LocalDate.now().toString())
+                    }
+                    else -> {
+                        path = ep.timetablePath
+                        params = emptyMap()
+                    }
                 }
                 if (path.isBlank()) {
                     AppLogger.w("Schedule", "会话保活跳过：未配置可探测路径")
                     return@launch
                 }
                 val api = ScheduleApi(appContext)
-                val text = api.fetchText(ep, path, emptyMap(), timeoutMs = 10_000)
+                val text = api.fetchText(ep, path, params, timeoutMs = 10_000)
                 lastSessionProbeAt = System.currentTimeMillis()
                 AppLogger.i("Schedule", "会话保活成功 len=${text.length}")
                 if (state.sessionExpired) {
                     state = state.copy(sessionExpired = false, error = null)
-                    refresh()
+                    // 等探测收尾（释放 keepAliveInFlight）后再触发刷新，避免并发重入。
+                    pendingRefresh = true
                 }
             } catch (e: ScheduleFetchException) {
                 lastSessionProbeAt = System.currentTimeMillis()
@@ -194,6 +301,7 @@ class ScheduleController(context: Context) {
                         error = e.message ?: "课表会话已过期，请重新登录",
                     )
                 } else {
+                    // 普通网络/接口错误不得把会话误判为过期。
                     AppLogger.w(
                         "Schedule",
                         "会话保活失败 sessionExpired=false msg=${e.message}",
@@ -207,6 +315,10 @@ class ScheduleController(context: Context) {
                 )
             } finally {
                 keepAliveInFlight = false
+                if (pendingRefresh) {
+                    pendingRefresh = false
+                    if (state.loggedIn && state.sourceAvailable) refresh()
+                }
             }
         }
     }
@@ -233,6 +345,11 @@ class ScheduleController(context: Context) {
     /** 手动刷新（强制请求）。 */
     fun refresh() {
         if (state.refreshing) return
+        if (keepAliveInFlight) {
+            // 保活探测进行中：排队到探测结束后再刷新，避免并发请求与 Cookie 写回竞争。
+            pendingRefresh = true
+            return
+        }
         if (!state.sourceAvailable) {
             state = state.copy(error = ScheduleSource.DETAIL_UNCONFIGURED)
             return
@@ -250,7 +367,7 @@ class ScheduleController(context: Context) {
     private suspend fun doRefresh() {
         val ep = ApiConfigStore.resolve(appContext, ApiFeature.SCHEDULE).schedule
         val api = ScheduleApi(appContext)
-        val old = snapshotStore.load()
+        val old = withContext(Dispatchers.IO) { snapshotStore.load() }
         try {
             val term = fetchTerm(api, ep, old)
             val today = LocalDate.now()
@@ -267,7 +384,7 @@ class ScheduleController(context: Context) {
             val changes = runCatching { fetchChanges(api, ep, term.term) }.getOrDefault(emptyList())
             val unscheduled = runCatching { fetchUnscheduled(api, ep, term.term) }.getOrDefault(emptyList())
             val adjusted = adjustCourses(courses, changes)
-            val renames = nameStore.loadForTerm(term.term)
+            val renames = withContext(Dispatchers.IO) { nameStore.loadForTerm(term.term) }
             val now = System.currentTimeMillis()
             lastSessionProbeAt = now
             val snap = ScheduleSnapshot(
@@ -282,7 +399,7 @@ class ScheduleController(context: Context) {
                 changes = changes,
                 unscheduled = unscheduled,
             )
-            snapshotStore.save(snap)
+            withContext(Dispatchers.IO) { snapshotStore.save(snap) }
             state = state.copy(
                 loggedIn = true,
                 refreshing = false,
@@ -495,6 +612,9 @@ class ScheduleController(context: Context) {
 
         /** 课表会话保活探测间隔：低于 ehallapp 约 20–30 分钟的空闲超时。 */
         const val SESSION_KEEPALIVE_INTERVAL_MS = 10 * 60_000L
+
+        /** 前台保活检查周期（秒级检查，是否真正探测由间隔决定）。 */
+        private const val FOREGROUND_KEEPALIVE_TICK_MS = 60_000L
 
         @Volatile
         private var instance: ScheduleController? = null

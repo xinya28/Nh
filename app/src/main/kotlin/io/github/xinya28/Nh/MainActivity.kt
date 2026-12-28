@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
+import io.github.xinya28.Nh.feature.schedule.ScheduleController
 import io.github.xinya28.Nh.feature.vpn.VpnCertPinning
 import io.github.xinya28.Nh.feature.water.WaterCodeController
 import io.github.xinya28.Nh.ui.CampusHelperApp
@@ -74,9 +75,12 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // 用水码轮询跟随 App 前后台：前台启动、后台停止，页面内调用保持幂等。
         WaterCodeController.start(applicationContext)
+        // 课表/统一认证会话保活跟随 App 前后台，不依赖首页是否可见。
+        ScheduleController.shared(applicationContext).startForegroundKeepAlive()
     }
 
     override fun onStop() {
+        ScheduleController.shared(applicationContext).stopForegroundKeepAlive()
         WaterCodeController.stop()
         super.onStop()
     }

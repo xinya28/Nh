@@ -207,6 +207,8 @@ class ScheduleApi(context: Context) {
             AppLogger.w("Schedule", "webview api=$file failed")
         }
 
+        // 只有明确确认认证页/认证过期才标记过期；WebView 超时或网络失败（authPage=false）
+        // 以及普通 API_ERROR 都按普通失败处理，避免把登录态误判为已过期。
         val expired = directKind == ScheduleResponseKind.AUTH_EXPIRED ||
             webKind == ScheduleResponseKind.AUTH_EXPIRED ||
             web?.authPage == true
@@ -351,7 +353,9 @@ object ScheduleWebViewFetcher {
             finished = true
             capturedCookies = runCatching { collectCookies() }.getOrDefault("")
             runCatching { CookieManager.getInstance().flush() }
-            val finalAuthPage = value == null && lastPageIsAuth
+            // 只有真正观察到过认证页且当前仍停留在认证页才视为确认过期；
+            // viaCas 起点未加载/网络超时时 sawAuthPage=false，不应误判为会话过期。
+            val finalAuthPage = value == null && sawAuthPage && lastPageIsAuth
             AppLogger.i(
                 TAG,
                 "finish viaCas=$viaCas host=$finalHost sawAuthPage=$sawAuthPage finalAuthPage=$finalAuthPage " +
@@ -658,7 +662,9 @@ object ScheduleWebViewFetcher {
         val first = withTimeoutOrNull(guardMs) { result.await() }
         if (first == null) finish(null)
         val finalResult = first ?: result.await()
-        if (capturedCookies.isNotBlank()) {
+        // viaCas 失败停留在认证页时，CookieManager 中可能是新种下的未认证会话 Cookie，
+        // 不能写回覆盖本地已保存的有效课表 Cookie；仅在取数成功或非认证失败时写回。
+        if (capturedCookies.isNotBlank() && !(viaCas && finalResult.authPage)) {
             val merged = withContext(Dispatchers.IO) {
                 runCatching { AuthSessionStore(appCtx).mergeCookieHeader(capturedCookies) }.getOrDefault(0)
             }
