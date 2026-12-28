@@ -30,7 +30,10 @@ import javax.net.ssl.X509TrustManager
  * 2. GET /public/psw_config       → USE_RAND_CODE / RSA_ENCRYPT_KEY(hex 模) / RSA_ENCRYPT_EXP / CSRF_RAND_CODE
  * 3. POST /por/login_psw.csp?anti_replay=1&encrypt=1
  *      svpn_name, svpn_password = hex(RSA_PKCS1v15(密码 + "_" + CSRF_RAND_CODE)),
- *      svpn_req_randcode = CSRF_RAND_CODE, svpn_rand_code = md5(图形码), mitm_result = ""
+ *      svpn_req_randcode = CSRF_RAND_CODE, svpn_rand_code = 原始图形码（非 MITM 路径）,
+ *      mitm_result = ""
+ *    说明：auth_psw.js 中 md5(图形码) 仅在 Windows + ECAgent + enableMidAtkCheck 的 MITM 分支
+ *    使用；非 MITM 分支（Android 走这里）提交原始图形验证码字符串。
  *    响应 XML：<Result> / <NextAuth> / <NextService> / <TwfID> / <ErrorCode> / <Message>
  * 4. 二次认证：POST /por/login_radius.csp  svpn_inputradius=密码
  * 5. ECAgent token：新建普通 TLS 连接（非 L3IP SessionId），发 GET /por/conf.csp + /por/rclist.csp
@@ -125,6 +128,8 @@ class VpnLoginClient(
         conn.instanceFollowRedirects = false
         conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) EasyConnect/7.6.9")
         conn.setRequestProperty("Accept", "*/*")
+        conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+        conn.setRequestProperty("Referer", "https://$host/portal/")
         if (cookie != null) conn.setRequestProperty("Cookie", "TWFID=$cookie")
         return conn
     }
@@ -164,6 +169,7 @@ class VpnLoginClient(
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val xml = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            extractTwfidFromHeaders(conn)
             if (code !in 200..299) throw VpnLoginException(context.getString(R.string.vpn_login_fetch_config_failed, code, xml.take(120)))
             val key = xmlTag(xml, "RSA_ENCRYPT_KEY")
             val exp = xmlTag(xml, "RSA_ENCRYPT_EXP")?.toIntOrNull() ?: 65537
@@ -194,9 +200,10 @@ class VpnLoginClient(
     fun loginPsw(username: String, password: String, randCode: String): LoginResult {
         val cfg = config ?: fetchPswConfig()
         val enc = encryptPassword(password, cfg)
-        val randMd5 = md5Hex(randCode.trim())
+        // 非 MITM 路径（Android 无 ECAgent）与 auth_psw.js 一致：提交原始图形验证码，而非 md5。
+        val rawCode = randCode.trim()
         val form = buildString {
-            append("svpn_rand_code=").append(URLEncoder.encode(randMd5, "UTF-8"))
+            append("svpn_rand_code=").append(URLEncoder.encode(rawCode, "UTF-8"))
             append("&mitm_result=")
             append("&svpn_req_randcode=").append(URLEncoder.encode(cfg.csrfRandCode, "UTF-8"))
             append("&svpn_name=").append(URLEncoder.encode(username, "UTF-8"))

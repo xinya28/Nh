@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.asPaddingValues
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +30,9 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -42,11 +47,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,6 +73,7 @@ import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
+import io.github.xinya28.Nh.ui.util.SecureScreen
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
 import io.github.xinya28.Nh.ui.icons.AppSymbol
@@ -79,7 +89,6 @@ import top.yukonga.miuix.kmp.basic.Button as Button
 import top.yukonga.miuix.kmp.basic.SmallTitle as SmallTitle
 import top.yukonga.miuix.kmp.basic.TextButton as TextButton
 import top.yukonga.miuix.kmp.basic.TextField as TextField
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -109,6 +118,9 @@ fun VpnScreen(
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
 
+    // 独立页面时开启防截屏；嵌入 ComponentsScreen 时由其统一控制 FLAG_SECURE，避免重复切换。
+    SecureScreen(enabled = !embedded)
+
     val prefs = remember(appContext) { VpnPrefs.get(appContext) }
     val savedCredentials = remember(prefs) {
         runCatching { VpnPrefs.loadCredentials(prefs) }.getOrNull()
@@ -118,8 +130,9 @@ fun VpnScreen(
 
     val userState = rememberTextFieldState(initialText = savedCredentials?.account.orEmpty())
     val codeState = rememberTextFieldState()
-    var password by remember { mutableStateOf(savedCredentials?.password.orEmpty()) }
-    var radiusPassword by remember { mutableStateOf("") }
+    val passwordState = rememberTextFieldState(initialText = savedCredentials?.password.orEmpty())
+    val radiusPasswordState = rememberTextFieldState()
+    val password = passwordState.text.toString()
     var lastAutoCode by remember { mutableStateOf("") }
 
     val loginClient = remember(appContext) { VpnLoginClient(appContext) }
@@ -184,14 +197,15 @@ fun VpnScreen(
     fun persistCredentialsIfPossible() {
         if (!savePassword) return
         val u = userState.text.toString().trim()
-        if (u.isEmpty() || password.isEmpty()) return
-        runCatching { VpnPrefs.saveCredentials(prefs, u, password) }
+        val pwd = passwordState.text.toString()
+        if (u.isEmpty() || pwd.isEmpty()) return
+        runCatching { VpnPrefs.saveCredentials(prefs, u, pwd) }
     }
 
     fun doLogin() {
         if (busy) return
         val user = userState.text.toString().trim()
-        val pwd = password
+        val pwd = passwordState.text.toString()
         val code = codeState.text.toString().trim()
         if (user.isEmpty() || pwd.isEmpty()) {
             message = context.getString(R.string.vpn_enter_account_password)
@@ -259,7 +273,7 @@ fun VpnScreen(
 
     fun doRadius() {
         if (busy) return
-        val pwd = radiusPassword.ifEmpty { password }
+        val pwd = radiusPasswordState.text.toString().ifEmpty { passwordState.text.toString() }
         if (pwd.isEmpty()) {
             message = context.getString(R.string.vpn_enter_radius_password)
             return
@@ -465,13 +479,9 @@ fun VpnScreen(
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                         )
-                        TextField(
-                            value = password,
-                            onValueChange = { password = it },
+                        VpnSecureField(
+                            state = passwordState,
                             label = stringResource(R.string.vpn_label_password),
-                            useLabelAsPlaceholder = true,
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
@@ -599,13 +609,9 @@ fun VpnScreen(
                     item(key = "radius") {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             SmallTitle(text = stringResource(R.string.vpn_section_radius))
-                            TextField(
-                                value = radiusPassword,
-                                onValueChange = { radiusPassword = it },
+                            VpnSecureField(
+                                state = radiusPasswordState,
                                 label = stringResource(R.string.vpn_label_radius_password),
-                                useLabelAsPlaceholder = true,
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
@@ -704,4 +710,47 @@ private fun RowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
         modifier = Modifier.padding(end = 8.dp).size(24.dp),
         tint = colorScheme.onBackground,
     )
+}
+
+@Composable
+private fun VpnSecureField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(colorScheme.surfaceContainer)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicSecureTextField(
+            state = state,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(
+                fontSize = 16.sp,
+                color = colorScheme.onSurface,
+            ),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            cursorBrush = SolidColor(colorScheme.primary),
+            decorator = { innerTextField ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (state.text.isEmpty()) {
+                        Text(
+                            text = label,
+                            fontSize = 16.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    innerTextField()
+                }
+            },
+        )
+    }
 }
