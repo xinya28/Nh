@@ -286,10 +286,9 @@ fun MainPage(
                         onOpenApi = { push(HomeRoute.Api) },
                         onOpenDebug = { push(HomeRoute.Debug) },
                         onOpenVpn = { push(HomeRoute.Vpn) },
-                        onOpenAbout = {
-                            tabRequest = 3
-                            push(HomeRoute.About)
-                        },
+                        // 不切 Tab：从主页点「关于 Nh」直接在当前页之上打开关于页，
+                        // 返回时回到来源 Tab（主页仍为主页，设置仍为设置）。
+                        onOpenAbout = { push(HomeRoute.About) },
                         onReplayOnboarding = {
                             popToHome()
                             tabRequest = 0
