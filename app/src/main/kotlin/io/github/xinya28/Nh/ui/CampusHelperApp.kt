@@ -1,9 +1,13 @@
 package io.github.xinya28.Nh.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +22,8 @@ import top.yukonga.miuix.kmp.anim.folmeSpring
 
 /**
  * 应用入口：未完成引导走 OOBE，否则直接进入首页外壳。
- * 转场照 Miuix example 的页面切换：纯 fadeIn()/fadeOut()，不做多余缩放。
+ * 转场：OOBE 完成进入主页时，OOBE 整页向左滑出（主页在下方淡入）；
+ * 从主页重播引导时反向从左侧滑入 OOBE。减少动态效果时退化为直接切换。
  * 不播放启动/开屏动画，减少冷启动等待与首屏渲染开销。
  */
 @Composable
@@ -31,8 +36,18 @@ fun CampusHelperApp(state: AppState) {
                 transitionSpec = {
                     if (reduce) {
                         fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else if (targetState) {
+                        // OOBE → 主页：OOBE 向左滑出，主页淡入
+                        fadeIn(folmeSpring(damping = 1f, response = 0.35f)) togetherWith
+                            (slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+                            ) { fullWidth -> -fullWidth } + fadeOut(tween(durationMillis = 260)))
                     } else {
-                        fadeIn(folmeSpring(damping = 1f, response = 0.35f)) togetherWith fadeOut(folmeSpring(damping = 1f, response = 0.25f))
+                        // 主页 → OOBE（重播引导）：反向滑入，保持与退出方向对称
+                        (slideInHorizontally(
+                            animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+                        ) { fullWidth -> -fullWidth } + fadeIn(tween(durationMillis = 260))) togetherWith
+                            fadeOut(folmeSpring(damping = 1f, response = 0.25f))
                     }
                 },
                 label = "rootRoute",
