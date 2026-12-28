@@ -194,7 +194,10 @@ class CardController(private val context: Context) {
             epid = result.epid,
             accNum = result.accNum,
         )
-        if (clearQr) qrState = CardQrState()
+        if (clearQr) {
+            qrState = CardQrState()
+            CardQrBitmapCache.clear()
+        }
         val notice = if (result.isDefaultPwd) "检测到正在使用初始查询密码，建议尽快修改" else null
         state = state.copy(
             loggedIn = true,
@@ -221,6 +224,7 @@ class CardController(private val context: Context) {
             val sid = state.studentId.ifBlank { accNum }
             store.saveSession(sid, null, token, epid, accNum)
             qrState = CardQrState()
+            CardQrBitmapCache.clear()
             state = state.copy(
                 loading = false,
                 loggedIn = true,
@@ -279,9 +283,15 @@ class CardController(private val context: Context) {
     }
 
     /** 一卡通支付付款码刷新：获取新码；内容属于敏感付款码，不写日志。 */
-    suspend fun refreshQr() {
+    suspend fun refreshQr(force: Boolean = false) {
         if (!state.loggedIn || token.isBlank() || accNum.isBlank()) return
         if (qrState.loading) return
+        // 节流：已有有效二维码且 10 秒内刚刷新过时跳过（避免快速来回切 Tab 重复请求）；手动刷新可 force。
+        val current = qrState
+        val updated = current.updatedMs
+        if (!force && current.code != null && current.error == null && updated != null &&
+            System.currentTimeMillis() - updated < QR_REFRESH_THROTTLE_MS
+        ) return
         val hadCode = qrState.code != null
         if (!hadCode) {
             // 仅首次无码时显示加载；已有码时静默刷新，避免「正在刷新…」闪动。
@@ -355,6 +365,7 @@ class CardController(private val context: Context) {
     private fun expireSession(message: String) {
         clearSessionOnly()
         qrState = CardQrState()
+        CardQrBitmapCache.clear()
         state = state.copy(
             refreshing = false,
             loggedIn = false,
@@ -373,6 +384,7 @@ class CardController(private val context: Context) {
         epid = null
         accNum = ""
         qrState = CardQrState()
+        CardQrBitmapCache.clear()
         state = CardUiState(studentId = state.studentId, configured = state.configured)
     }
 
@@ -398,6 +410,8 @@ class CardController(private val context: Context) {
         /** 首页自动刷新时允许使用的校园卡数据最大年龄。 */
         const val CARD_AUTO_REFRESH_MAX_AGE_MS = 10 * 60_000L
         private const val MIN_REFRESH_GAP_MS = 15_000L
+        /** 二维码刷新节流窗口：10 秒内有效二维码不重复请求。 */
+        private const val QR_REFRESH_THROTTLE_MS = 10_000L
 
         @Volatile
         private var instance: CardController? = null

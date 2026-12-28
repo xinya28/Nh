@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.feature.card.CardQrBitmapCache
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -77,23 +78,34 @@ internal fun CampusQrCard(
                 val qrSizePx = with(LocalDensity.current) { 220.dp.roundToPx() }
                 // code 变化时重置失败重试计数。
                 var retryKey by remember(code) { mutableStateOf(0) }
+                // 命中内存缓存时直接用已生成的位图作为初始值，页面重建后立即显示二维码，不闪「正在生成二维码…」。
+                val cachedBitmap = remember(code, qrSizePx, retryKey) {
+                    CardQrBitmapCache.get(code, qrSizePx)
+                }
                 // 在后台线程生成位图，避免 660x660 二维码编码卡主线程；
                 // code 变化或组件销毁时 produceState 自动取消协程。
                 val bitmapState by produceState<QrBitmapState>(
-                    initialValue = QrBitmapState.Generating,
+                    initialValue = cachedBitmap?.let { QrBitmapState.Ready(it) }
+                        ?: QrBitmapState.Generating,
                     code,
                     qrSizePx,
                     retryKey,
                 ) {
+                    val cached = CardQrBitmapCache.get(code, qrSizePx)
+                    if (cached != null) {
+                        value = QrBitmapState.Ready(cached)
+                        return@produceState
+                    }
                     value = QrBitmapState.Generating
                     val bitmap = withContext(Dispatchers.Default) {
                         generateQrBitmap(code, qrSizePx)
                     }
                     if (isActive) {
-                        value = if (bitmap != null) {
-                            QrBitmapState.Ready(bitmap)
+                        if (bitmap != null) {
+                            CardQrBitmapCache.put(code, qrSizePx, bitmap)
+                            value = QrBitmapState.Ready(bitmap)
                         } else {
-                            QrBitmapState.Failed
+                            value = QrBitmapState.Failed
                         }
                     }
                 }

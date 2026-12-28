@@ -93,6 +93,22 @@ data class DealRecord(
 ) {
     /** money 为正视为充值/入账，为负视为消费。 */
     val isIncome: Boolean get() = money > 0.0
+
+    /** 预计算展示标题（构造发生在 IO 解析线程），避免列表重组时重复拼接。 */
+    val displayTitle: String = locationNumStr.ifBlank {
+        feeNumStr.ifBlank { category.ifBlank { "交易" } }
+    }
+
+    /** 预计算副标题（分类 · 费用 · 时间）。 */
+    val displaySubtitle: String? = listOfNotNull(
+        category.takeIf { it.isNotBlank() && it != displayTitle },
+        feeNumStr.takeIf { it.isNotBlank() && it != displayTitle },
+        "${dealDate} ${dealTime}".trim().takeIf { it.isNotBlank() },
+    ).joinToString(" · ").takeIf { it.isNotEmpty() }
+
+    /** 预计算金额文本，如 "+¥10.00" / "-¥3.50"。 */
+    val amountText: String =
+        (if (isIncome) "+" else "-") + "¥%.2f".format(Locale.US, kotlin.math.abs(money))
 }
 
 /**

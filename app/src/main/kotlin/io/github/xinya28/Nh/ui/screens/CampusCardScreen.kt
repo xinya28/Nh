@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,7 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import io.github.xinya28.Nh.ui.util.SecureScreen
+import io.github.xinya28.Nh.ui.util.SecureScreenWhenSettled
+import io.github.xinya28.Nh.ui.util.rememberSettledOnPage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -47,7 +51,6 @@ import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberAnimatedFloat
-import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -59,7 +62,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import top.yukonga.miuix.kmp.basic.Button as Button
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.HorizontalDivider as HorizontalDivider
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton as TextButton
@@ -71,10 +73,19 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
  * - 未登录：统一身份认证登录入口；余额/卡信息/交易记录区块灰显（不隐藏，标注「登录后可用」）。
  * - 已登录：余额、卡片信息、最近交易、刷新、退出。
  * 校园卡只保存 WebView 统一认证后拿到的 etToken 会话，不保存查询密码。
+ *
+ * pagerState/pagerPage 用于识别页面是否真正停留在本页：路过（滚动经过）时不加 FLAG_SECURE、
+ * 不启动二维码轮询，避免 Pager 动画帧中的窗口重排与网络/状态更新导致的掉帧。
  */
 @Composable
-fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.dp, bottomContentPadding: Dp = 24.dp) {
-    SecureScreen()
+fun CampusCardScreen(
+    scrollBehavior: ScrollBehavior,
+    topContentPadding: Dp = 0.dp,
+    bottomContentPadding: Dp = 24.dp,
+    pagerState: PagerState? = null,
+    pagerPage: Int = 2,
+) {
+    SecureScreenWhenSettled(pagerState, pagerPage)
     val context = LocalContext.current
     val appContext = context.applicationContext
     ApiConfigStore.bind(appContext)
@@ -87,22 +98,15 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
     val state = controller.state
     var showAuth by remember { mutableStateOf(false) }
 
-    LaunchedEffect(apiConfig) {
-        controller.refreshConfig()
-        if (configured) controller.start()
-    }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(configured, state.loggedIn, lifecycleOwner) {
-        if (!configured || !state.loggedIn) return@LaunchedEffect
-        // 仅在前台 STARTED 且已登录时轮询；进入 / 回到前台立即刷新，离页或切后台自动取消。
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                controller.refreshQr()
-                delay(60_000L)
-            }
-        }
-    }
+    // 仅当已配置、已登录且真正停在校园卡页时才轮询二维码：
+    // 进入/回到前台立即刷新，离页、切后台或 Pager 滚动途中自动取消。
+    CampusSettledEffects(
+        controller = controller,
+        configured = configured,
+        loggedIn = state.loggedIn,
+        pagerState = pagerState,
+        pagerPage = pagerPage,
+    )
 
     if (!configured) {
         Column(
@@ -140,116 +144,141 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
         return
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .scrollEndHaptic()
             .overScrollTopAppBar(scrollBehavior)
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .verticalScroll(rememberScrollState(), overscrollEffect = null)
-            .padding(top = topContentPadding)
-            .padding(bottom = bottomContentPadding),
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding),
+        overscrollEffect = null,
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         if (state.loggedIn) {
-            MiuixSettingsGroup(title = "校园码") {
-                CampusQrSection(controller = controller)
-            }
-        }
-        if (!state.loggedIn) {
-            MiuixSettingsGroup(title = "统一身份认证") {
-                UnifiedAuthLoginCard(
-                    loading = state.loading,
-                    error = state.error,
-                    notice = state.notice,
-                    onLogin = { showAuth = true },
-                )
-            }
-            MiuixSettingsGroup(title = "主钱包余额") {
-                DisabledSection(
-                    lines = listOf("¥ --.--", "余额与流水来自校园卡服务"),
-                )
-            }
-            MiuixSettingsGroup(title = "卡片信息") {
-                DisabledSection(
-                    lines = listOf("姓名  --", "账号  --", "卡号  --"),
-                )
-            }
-            MiuixSettingsGroup(title = "最近交易") {
-                DisabledSection(lines = listOf("暂无交易记录"))
-            }
-            Text(
-                text = "登录后可查看余额、卡片信息与交易记录；电费查询无需登录，可直接使用。",
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        } else {
-            if (state.loading) {
-                MiuixSettingsCard {
-                    ListLoadingIndicator(label = "正在加载校园卡信息…")
+            item(key = "qr") {
+                MiuixSettingsGroup(title = "校园码") {
+                    CampusQrSection(controller = controller)
                 }
-                Spacer(modifier = Modifier.height(12.dp))
             }
-            MiuixSettingsGroup(title = "主钱包余额") {
-                BalanceCard(controller = controller, scope = scope)
+            if (state.loading) {
+                item(key = "loading") {
+                    Column {
+                        MiuixSettingsCard {
+                            ListLoadingIndicator(label = "正在加载校园卡信息…")
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
             }
-            MiuixSettingsGroup(title = "卡片信息") {
-                CardInfoCard(
-                    accName = state.accName,
-                    studentId = state.studentId,
-                    cardNum = state.cardNum,
-                    accNum = state.accNum,
-                )
+            item(key = "balance") {
+                MiuixSettingsGroup(title = "主钱包余额") {
+                    BalanceCard(controller = controller, scope = scope)
+                }
             }
-            MiuixSettingsGroup(title = "最近交易") {
-                DealsCard(deals = state.deals, refreshing = state.refreshing)
+            item(key = "card_info") {
+                MiuixSettingsGroup(title = "卡片信息") {
+                    CardInfoCard(
+                        accName = state.accName,
+                        studentId = state.studentId,
+                        cardNum = state.cardNum,
+                        accNum = state.accNum,
+                    )
+                }
+            }
+            item(key = "deals") {
+                MiuixSettingsGroup(title = "最近交易") {
+                    DealsCard(deals = state.deals, refreshing = state.refreshing)
+                }
             }
             if (state.error != null) {
-                WarningCard(
-                    message = state.error ?: "",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    level = WarningLevel.Error,
-                )
-            }
-            if (state.notice != null) {
-                Text(
-                    text = state.notice ?: "",
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            MiuixSettingsGroup(title = "登录会话") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val lastUpdatedText = remember(state.lastUpdatedMs) {
-                        state.lastUpdatedMs?.let { ts ->
-                            "最近更新：${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ts))}"
-                        } ?: "尚未更新"
-                    }
-                    Text(
-                        text = lastUpdatedText,
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        text = "退出登录",
-                        onClick = { controller.logout() },
+                item(key = "error") {
+                    WarningCard(
+                        message = state.error ?: "",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        level = WarningLevel.Error,
                     )
                 }
+            }
+            if (state.notice != null) {
+                item(key = "notice") {
+                    Text(
+                        text = state.notice ?: "",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            item(key = "session") {
+                MiuixSettingsGroup(title = "登录会话") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val lastUpdatedText = remember(state.lastUpdatedMs) {
+                            state.lastUpdatedMs?.let { ts ->
+                                "最近更新：${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ts))}"
+                            } ?: "尚未更新"
+                        }
+                        Text(
+                            text = lastUpdatedText,
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = "退出登录",
+                            onClick = { controller.logout() },
+                        )
+                    }
+                }
+            }
+        } else {
+            item(key = "auth") {
+                MiuixSettingsGroup(title = "统一身份认证") {
+                    UnifiedAuthLoginCard(
+                        loading = state.loading,
+                        error = state.error,
+                        notice = state.notice,
+                        onLogin = { showAuth = true },
+                    )
+                }
+            }
+            item(key = "balance_disabled") {
+                MiuixSettingsGroup(title = "主钱包余额") {
+                    DisabledSection(
+                        lines = listOf("¥ --.--", "余额与流水来自校园卡服务"),
+                    )
+                }
+            }
+            item(key = "card_disabled") {
+                MiuixSettingsGroup(title = "卡片信息") {
+                    DisabledSection(
+                        lines = listOf("姓名  --", "账号  --", "卡号  --"),
+                    )
+                }
+            }
+            item(key = "deals_disabled") {
+                MiuixSettingsGroup(title = "最近交易") {
+                    DisabledSection(lines = listOf("暂无交易记录"))
+                }
+            }
+            item(key = "tip") {
+                Text(
+                    text = "登录后可查看余额、卡片信息与交易记录；电费查询无需登录，可直接使用。",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
     }
@@ -268,6 +297,39 @@ fun CampusCardScreen(scrollBehavior: ScrollBehavior, topContentPadding: Dp = 0.d
     }
 }
 
+/**
+ * 校园卡页停留在本页时才执行的副作用：
+ * - Pager 稳定停在校园卡页后才初始化状态（路过时不触发 controller.start()）；
+ * - 已配置、已登录且停在本页时才轮询二维码：进入/回到前台立即刷新，离页、切后台
+ *   或 Pager 滚动途中自动取消。路过校园卡页不启动、不发请求。
+ */
+@Composable
+private fun CampusSettledEffects(
+    controller: CardController,
+    configured: Boolean,
+    loggedIn: Boolean,
+    pagerState: PagerState?,
+    pagerPage: Int,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val settled by rememberSettledOnPage(pagerState, pagerPage)
+    LaunchedEffect(configured, settled) {
+        if (!settled) return@LaunchedEffect
+        controller.refreshConfig()
+        if (configured) controller.start()
+    }
+    LaunchedEffect(configured, loggedIn, settled, lifecycleOwner) {
+        if (!configured || !loggedIn || !settled) return@LaunchedEffect
+        // 仅在前台 STARTED 且已登录时轮询；进入 / 回到前台立即刷新，离页或切后台自动取消。
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                controller.refreshQr()
+                delay(60_000L)
+            }
+        }
+    }
+}
+
 /** 仅该区块读取 [CardController.qrState]，二维码每分钟刷新不会触发整个校园卡页重组。 */
 @Composable
 private fun CampusQrSection(controller: CardController) {
@@ -277,7 +339,7 @@ private fun CampusQrSection(controller: CardController) {
         code = qr.code,
         loading = qr.loading,
         error = qr.error,
-        onRefresh = { scope.launch { controller.refreshQr() } },
+        onRefresh = { scope.launch { controller.refreshQr(force = true) } },
     )
 }
 
@@ -434,11 +496,13 @@ private fun CardInfoCard(
     accNum: String,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        val rows = listOf(
-            "姓名" to accName.ifBlank { "--" },
-            "账号" to maskStudent(studentId.ifBlank { accNum }),
-            "卡号" to maskCard(cardNum),
-        )
+        val rows = remember(accName, studentId, cardNum, accNum) {
+            listOf(
+                "姓名" to accName.ifBlank { "--" },
+                "账号" to maskStudent(studentId.ifBlank { accNum }),
+                "卡号" to maskCard(cardNum),
+            )
+        }
         rows.forEach { (label, value) ->
             InfoRow(label = label, value = value)
         }
@@ -483,20 +547,12 @@ private fun DealsCard(deals: List<DealRecord>, refreshing: Boolean) {
 
 @Composable
 private fun DealRow(deal: DealRecord) {
-    val title = deal.locationNumStr.ifBlank {
-        deal.feeNumStr.ifBlank { deal.category.ifBlank { "交易" } }
-    }
-    val subtitleParts = listOfNotNull(
-        deal.category.takeIf { it.isNotBlank() && it != title },
-        deal.feeNumStr.takeIf { it.isNotBlank() && it != title },
-        "${deal.dealDate} ${deal.dealTime}".trim().takeIf { it.isNotBlank() },
-    )
     BasicComponent(
-        title = title,
-        summary = subtitleParts.joinToString(" · ").takeIf { it.isNotEmpty() },
+        title = deal.displayTitle,
+        summary = deal.displaySubtitle,
         endActions = {
             Text(
-                text = (if (deal.isIncome) "+" else "-") + formatMoney(kotlin.math.abs(deal.money)),
+                text = deal.amountText,
                 fontSize = 15.sp,
                 color = if (deal.isIncome) MiuixTheme.colorScheme.primary
                 else MiuixTheme.colorScheme.onSurface,
