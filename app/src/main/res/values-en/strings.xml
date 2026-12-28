@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NNU Helper</string>
+    <string name="widget_description">Shows remaining dorm electricity and update time, with tap to refresh and multiple widget sizes</string>
+</resources>

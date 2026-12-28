@@ -46,10 +46,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.vpn.CampusVpnService
 import io.github.xinya28.Nh.feature.vpn.VpnCertPinning
 import io.github.xinya28.Nh.feature.vpn.VpnLoginClient
@@ -126,10 +128,10 @@ fun VpnScreen(onBack: () -> Unit) {
         pendingStart = null
         if (res.resultCode == Activity.RESULT_OK && intent != null) {
             runCatching { ContextCompat.startForegroundService(context, intent) }
-                .onSuccess { message = "已获得系统 VPN 授权，正在连接…" }
-                .onFailure { message = "启动 VPN 服务失败：${it.message}" }
+                .onSuccess { message = context.getString(R.string.vpn_authorized_connecting) }
+                .onFailure { message = context.getString(R.string.vpn_start_service_failed, it.message ?: "") }
         } else {
-            message = "未授予系统 VPN 授权，连接取消"
+            message = context.getString(R.string.vpn_permission_denied_cancelled)
         }
     }
 
@@ -137,7 +139,7 @@ fun VpnScreen(onBack: () -> Unit) {
         if (busy) return
         scope.launch {
             busy = true
-            if (prompt) message = "获取图形验证码…"
+            if (prompt) message = context.getString(R.string.vpn_fetching_captcha)
             val r = withContext(Dispatchers.IO) { runCatching { loginClient.fetchCaptcha() } }
             r.onSuccess { c ->
                 val bmp = withContext(Dispatchers.Default) {
@@ -149,11 +151,11 @@ fun VpnScreen(onBack: () -> Unit) {
                 twfid = c.twfid
                 pinnedFp = VpnCertPinning.pinned(host)
                 if (bmp == null) {
-                    message = "图形验证码解码失败，请点击换一张"
+                    message = context.getString(R.string.vpn_captcha_decode_failed)
                 } else if (prompt) {
-                    message = "请输入图形验证码后登录"
+                    message = context.getString(R.string.vpn_enter_captcha_to_login)
                 }
-            }.onFailure { message = "获取验证码失败：${it.message}" }
+            }.onFailure { message = context.getString(R.string.vpn_fetch_captcha_failed, it.message ?: "") }
             busy = false
         }
     }
@@ -166,16 +168,16 @@ fun VpnScreen(onBack: () -> Unit) {
         val pwd = password
         val code = codeState.text.toString().trim()
         if (user.isEmpty() || pwd.isEmpty()) {
-            message = "请输入账号和密码"
+            message = context.getString(R.string.vpn_enter_account_password)
             return
         }
         if (code.isEmpty()) {
-            message = "请输入图形验证码"
+            message = context.getString(R.string.vpn_enter_captcha)
             return
         }
         scope.launch {
             busy = true
-            message = "正在登录门户…"
+            message = context.getString(R.string.vpn_signing_in_portal)
             var captchaAfter = false
             val r = withContext(Dispatchers.IO) {
                 runCatching {
@@ -189,16 +191,16 @@ fun VpnScreen(onBack: () -> Unit) {
                 loggedIn = res.ok
                 if (res.ok) {
                     needRadius = false
-                    message = "门户登录成功，可以连接校园 VPN 了"
+                    message = context.getString(R.string.vpn_portal_login_success)
                 } else if (res.needsRadius) {
-                    message = "需要二次认证，请输入二次认证密码"
+                    message = context.getString(R.string.vpn_radius_required)
                 } else if (res.needsSms) {
-                    message = res.summary + "（短信认证暂未实现）"
+                    message = context.getString(R.string.vpn_sms_not_supported_suffix, res.summary)
                 } else {
                     message = res.summary
                     captchaAfter = true
                 }
-            }.onFailure { message = "登录请求失败：${it.message}" }
+            }.onFailure { message = context.getString(R.string.vpn_login_request_failed, it.message ?: "") }
             busy = false
             if (captchaAfter) refreshCaptcha(prompt = false)
         }
@@ -208,23 +210,23 @@ fun VpnScreen(onBack: () -> Unit) {
         if (busy) return
         val pwd = radiusPassword.ifEmpty { password }
         if (pwd.isEmpty()) {
-            message = "请输入二次认证密码"
+            message = context.getString(R.string.vpn_enter_radius_password)
             return
         }
         scope.launch {
             busy = true
-            message = "提交二次认证…"
+            message = context.getString(R.string.vpn_submitting_radius)
             val r = withContext(Dispatchers.IO) { runCatching { loginClient.loginRadius(pwd) } }
             r.onSuccess { res ->
                 twfid = res.twfid
                 loggedIn = res.ok
                 if (res.ok) {
                     needRadius = false
-                    message = "二次认证成功，可以连接校园 VPN 了"
+                    message = context.getString(R.string.vpn_radius_success)
                 } else {
                     message = res.summary
                 }
-            }.onFailure { message = "二次认证失败：${it.message}" }
+            }.onFailure { message = context.getString(R.string.vpn_radius_failed, it.message ?: "") }
             busy = false
         }
     }
@@ -232,12 +234,12 @@ fun VpnScreen(onBack: () -> Unit) {
     fun connect() {
         if (busy) return
         if (!loggedIn || twfid.isEmpty()) {
-            message = "请先完成门户登录"
+            message = context.getString(R.string.vpn_portal_login_required)
             return
         }
         scope.launch {
             busy = true
-            message = "获取 ECAgent token…"
+            message = context.getString(R.string.vpn_fetching_ecagent_token)
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     val agent = loginClient.fetchEagentToken()
@@ -253,24 +255,24 @@ fun VpnScreen(onBack: () -> Unit) {
                 val prepared = VpnService.prepare(context)
                 if (prepared != null) {
                     pendingStart = startIntent
-                    message = "需要系统 VPN 授权，请在弹窗中允许…"
+                    message = context.getString(R.string.vpn_vpn_permission_prompt)
                     runCatching { prepareLauncher.launch(prepared) }.onFailure {
                         pendingStart = null
-                        message = "无法打开系统授权页：${it.message}"
+                        message = context.getString(R.string.vpn_cannot_open_permission_page, it.message ?: "")
                     }
                 } else {
                     runCatching { ContextCompat.startForegroundService(context, startIntent) }
-                        .onSuccess { message = "正在连接校园 VPN…" }
-                        .onFailure { message = "启动 VPN 服务失败：${it.message}" }
+                        .onSuccess { message = context.getString(R.string.vpn_connecting_campus) }
+                        .onFailure { message = context.getString(R.string.vpn_start_service_failed, it.message ?: "") }
                 }
-            }.onFailure { message = "获取 ECAgent token 失败：${it.message}" }
+            }.onFailure { message = context.getString(R.string.vpn_fetch_ecagent_failed, it.message ?: "") }
             busy = false
         }
     }
 
     fun disconnect() {
         runCatching { context.startService(CampusVpnService.stopIntent(context)) }
-        message = "已请求断开"
+        message = context.getString(R.string.vpn_disconnect_requested)
     }
 
     BackHandler(enabled = true) { onBack() }
@@ -283,11 +285,11 @@ fun VpnScreen(onBack: () -> Unit) {
     val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
     val phaseText = when (phase) {
-        VpnPhase.DISCONNECTED -> "未连接"
-        VpnPhase.CONNECTING -> "连接中…"
-        VpnPhase.CONNECTED -> "已连接"
-        VpnPhase.STOPPING -> "断开中…"
-        VpnPhase.ERROR -> "出错"
+        VpnPhase.DISCONNECTED -> stringResource(R.string.vpn_phase_disconnected)
+        VpnPhase.CONNECTING -> stringResource(R.string.vpn_phase_connecting)
+        VpnPhase.CONNECTED -> stringResource(R.string.vpn_phase_connected)
+        VpnPhase.STOPPING -> stringResource(R.string.vpn_phase_stopping)
+        VpnPhase.ERROR -> stringResource(R.string.vpn_phase_error)
     }
     val canConnect = !busy && loggedIn && twfid.isNotEmpty() &&
         phase != VpnPhase.CONNECTED && phase != VpnPhase.CONNECTING
@@ -303,13 +305,13 @@ fun VpnScreen(onBack: () -> Unit) {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "校园 VPN",
+                    title = stringResource(R.string.vpn_title),
                     scrollBehavior = scrollBehavior,
                     contentScrolledSignal = { listState.canScrollBackward },
                     navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.vpn_back),
                             onClick = onBack,
                         )
                     },
@@ -338,21 +340,21 @@ fun VpnScreen(onBack: () -> Unit) {
                 // ---------- 门户登录 ----------
                 item(key = "login") {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        SmallTitle(text = "门户登录", modifier = Modifier.padding(top = 6.dp))
+                        SmallTitle(text = stringResource(R.string.vpn_section_portal_login), modifier = Modifier.padding(top = 6.dp))
                         TextField(
                             state = userState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
-                            label = "账号",
+                            label = stringResource(R.string.vpn_label_account),
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                         )
                         TextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = "密码（不保存）",
+                            label = stringResource(R.string.vpn_label_password_not_saved),
                             useLabelAsPlaceholder = true,
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
@@ -367,7 +369,7 @@ fun VpnScreen(onBack: () -> Unit) {
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 12.dp),
-                            label = "图形验证码",
+                            label = stringResource(R.string.vpn_label_captcha),
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                             trailingIcon = {
@@ -382,13 +384,13 @@ fun VpnScreen(onBack: () -> Unit) {
                                     if (bmp != null) {
                                         Image(
                                             bitmap = bmp,
-                                            contentDescription = "图形验证码，点击刷新",
+                                            contentDescription = stringResource(R.string.vpn_captcha_desc_refresh),
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Fit,
                                         )
                                     } else {
                                         Text(
-                                            text = if (busy) "加载中…" else "未加载",
+                                            text = if (busy) stringResource(R.string.vpn_loading) else stringResource(R.string.vpn_not_loaded),
                                             fontSize = 12.sp,
                                             color = colorScheme.onSurfaceVariantSummary,
                                         )
@@ -404,13 +406,13 @@ fun VpnScreen(onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             TextButton(
-                                text = "换一张",
+                                text = stringResource(R.string.vpn_captcha_new_code),
                                 onClick = { refreshCaptcha() },
                                 enabled = !busy,
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(
-                                text = if (busy) "处理中…" else "登录门户",
+                                text = if (busy) stringResource(R.string.vpn_processing) else stringResource(R.string.vpn_login_portal),
                                 onClick = { doLogin() },
                                 enabled = !busy,
                                 colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -436,11 +438,11 @@ fun VpnScreen(onBack: () -> Unit) {
                 if (needRadius) {
                     item(key = "radius") {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SmallTitle(text = "二次认证")
+                            SmallTitle(text = stringResource(R.string.vpn_section_radius))
                             TextField(
                                 value = radiusPassword,
                                 onValueChange = { radiusPassword = it },
-                                label = "二次认证密码（留空沿用登录密码）",
+                                label = stringResource(R.string.vpn_label_radius_password),
                                 useLabelAsPlaceholder = true,
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
@@ -460,7 +462,7 @@ fun VpnScreen(onBack: () -> Unit) {
                                     .height(52.dp),
                             ) {
                                 Text(
-                                    text = if (busy) "处理中…" else "提交二次认证",
+                                    text = if (busy) stringResource(R.string.vpn_processing) else stringResource(R.string.vpn_submit_radius),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -472,7 +474,7 @@ fun VpnScreen(onBack: () -> Unit) {
                 // ---------- 连接状态 ----------
                 item(key = "status") {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        SmallTitle(text = "连接状态")
+                        SmallTitle(text = stringResource(R.string.vpn_section_connection_status))
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -481,17 +483,17 @@ fun VpnScreen(onBack: () -> Unit) {
                         ) {
                             BasicComponent(
                                 startAction = { RowIcon(AppSymbol.Privacy) },
-                                title = "连接状态",
-                                summary = phaseText + (clientIp?.let { " · 内网 IP $it" } ?: ""),
+                                title = stringResource(R.string.vpn_section_connection_status),
+                                summary = phaseText + (clientIp?.let { stringResource(R.string.vpn_internal_ip_suffix, it) } ?: ""),
                             )
                             BasicComponent(
                                 startAction = { RowIcon(AppSymbol.Info) },
-                                title = "门户登录",
-                                summary = if (loggedIn) "已登录" else "未登录",
+                                title = stringResource(R.string.vpn_section_portal_login),
+                                summary = if (loggedIn) stringResource(R.string.vpn_logged_in) else stringResource(R.string.vpn_not_logged_in),
                             )
                         }
                         WarningCard(
-                            message = "连接校园 VPN 会调用系统 VPN 授权，并断开当前正在使用的其它 VPN。",
+                            message = stringResource(R.string.vpn_vpn_warning),
                             level = WarningLevel.Notice,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -500,7 +502,7 @@ fun VpnScreen(onBack: () -> Unit) {
                         )
                         if (!lastError.isNullOrBlank()) {
                             WarningCard(
-                                message = "连接错误：${lastError.orEmpty()}",
+                                message = stringResource(R.string.vpn_connection_error, lastError.orEmpty()),
                                 level = WarningLevel.Error,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -516,7 +518,7 @@ fun VpnScreen(onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             TextButton(
-                                text = "断开",
+                                text = stringResource(R.string.vpn_disconnect),
                                 onClick = { disconnect() },
                                 enabled = canDisconnect,
                                 modifier = Modifier.weight(1f),
@@ -528,7 +530,7 @@ fun VpnScreen(onBack: () -> Unit) {
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(
-                                    text = if (phase == VpnPhase.CONNECTING) "连接中…" else "连接",
+                                    text = if (phase == VpnPhase.CONNECTING) stringResource(R.string.vpn_phase_connecting) else stringResource(R.string.vpn_connect),
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
@@ -539,7 +541,7 @@ fun VpnScreen(onBack: () -> Unit) {
                 // ---------- 服务器证书 ----------
                 item(key = "cert") {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        SmallTitle(text = "服务器证书")
+                        SmallTitle(text = stringResource(R.string.vpn_section_server_cert))
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -548,12 +550,12 @@ fun VpnScreen(onBack: () -> Unit) {
                         ) {
                             BasicComponent(
                                 startAction = { RowIcon(AppSymbol.AuthCheck) },
-                                title = "证书指纹（SHA-256）",
-                                summary = pinnedFp ?: "首次连接时自动固定",
+                                title = stringResource(R.string.vpn_cert_fingerprint),
+                                summary = pinnedFp ?: stringResource(R.string.vpn_cert_pinned_on_first),
                             )
                             ArrowPreference(
-                                title = "重置证书信任",
-                                summary = "学校更换服务器证书后重新固定指纹",
+                                title = stringResource(R.string.vpn_reset_cert_trust),
+                                summary = stringResource(R.string.vpn_reset_cert_trust_summary),
                                 startAction = { RowIcon(AppSymbol.Refresh) },
                                 onClick = {
                                     VpnCertPinning.reset(host)
@@ -568,7 +570,7 @@ fun VpnScreen(onBack: () -> Unit) {
                 if (logs.isNotEmpty()) {
                     item(key = "logs") {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SmallTitle(text = "运行日志")
+                            SmallTitle(text = stringResource(R.string.vpn_section_logs))
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()

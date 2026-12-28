@@ -1,6 +1,8 @@
 package io.github.xinya28.Nh.feature.vpn
 
 import android.content.Context
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.net.DirectNetwork
 import java.math.BigInteger
 import java.net.HttpURLConnection
@@ -56,17 +58,14 @@ class VpnLoginClient(
     private val sslSocketFactory: SSLSocketFactory by lazy {
         val trust = object : X509TrustManager {
             override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
-                if (chain.isEmpty()) throw CertificateException("服务器未提供证书")
+                if (chain.isEmpty()) throw CertificateException(context.getString(R.string.vpn_tls_no_server_cert))
                 val leaf = chain[0]
                 val fp = VpnCertPinning.fingerprint(leaf)
                 val pinned = VpnCertPinning.pinned(host)
                 if (pinned == null) {
                     VpnCertPinning.pin(host, fp)
                 } else if (!pinned.equals(fp, ignoreCase = true)) {
-                    throw CertificateException(
-                        "服务器证书指纹与已信任的不一致（可能存在中间人攻击）；" +
-                            "如学校确实更换了 VPN 证书，请到校园 VPN 页重置证书信任",
-                    )
+                    throw CertificateException(context.getString(R.string.vpn_cert_fingerprint_mismatch))
                 }
             }
 
@@ -147,11 +146,11 @@ class VpnLoginClient(
         val conn = openConnection(url, "GET")
         try {
             val code = conn.responseCode
-            if (code !in 200..299) throw VpnLoginException("获取图形验证码失败 HTTP $code")
+            if (code !in 200..299) throw VpnLoginException(context.getString(R.string.vpn_login_fetch_captcha_http, code))
             extractTwfidFromHeaders(conn)
             val bytes = conn.inputStream.use { it.readBytes() }
-            if (bytes.isEmpty()) throw VpnLoginException("图形验证码内容为空")
-            if (twfid.isEmpty()) throw VpnLoginException("响应未下发 TWFID cookie")
+            if (bytes.isEmpty()) throw VpnLoginException(context.getString(R.string.vpn_login_captcha_empty))
+            if (twfid.isEmpty()) throw VpnLoginException(context.getString(R.string.vpn_login_no_twfid_cookie))
             return Captcha(bytes, twfid)
         } finally {
             conn.disconnect()
@@ -165,14 +164,14 @@ class VpnLoginClient(
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val xml = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw VpnLoginException("获取登录配置失败 HTTP $code: ${xml.take(120)}")
+            if (code !in 200..299) throw VpnLoginException(context.getString(R.string.vpn_login_fetch_config_failed, code, xml.take(120)))
             val key = xmlTag(xml, "RSA_ENCRYPT_KEY")
             val exp = xmlTag(xml, "RSA_ENCRYPT_EXP")?.toIntOrNull() ?: 65537
             val csrf = xmlTag(xml, "CSRF_RAND_CODE") ?: ""
             val useRand = (xmlTag(xml, "USE_RAND_CODE") ?: "1") != "0"
             if (key.isNullOrBlank()) {
                 val err = xmlTag(xml, "ErrorCode") ?: xmlTag(xml, "errorCode")
-                throw VpnLoginException("psw_config 缺少 RSA_ENCRYPT_KEY（ErrorCode=${err ?: "?"}）：${xml.take(160)}")
+                throw VpnLoginException(context.getString(R.string.vpn_login_psw_config_missing_key, err ?: "?", xml.take(160)))
             }
             return PswConfig(key, exp, csrf, useRand, xml).also { config = it }
         } finally {
@@ -251,11 +250,11 @@ class VpnLoginClient(
         val succText = xml.contains("radius auth succ", true) || xml.contains("Auth suc", true)
         val ok = result == "1" || succText
         val summary = when {
-            ok -> if (isRadius) "二次认证成功" else "登录成功"
-            nextService.contains("sms", true) -> "需要短信验证码（NextService=$nextService）"
-            nextService.contains("radius", true) || nextAuth == "1" -> "需要二次认证（NextService=$nextService）"
-            !errorCode.isNullOrBlank() -> "登录失败：${errorCodeMessage(errorCode)}（$errorCode）${message ?: ""}"
-            else -> "登录失败 HTTP $httpCode：${xml.take(120).replace('\n', ' ')}"
+            ok -> if (isRadius) context.getString(R.string.vpn_login_success_radius) else context.getString(R.string.vpn_login_success)
+            nextService.contains("sms", true) -> context.getString(R.string.vpn_login_need_sms, nextService)
+            nextService.contains("radius", true) || nextAuth == "1" -> context.getString(R.string.vpn_login_need_radius, nextService)
+            !errorCode.isNullOrBlank() -> context.getString(R.string.vpn_login_failed_with_code, errorCodeMessage(errorCode), errorCode, message ?: "")
+            else -> context.getString(R.string.vpn_login_failed_http, httpCode, xml.take(120).replace('\n', ' '))
         }
         return LoginResult(
             ok = ok,
@@ -277,7 +276,7 @@ class VpnLoginClient(
      *   hex.EncodeToString(conn.HandshakeState.ServerHello.SessionId)[:31] + "\x00"
      */
     fun fetchEagentToken(): String {
-        if (twfid.isEmpty()) throw VpnLoginException("尚未登录（TWFID 为空）")
+        if (twfid.isEmpty()) throw VpnLoginException(context.getString(R.string.vpn_login_not_signed_in))
         val tls = L3ipTlsClient(
             host = host,
             port = port,
@@ -292,7 +291,7 @@ class VpnLoginClient(
             // 读取响应（只用于确认会话有效；超时也继续取 SessionId）
             runCatching { tls.read() }
             val sidHex = tls.serverSessionId.joinToString("") { "%02x".format(it) }
-            if (sidHex.length < 31) throw VpnLoginException("ServerHello SessionId 为空，无法构造 ECAgent token")
+            if (sidHex.length < 31) throw VpnLoginException(context.getString(R.string.vpn_login_ecagent_no_session))
             return sidHex.substring(0, 31) + "\u0000"
         } finally {
             tls.close()
@@ -323,12 +322,12 @@ class VpnLoginClient(
             Regex("<$tag>(.*?)</$tag>", RegexOption.DOT_MATCHES_ALL).find(xml)?.groupValues?.get(1)?.trim()
 
         fun errorCodeMessage(code: String): String = when (code) {
-            "20026" -> "会话超时"
-            "20049" -> "缺少参数"
-            "20023" -> "用户名或密码错误"
-            "20010" -> "验证码错误"
-            "20001" -> "用户已被禁用/受限"
-            else -> "服务端错误"
+            "20026" -> AppStrings.get(R.string.vpn_err_session_timeout)
+            "20049" -> AppStrings.get(R.string.vpn_err_missing_params)
+            "20023" -> AppStrings.get(R.string.vpn_err_bad_credentials)
+            "20010" -> AppStrings.get(R.string.vpn_err_bad_captcha)
+            "20001" -> AppStrings.get(R.string.vpn_err_account_disabled)
+            else -> AppStrings.get(R.string.vpn_err_server)
         }
     }
 }

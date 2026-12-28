@@ -1,6 +1,8 @@
 package io.github.xinya28.Nh.feature.vpn
 
 import android.net.http.X509TrustManagerExtensions
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import java.io.ByteArrayInputStream
 import java.io.EOFException
 import java.io.InputStream
@@ -134,7 +136,7 @@ class L3ipTlsClient(
         while (!handshakeDone) {
             val rec = readPlainRecord()
             if (System.getProperty("l3ip.debug") != null) println("rec type=${rec.type} len=${rec.data.size} head=" + rec.data.copyOfRange(0, minOf(8, rec.data.size)).joinToString("") { "%02x".format(it) })
-            if (rec.type == 0x15) throw TlsException("握手阶段收到 Alert: ${rec.data.joinToString("") { "%02x".format(it) }}")
+            if (rec.type == 0x15) throw TlsException(AppStrings.get(R.string.vpn_tls_alert_during_handshake, rec.data.joinToString("") { "%02x".format(it) }))
             if (rec.type != 0x16) continue
             hsBuffer.write(rec.data)
             val buf = hsBuffer.toByteArray()
@@ -156,11 +158,11 @@ class L3ipTlsClient(
                         sSessionId = mbody.copyOfRange(35, 35 + sl)
                         sCipher = u16At(mbody, 35 + sl)
                         if (sCipher != 0xC02F) {
-                            throw TlsException("服务器选择的密码套件 0x%04x 不是 ECDHE-RSA-AES128-GCM-SHA256".format(sCipher))
+                            throw TlsException(AppStrings.get(R.string.vpn_tls_unsupported_cipher_selected, sCipher))
                         }
                     }
                     11 -> { // Certificate：解析证书链（DER，每项 3 字节长度前缀）
-                        if (mbody.size < 3) throw TlsException("Certificate 消息过短")
+                        if (mbody.size < 3) throw TlsException(AppStrings.get(R.string.vpn_tls_cert_msg_too_short))
                         val total = ((mbody[0].toInt() and 0xFF) shl 16) or
                             ((mbody[1].toInt() and 0xFF) shl 8) or
                             (mbody[2].toInt() and 0xFF)
@@ -176,22 +178,22 @@ class L3ipTlsClient(
                             certs.add(cf.generateCertificate(ByteArrayInputStream(mbody, coff, clen)) as X509Certificate)
                             coff += clen
                         }
-                        if (certs.isEmpty()) throw TlsException("服务器未提供证书")
+                        if (certs.isEmpty()) throw TlsException(AppStrings.get(R.string.vpn_tls_no_server_cert))
                         certChain = certs.toTypedArray()
                     }
                     12 -> { // ServerKeyExchange
                         if (mbody[0].toInt() != 3) throw TlsException("SKE curve_type=${mbody[0]}")
                         val curve = u16At(mbody, 1)
-                        if (curve != 0x0017) throw TlsException("SKE curve=0x%04x 非 secp256r1".format(curve))
+                        if (curve != 0x0017) throw TlsException(AppStrings.get(R.string.vpn_tls_ske_curve_not_supported, curve))
                         val plen = mbody[3].toInt() and 0xFF
                         serverEcdhePoint = mbody.copyOfRange(4, 4 + plen)
-                        if (plen != 65 || serverEcdhePoint[0].toInt() != 4) throw TlsException("SKE 点格式异常 len=$plen")
+                        if (plen != 65 || serverEcdhePoint[0].toInt() != 4) throw TlsException(AppStrings.get(R.string.vpn_tls_ske_bad_point, plen))
                         val baseLen = 4 + plen
-                        if (mbody.size < baseLen + 4) throw TlsException("SKE 缺少签名")
+                        if (mbody.size < baseLen + 4) throw TlsException(AppStrings.get(R.string.vpn_tls_ske_missing_signature))
                         skeHashAlg = mbody[baseLen].toInt() and 0xFF
                         skeSigAlg = mbody[baseLen + 1].toInt() and 0xFF
                         val slen = u16At(mbody, baseLen + 2)
-                        if (mbody.size < baseLen + 4 + slen) throw TlsException("SKE 签名长度异常")
+                        if (mbody.size < baseLen + 4 + slen) throw TlsException(AppStrings.get(R.string.vpn_tls_ske_bad_sig_length))
                         skeParams = mbody.copyOfRange(0, baseLen)
                         skeSig = mbody.copyOfRange(baseLen + 4, baseLen + 4 + slen)
                     }
@@ -205,15 +207,15 @@ class L3ipTlsClient(
                 hsBuffer.write(buf, offset, buf.size - offset)
             }
         }
-        if (serverRandom == null || serverEcdhePoint == null || sSessionId == null) throw TlsException("握手消息缺失")
+        if (serverRandom == null || serverEcdhePoint == null || sSessionId == null) throw TlsException(AppStrings.get(R.string.vpn_tls_missing_handshake))
         serverSessionId = sSessionId
         negotiatedCipher = sCipher
 
         // ---- 服务器身份校验：证书链 + 主机名 + SKE 签名 ----
-        val chain = certChain ?: throw TlsException("服务器未提供证书")
+        val chain = certChain ?: throw TlsException(AppStrings.get(R.string.vpn_tls_no_server_cert))
         verifyServerCertificate(host, chain)
-        val sp = skeParams ?: throw TlsException("SKE 参数缺失")
-        val sg = skeSig ?: throw TlsException("SKE 签名缺失")
+        val sp = skeParams ?: throw TlsException(AppStrings.get(R.string.vpn_tls_ske_missing_params))
+        val sg = skeSig ?: throw TlsException(AppStrings.get(R.string.vpn_tls_ske_missing_sig))
         verifyServerKeyExchangeSignature(chain[0], clientRandom, serverRandom, sp, skeHashAlg, skeSigAlg, sg)
         // 多读的数据（如服务器提前发的 CCS）放回
         // 注意：本实现中握手消息按 4 字节边界，剩余不完整 tail 在 ServerHelloDone 后应为空。
@@ -237,7 +239,7 @@ class L3ipTlsClient(
         ka.init(keyPair.private)
         ka.doPhase(serverPub, true)
         val shared = ka.generateSecret() // 32 字节 x 坐标
-        if (shared.size != 32) throw TlsException("ECDH shared secret 长度=${shared.size}")
+        if (shared.size != 32) throw TlsException(AppStrings.get(R.string.vpn_tls_ecdh_bad_length, shared.size))
 
         // ---- ClientKeyExchange ----
         val ckeBody = bytes(ourPoint.size) + ourPoint
@@ -281,12 +283,12 @@ class L3ipTlsClient(
                         )
                         val got = rec.data.copyOfRange(4, 16)
                         if (!MessageDigest.isEqual(expected, got)) {
-                            throw TlsException("服务器 Finished 校验失败")
+                            throw TlsException(AppStrings.get(R.string.vpn_tls_server_finished_failed))
                         }
                         serverFinishedSeen = true
                     }
                 }
-                0x15 -> throw TlsException("收到 Alert: ${rec.data.joinToString("") { "%02x".format(it) }}")
+                0x15 -> throw TlsException(AppStrings.get(R.string.vpn_tls_alert_received, rec.data.joinToString("") { "%02x".format(it) }))
                 else -> { /* ignore */ }
             }
         }
@@ -295,7 +297,7 @@ class L3ipTlsClient(
     /** 写入一条应用数据（L3IP 帧）记录。 */
     @Synchronized
     fun write(plain: ByteArray) {
-        if (!encrypted) throw TlsException("TLS 尚未握完")
+        if (!encrypted) throw TlsException(AppStrings.get(R.string.vpn_tls_not_handshaken))
         sendEncryptedRecord(0x17, plain)
     }
 
@@ -307,7 +309,7 @@ class L3ipTlsClient(
             val rec = readRecord()
             when (rec.type) {
                 0x17 -> if (rec.data.isNotEmpty()) return rec.data
-                0x15 -> throw TlsException("对端 Alert: ${rec.data.joinToString("") { "%02x".format(it) }}")
+                0x15 -> throw TlsException(AppStrings.get(R.string.vpn_tls_peer_alert, rec.data.joinToString("") { "%02x".format(it) }))
                 0x14 -> { /* 忽略 */ }
                 0x16 -> { /* 忽略（不应出现） */ }
                 else -> { /* ignore */ }
@@ -327,10 +329,7 @@ class L3ipTlsClient(
         val pinned = VpnCertPinning.pinned(hostName)
         if (pinned != null) {
             if (!pinned.equals(fp, ignoreCase = true)) {
-                throw TlsException(
-                    "服务器证书指纹与已信任的不一致（可能存在中间人攻击）；" +
-                        "如学校确实更换了 VPN 证书，请到校园 VPN 页重置证书信任",
-                )
+                throw TlsException(AppStrings.get(R.string.vpn_cert_fingerprint_mismatch))
             }
             return
         }
@@ -338,7 +337,7 @@ class L3ipTlsClient(
         val selfSigned = leaf.issuerDN == leaf.subjectDN ||
             runCatching { leaf.verify(leaf.publicKey); true }.getOrDefault(false)
         if (!selfSigned && !verifyTrustedChain(hostName, chain)) {
-            throw TlsException("服务器证书不可信")
+            throw TlsException(AppStrings.get(R.string.vpn_tls_untrusted_cert))
         }
         VpnCertPinning.pin(hostName, fp)
     }
@@ -376,11 +375,11 @@ class L3ipTlsClient(
         }.getOrDefault(emptyList())
         if (names.isNotEmpty()) {
             if (names.any { matchesHost(hostName, it) }) return
-            throw TlsException("服务器证书主机名不匹配：$hostName")
+            throw TlsException(AppStrings.get(R.string.vpn_tls_hostname_mismatch, hostName))
         }
         val cn = Regex("CN=([^,]+)").find(leaf.subjectDN.name)?.groupValues?.getOrNull(1)?.trim()
         if (cn != null && matchesHost(hostName, cn)) return
-        throw TlsException("服务器证书主机名不匹配：$hostName")
+        throw TlsException(AppStrings.get(R.string.vpn_tls_hostname_mismatch, hostName))
     }
 
     private fun matchesHost(hostName: String, pattern: String): Boolean {
@@ -412,7 +411,7 @@ class L3ipTlsClient(
             8 -> "SHA256"
             9 -> "SHA384"
             10 -> "SHA512"
-            else -> throw TlsException("SKE 不支持的哈希算法 0x%02x".format(hashAlg))
+            else -> throw TlsException(AppStrings.get(R.string.vpn_tls_ske_unsupported_hash, hashAlg))
         }
         val jca: String
         var pss = false
@@ -426,7 +425,7 @@ class L3ipTlsClient(
                 jca = "RSASSA-PSS"
                 pss = true
             }
-            else -> throw TlsException("SKE 不支持的签名方案 0x%04x".format(scheme))
+            else -> throw TlsException(AppStrings.get(R.string.vpn_tls_ske_unsupported_scheme, scheme))
         }
         val signed = clientRandom + serverRandom + params
         val ok = try {
@@ -448,9 +447,9 @@ class L3ipTlsClient(
             v.update(signed)
             v.verify(sig)
         } catch (e: Exception) {
-            throw TlsException("SKE 签名校验异常：${e.message ?: e.javaClass.simpleName}")
+            throw TlsException(AppStrings.get(R.string.vpn_tls_ske_verify_error, e.message ?: e.javaClass.simpleName))
         }
-        if (!ok) throw TlsException("SKE 签名校验失败（服务器身份不可信）")
+        if (!ok) throw TlsException(AppStrings.get(R.string.vpn_tls_ske_verify_failed))
     }
 
     /* ---------------- 记录层 ---------------- */
@@ -512,7 +511,7 @@ class L3ipTlsClient(
         var off = 0
         while (off < n) {
             val r = input.read(b, off, n - off)
-            if (r < 0) throw EOFException("TLS 连接被对端关闭")
+            if (r < 0) throw EOFException(AppStrings.get(R.string.vpn_tls_peer_closed))
             off += r
         }
         return b

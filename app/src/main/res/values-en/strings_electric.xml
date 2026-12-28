@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Campus and area names -->
+    <string name="elec_campus_xianlin">Xianlin Student Apartments</string>
+    <string name="elec_campus_suiyuan">Suiyuan Student Apartments</string>
+    <string name="elec_area_east">East Area</string>
+    <string name="elec_area_west">West Area</string>
+    <string name="elec_area_south">South Area</string>
+    <string name="elec_area_north">North Area</string>
+    <string name="elec_area_new_north">New North Area</string>
+    <string name="elec_area_phd">Doctoral Residence Area</string>
+    <string name="elec_area_young_faculty">Young Faculty Apartments</string>
+    <string name="elec_area_jingshi">Jingshi Building</string>
+    <string name="elec_area_dorm_1">Building 1</string>
+    <string name="elec_area_dorm_2">Building 2</string>
+    <string name="elec_area_dorm_3">Building 3</string>
+    <string name="elec_area_dorm_4">Building 4</string>
+    <string name="elec_area_dorm_5">Building 5</string>
+    <string name="elec_area_dorm_6">Building 6</string>
+    <string name="elec_area_dorm_7">Building 7</string>
+    <string name="elec_area_dorm_8">Building 8</string>
+    <string name="elec_area_dorm_10">Building 10</string>
+    <string name="elec_area_dorm_11">Building 11</string>
+    <string name="elec_area_dorm_12">Building 12</string>
+    <string name="elec_area_dorm_13">Building 13</string>
+    <string name="elec_area_dorm_14">Building 14</string>
+
+    <!-- API and network errors -->
+    <string name="elec_api_not_configured">Electricity API is not configured</string>
+    <string name="elec_api_not_configured_desc">No NNU electricity API configuration was found. Reinstall the app or clear app data and try again.</string>
+    <string name="elec_api_no_valid_kwh">The API did not return a valid electricity reading (usedAmp=%1$s)</string>
+    <string name="elec_net_no_direct">No non-VPN network is available. Connect to the campus network or turn off VPN lock.</string>
+    <string name="elec_net_timeout_short">Timed out waiting for a non-VPN network</string>
+    <string name="elec_net_connect_failed">Network connection failed: %1$s</string>
+    <string name="elec_direct_campus_failed">Direct campus network request failed: %1$s</string>
+    <string name="elec_http_error">Server returned HTTP %1$d</string>
+    <string name="elec_response_parse_failed">Failed to parse the response</string>
+    <string name="elec_query_failed_code">Query failed (code=%1$s)</string>
+    <string name="elec_direct_wait_timeout">Timed out waiting for a non-VPN network (%1$d ms)</string>
+    <string name="elec_direct_no_network">No non-VPN network is available (VPN lock may be on or only VPN is available)</string>
+    <string name="elec_request_failed">Request failed: %1$s</string>
+    <string name="elec_too_many_redirects">Too many redirects (&gt; %1$d)</string>
+
+    <!-- Common status -->
+    <string name="elec_query_failed">Query failed</string>
+    <string name="elec_unknown_error">Unknown error</string>
+    <string name="elec_load_failed">Failed to load</string>
+    <string name="elec_load_failed_reason">Failed to load: %1$s</string>
+    <string name="elec_retry">Retry</string>
+    <string name="elec_room_added_querying">Added %1$s. Checking electricity usage…</string>
+    <string name="elec_query_failed_reason">Query failed: %1$s</string>
+    <string name="elec_add_room_first">Add a dorm room first</string>
+    <string name="elec_updated">Updated</string>
+    <string name="elec_partial_refresh_failed">Some rooms failed to refresh. Showing cached data.</string>
+    <string name="elec_l1_node_missing">The API did not return a node for “%1$s”</string>
+    <string name="elec_api_title">Electricity API</string>
+
+    <!-- Main screen -->
+    <string name="elec_current_room">Current room</string>
+    <string name="elec_remaining_balance">Remaining electricity</string>
+    <string name="elec_no_room_bound">No dorm room selected</string>
+    <string name="elec_add_room">Add room</string>
+    <string name="elec_add_switch">Add / switch</string>
+    <string name="elec_unit_kwh">" kWh"</string>
+    <string name="elec_select_room_hint">Tap “Add room” and choose step by step: campus → area/building → building/floor → room number.</string>
+    <string name="elec_updated_at">Updated %1$s</string>
+    <string name="elec_no_data">No data</string>
+    <string name="elec_last_refresh_failed">Last refresh failed: %1$s (showing cached data)</string>
+    <string name="elec_refreshing">Refreshing…</string>
+    <string name="elec_refresh">Refresh</string>
+    <string name="elec_my_rooms">My rooms</string>
+    <string name="elec_remaining_kwh">%1$s kWh remaining</string>
+    <string name="elec_currently_selected">Selected</string>
+    <string name="elec_delete">Delete</string>
+    <string name="elec_widget_group">Home screen widget</string>
+    <string name="elec_widget_desc">Show the remaining electricity of your current room on the home screen. Supports multiple widget sizes, tap to refresh, and color changes when electricity is low.</string>
+    <string name="elec_add_to_home">Add to home screen</string>
+    <string name="elec_widget_unsupported">This home screen does not support adding widgets directly. Long-press an empty area → Widgets → search for “Electricity”.</string>
+    <string name="elec_widget_requested">Requested to add to home screen. If no confirmation appears, long-press an empty area → Widgets → choose “Electricity”.</string>
+    <string name="elec_widget_manual">Long-press an empty area on the home screen → Widgets → find “Electricity”.</string>
+
+    <!-- Room picker -->
+    <string name="elec_picker_title">Select room</string>
+    <string name="elec_back">Back</string>
+    <string name="elec_campus_group">Campus</string>
+    <string name="elec_select_campus">Select a campus</string>
+    <string name="elec_level_area">Area</string>
+    <string name="elec_level_building">Building</string>
+    <string name="elec_level_unit">Unit</string>
+    <string name="elec_level_floor">Floor</string>
+    <string name="elec_room_number">Room number</string>
+    <string name="elec_dorm">Dorm</string>
+    <string name="elec_no_areas">No areas available</string>
+    <string name="elec_no_buildings">No buildings available</string>
+    <string name="elec_select_area">Select an area</string>
+    <string name="elec_select_building">Select a building</string>
+    <string name="elec_room_selection">Room selection</string>
+    <string name="elec_room_chosen_reselect">Room selected. Tap to change.</string>
+    <string name="elec_tap_to_reselect">Tap to change</string>
+    <string name="elec_select">Select</string>
+    <string name="elec_loading_options">Loading options…</string>
+    <string name="elec_load_failed_retry">Failed to load. Try again.</string>
+    <string name="elec_no_options">No options available</string>
+    <string name="elec_no_options_hint">No options here. Choose the previous level again.</string>
+    <string name="elec_selected_room">Selected room</string>
+    <string name="elec_incomplete_selection">Room selection incomplete</string>
+    <string name="elec_select_path_hint">Choose a campus, area or building, and keep selecting until you reach the room number.</string>
+    <string name="elec_current_progress">Current selection: %1$s</string>
+    <string name="elec_room_already_saved">This room is already saved. Tap the button below to switch to it and refresh its balance.</string>
+    <string name="elec_save_and_query_hint">Tap the button below to save this room and check its balance.</string>
+    <string name="elec_add_and_query">Add and check balance</string>
+</resources>

@@ -40,10 +40,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.xinya28.Nh.feature.config.AI_PROMPT_TEMPLATE
+import io.github.xinya28.Nh.feature.config.loadAiPromptTemplate
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.feature.config.ApiPreset
@@ -54,6 +55,7 @@ import io.github.xinya28.Nh.feature.config.ScheduleEndpoint
 import io.github.xinya28.Nh.feature.config.WaterEndpoint
 import io.github.xinya28.Nh.feature.config.SIGN_MODE_MD5_SUFFIX
 import io.github.xinya28.Nh.feature.config.SIGN_MODE_NONE
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AnimatedExpand
 import io.github.xinya28.Nh.ui.util.AnimatedNotice
 import io.github.xinya28.Nh.ui.icons.AppSymbol
@@ -114,6 +116,21 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
     var showPrompt by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     val jsonField = rememberTextFieldState(initialText = "")
+    val aiPrompt = remember { loadAiPromptTemplate(context) }
+    val presetTitle = stringResource(R.string.api_preset_nnu)
+    val feedbackPresetApplied = stringResource(R.string.api_feedback_preset_applied, presetTitle)
+    val applyPresetLabel = stringResource(R.string.api_apply_preset, presetTitle)
+    val feedbackReset = stringResource(R.string.api_feedback_reset)
+    val feedbackPromptCopied = stringResource(R.string.api_feedback_prompt_copied)
+    val feedbackCopyFailedRetry = stringResource(R.string.api_feedback_copy_failed_retry)
+    val feedbackExported = stringResource(R.string.api_feedback_exported)
+    val feedbackClipboardEmpty = stringResource(R.string.api_feedback_clipboard_empty)
+    val feedbackPasted = stringResource(R.string.api_feedback_pasted)
+    val feedbackImportOk = stringResource(R.string.api_feedback_import_ok)
+    val feedbackJsonCopied = stringResource(R.string.api_feedback_json_copied)
+    val feedbackCopyFailed = stringResource(R.string.api_feedback_copy_failed)
+    val clipLabelAiPrompt = stringResource(R.string.api_clip_label_ai_prompt)
+    val clipLabelConfig = stringResource(R.string.api_clip_label_config)
 
     val scrollBehavior = MiuixScrollBehavior()
     val scrollState = rememberScrollState()
@@ -130,13 +147,13 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
             BlurredBar(backdrop, blurActive) {
                     MilletTopAppBar(
                     color = barColor,
-                    title = "接口设置",
+                    title = stringResource(R.string.api_title),
                     scrollBehavior = scrollBehavior,
 contentScrolledSignal = { scrollState.value > 0 },
                                         navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.api_back),
                             onClick = onBack,
                         )
                     },
@@ -157,55 +174,55 @@ contentScrolledSignal = { scrollState.value > 0 },
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // ---------------- 预设 / 提示词 / 导入导出 ----------------
-            SmallTitle("预设与迁移")
+            SmallTitle(stringResource(R.string.api_section_presets))
             Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "默认未配置任何学校接口。可先应用下方预设快速填入，或借助 AI 提示词生成配置 JSON 后导入。",
+                        text = stringResource(R.string.api_presets_desc),
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             ApiConfigStore.applyPreset(ApiPreset.NNU)
-                            feedback = "已应用预设：${ApiPreset.NNU.title}，可继续修改"
+                            feedback = feedbackPresetApplied
                         }) {
-                            Text("应用预设：${ApiPreset.NNU.title}")
+                            Text(applyPresetLabel)
                         }
-                        TextButton(text = "重置为空", onClick = {
+                        TextButton(text = stringResource(R.string.api_reset_empty), onClick = {
                             ApiConfigStore.resetAll()
-                            feedback = "已清空全部接口配置"
+                            feedback = feedbackReset
                         })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(text = if (showPrompt) "收起 AI 提示词" else "查看 AI 提示词", onClick = {
+                        TextButton(text = if (showPrompt) stringResource(R.string.api_hide_ai_prompt) else stringResource(R.string.api_show_ai_prompt), onClick = {
                             showPrompt = !showPrompt
                         })
-                        TextButton(text = "复制 AI 提示词", onClick = {
-                            feedback = if (copyToClipboard(context, "AI 提示词", AI_PROMPT_TEMPLATE)) {
-                                "AI 提示词已复制，可发给 AI 分析你学校的 App / 接口"
-                            } else "复制失败，请重试"
+                        TextButton(text = stringResource(R.string.api_copy_ai_prompt), onClick = {
+                            feedback = if (copyToClipboard(context, clipLabelAiPrompt, aiPrompt)) {
+                                feedbackPromptCopied
+                            } else feedbackCopyFailedRetry
                         })
                     }
                     AnimatedExpand(visible = showPrompt) {
                         Text(
-                            text = AI_PROMPT_TEMPLATE,
+                            text = aiPrompt,
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(text = if (showImport) "收起 JSON 导入 / 导出" else "导入 / 导出配置 JSON", onClick = {
+                        TextButton(text = if (showImport) stringResource(R.string.api_hide_json_io) else stringResource(R.string.api_show_json_io), onClick = {
                             showImport = !showImport
                         })
-                        TextButton(text = "导出到文本框", onClick = {
+                        TextButton(text = stringResource(R.string.api_export_to_field), onClick = {
                             showImport = true
                             val text = ApiConfigStore.exportJson()
                             jsonField.edit { replace(0, length, text) }
-                            feedback = "当前配置已导出为 JSON"
+                            feedback = feedbackExported
                         })
                     }
                     AnimatedExpand(visible = showImport) {
@@ -214,41 +231,46 @@ contentScrolledSignal = { scrollState.value > 0 },
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "将配置 JSON 粘贴到下方文本框后点击「导入配置 JSON」。",
+                                text = stringResource(R.string.api_import_hint),
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             ConfigTextField(
-                                label = "配置 JSON",
+                                label = stringResource(R.string.api_field_config_json),
                                 value = jsonField.text.toString(),
                                 editable = true,
                                 singleLine = false,
                                 stateOverride = jsonField,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(text = "从剪贴板粘贴", onClick = {
+                                TextButton(text = stringResource(R.string.api_paste_clipboard), onClick = {
                                     val text = readClipboard(context)
                                     if (text.isBlank()) {
-                                        feedback = "剪贴板为空"
+                                        feedback = feedbackClipboardEmpty
                                     } else {
                                         jsonField.edit { replace(0, length, text) }
-                                        feedback = "已粘贴剪贴板内容"
+                                        feedback = feedbackPasted
                                     }
                                 })
                                 Button(onClick = {
                                     val text = jsonField.text.toString()
                                     val result = ApiConfigStore.importJson(text)
                                     feedback = result.fold(
-                                        onSuccess = { "配置导入成功" },
-                                        onFailure = { "导入失败：${it.message ?: it.javaClass.simpleName}" },
+                                        onSuccess = { feedbackImportOk },
+                                        onFailure = {
+                                            context.getString(
+                                                R.string.api_feedback_import_failed,
+                                                it.message ?: it.javaClass.simpleName,
+                                            )
+                                        },
                                     )
                                 }) {
-                                    Text("导入配置 JSON")
+                                    Text(stringResource(R.string.api_import_json))
                                 }
-                                TextButton(text = "复制 JSON", onClick = {
-                                    feedback = if (copyToClipboard(context, "接口配置", jsonField.text.toString())) {
-                                        "JSON 已复制"
-                                    } else "复制失败"
+                                TextButton(text = stringResource(R.string.api_copy_json), onClick = {
+                                    feedback = if (copyToClipboard(context, clipLabelConfig, jsonField.text.toString())) {
+                                        feedbackJsonCopied
+                                    } else feedbackCopyFailed
                                 })
                             }
                         }
@@ -265,24 +287,24 @@ contentScrolledSignal = { scrollState.value > 0 },
 
             // ---------------- 全局接口 ----------------
             val global = config.global
-            SmallTitle("全局接口")
+            SmallTitle(stringResource(R.string.api_section_global))
             Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "统一认证与各功能的默认接口。功能选择「跟随全局」时直接使用这里的值。",
+                        text = stringResource(R.string.api_global_desc),
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     ConfigTextField(
-                        label = "统一认证登录页（可含 {service}）",
+                        label = stringResource(R.string.api_field_auth_login_url),
                         value = global.authLoginUrl,
                         editable = true,
                     ) { v -> ApiConfigStore.setGlobal { it.copy(authLoginUrl = v) } }
                     ConfigTextField(
-                        label = "User-Agent（可选）",
+                        label = stringResource(R.string.api_field_user_agent),
                         value = global.userAgent,
                         editable = true,
                     ) { v -> ApiConfigStore.setGlobal { it.copy(userAgent = v) } }
@@ -291,12 +313,12 @@ contentScrolledSignal = { scrollState.value > 0 },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "请求超时：${global.timeoutMs / 1000} 秒",
+                            text = stringResource(R.string.api_timeout, global.timeoutMs / 1000),
                             fontSize = 14.sp,
                             color = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(text = "切换", onClick = {
+                        TextButton(text = stringResource(R.string.api_switch), onClick = {
                             val idx = TIMEOUT_OPTIONS.indexOf(global.timeoutMs).let { if (it < 0) 1 else it }
                             val next = TIMEOUT_OPTIONS[(idx + 1) % TIMEOUT_OPTIONS.size]
                             ApiConfigStore.setGlobal { it.copy(timeoutMs = next) }
@@ -319,7 +341,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                     val shown = if (custom) config.electricity else global.electricity
                     val editable = custom
                     Text(
-                        text = if (editable) "自定义电费接口" else "当前跟随全局电费接口（在上方「全局接口」中修改，或切换为自定义）",
+                        text = if (editable) stringResource(R.string.api_electric_custom_desc) else stringResource(R.string.api_electric_follow_desc),
                         fontSize = 12.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -340,7 +362,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                     val custom = config.cardMode == ConfigMode.CUSTOM
                     val shown = if (custom) config.card else global.card
                     Text(
-                        text = if (custom) "自定义校园卡接口" else "当前跟随全局校园卡接口（在上方「全局接口」中修改，或切换为自定义）",
+                        text = if (custom) stringResource(R.string.api_card_custom_desc) else stringResource(R.string.api_card_follow_desc),
                         fontSize = 12.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -361,7 +383,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                     val custom = config.scheduleMode == ConfigMode.CUSTOM
                     val shown = if (custom) config.schedule else global.schedule
                     Text(
-                        text = if (custom) "自定义课表接口" else "当前跟随全局课表接口（在上方「全局接口」中修改，或切换为自定义）",
+                        text = if (custom) stringResource(R.string.api_schedule_custom_desc) else stringResource(R.string.api_schedule_follow_desc),
                         fontSize = 12.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -382,8 +404,8 @@ contentScrolledSignal = { scrollState.value > 0 },
                     val custom = config.waterMode == ConfigMode.CUSTOM
                     val shown = if (custom) config.water else global.water
                     Text(
-                        text = if (custom) "自定义用水码接口（baseUrl 留空时自动跟随校园卡 baseUrl）"
-                        else "当前跟随全局用水码接口（在上方「全局接口」中修改，或切换为自定义）；baseUrl 留空时自动跟随校园卡 baseUrl",
+                        text = if (custom) stringResource(R.string.api_water_custom_desc)
+                        else stringResource(R.string.api_water_follow_desc),
                         fontSize = 12.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -410,12 +432,16 @@ private fun FeatureHeader(feature: ApiFeature, mode: ConfigMode) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${feature.label}接口模式",
+                    text = stringResource(R.string.api_feature_mode, feature.label),
                     fontSize = 15.sp,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "当前：${if (custom) "自定义" else "跟随全局"} · ${if (configured) "已配置" else "未配置"}",
+                    text = stringResource(
+                        R.string.api_feature_status,
+                        if (custom) stringResource(R.string.api_mode_custom) else stringResource(R.string.api_mode_follow_global),
+                        if (configured) stringResource(R.string.api_configured) else stringResource(R.string.api_not_configured),
+                    ),
                     fontSize = 12.sp,
                     color = if (configured) MiuixTheme.colorScheme.primary
                     else MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -433,27 +459,27 @@ private fun FeatureHeader(feature: ApiFeature, mode: ConfigMode) {
 
 @Composable
 private fun ElectricFields(e: ElectricEndpoint, editable: Boolean) {
-    ConfigTextField("baseUrl（如 https://host:port）", e.baseUrl, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_electric_base_url), e.baseUrl, editable) { v ->
         if (editable) ApiConfigStore.setElectricity { it.copy(baseUrl = v) }
         else ApiConfigStore.setGlobal { it.copy(electricity = it.electricity.copy(baseUrl = v)) }
     }
-    ConfigTextField("levelPath（查询地址树路径）", e.levelPath, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_electric_level_path), e.levelPath, editable) { v ->
         if (editable) ApiConfigStore.setElectricity { it.copy(levelPath = v) }
         else ApiConfigStore.setGlobal { it.copy(electricity = it.electricity.copy(levelPath = v)) }
     }
-    ConfigTextField("balancePath（查询剩余电量路径）", e.balancePath, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_electric_balance_path), e.balancePath, editable) { v ->
         if (editable) ApiConfigStore.setElectricity { it.copy(balancePath = v) }
         else ApiConfigStore.setGlobal { it.copy(electricity = it.electricity.copy(balancePath = v)) }
     }
-    ConfigTextField("默认 itemNum（单项目时填写）", e.itemNum, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_electric_item_num), e.itemNum, editable) { v ->
         if (editable) ApiConfigStore.setElectricity { it.copy(itemNum = v) }
         else ApiConfigStore.setGlobal { it.copy(electricity = it.electricity.copy(itemNum = v)) }
     }
-    ConfigTextField("默认 appNum（单项目时填写）", e.appNum, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_electric_app_num), e.appNum, editable) { v ->
         if (editable) ApiConfigStore.setElectricity { it.copy(appNum = v) }
         else ApiConfigStore.setGlobal { it.copy(electricity = it.electricity.copy(appNum = v)) }
     }
-    ConfigTextField("签名密钥 signSecret（signMode=none 时可空）", e.signSecret, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_electric_sign_secret), e.signSecret, editable) { v ->
         if (editable) ApiConfigStore.setElectricity { it.copy(signSecret = v) }
         else ApiConfigStore.setGlobal { it.copy(electricity = it.electricity.copy(signSecret = v)) }
     }
@@ -462,20 +488,27 @@ private fun ElectricFields(e: ElectricEndpoint, editable: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "签名模式：${if (e.signMode == SIGN_MODE_NONE) "none（不签名）" else "md5_suffix（value| 拼接后接密钥）"}",
+            text = stringResource(
+                R.string.api_sign_mode,
+                if (e.signMode == SIGN_MODE_NONE) {
+                    stringResource(R.string.api_sign_mode_none)
+                } else {
+                    stringResource(R.string.api_sign_mode_md5)
+                },
+            ),
             fontSize = 13.sp,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (editable) {
-            TextButton(text = "切换", onClick = {
+            TextButton(text = stringResource(R.string.api_switch), onClick = {
                 val next = if (e.signMode == SIGN_MODE_NONE) SIGN_MODE_MD5_SUFFIX else SIGN_MODE_NONE
                 ApiConfigStore.setElectricity { it.copy(signMode = next) }
             })
         }
     }
     ConfigTextField(
-        label = "projectsJson（电费项目数组 JSON，可空，例：[{\"itemNum\":\"1\",\"appNum\":\"2\",\"name\":\"名称\",\"shortName\":\"简称\"}]）",
+        label = stringResource(R.string.api_label_projects_json),
         value = e.projectsJson,
         editable = editable,
         singleLine = false,
@@ -515,7 +548,7 @@ private fun CardFields(c: CardEndpoint, editable: Boolean) {
     ConfigTextField("dealPath", c.dealPath, editable) { v ->
         onEdit { it.copy(dealPath = v) }
     }
-    ConfigTextField("serviceUrl（统一认证回调地址）", c.serviceUrl, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_service_url), c.serviceUrl, editable) { v ->
         onEdit { it.copy(serviceUrl = v) }
     }
 }
@@ -529,22 +562,22 @@ private fun ScheduleFields(s: ScheduleEndpoint, editable: Boolean) {
     ConfigTextField("baseUrl", s.baseUrl, editable) { v ->
         onEdit { it.copy(baseUrl = v) }
     }
-    ConfigTextField("timetablePath（课表接口路径）", s.timetablePath, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_schedule_timetable_path), s.timetablePath, editable) { v ->
         onEdit { it.copy(timetablePath = v) }
     }
-    ConfigTextField("changePath（换课/调课接口路径，可选）", s.changePath, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_schedule_change_path), s.changePath, editable) { v ->
         onEdit { it.copy(changePath = v) }
     }
-    ConfigTextField("unscheduledPath（未排节次课程路径，可选）", s.unscheduledPath, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_schedule_unscheduled_path), s.unscheduledPath, editable) { v ->
         onEdit { it.copy(unscheduledPath = v) }
     }
-    ConfigTextField("extraHeadersJson（可选 JSON 对象）", s.extraHeadersJson, editable, singleLine = false) { v ->
+    ConfigTextField(stringResource(R.string.api_label_extra_headers_json), s.extraHeadersJson, editable, singleLine = false) { v ->
         onEdit { it.copy(extraHeadersJson = v) }
     }
-    ConfigTextField("extraParamsJson（可选 JSON 对象）", s.extraParamsJson, editable, singleLine = false) { v ->
+    ConfigTextField(stringResource(R.string.api_label_extra_params_json), s.extraParamsJson, editable, singleLine = false) { v ->
         onEdit { it.copy(extraParamsJson = v) }
     }
-    ConfigTextField("serviceUrl（统一认证回调地址）", s.serviceUrl, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_service_url), s.serviceUrl, editable) { v ->
         onEdit { it.copy(serviceUrl = v) }
     }
 }
@@ -555,10 +588,10 @@ private fun WaterFields(w: WaterEndpoint, editable: Boolean) {
         if (editable) ApiConfigStore.setWater(transform)
         else ApiConfigStore.setGlobal { g -> g.copy(water = transform(g.water)) }
     }
-    ConfigTextField("baseUrl（留空跟随校园卡 baseUrl）", w.baseUrl, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_water_base_url), w.baseUrl, editable) { v ->
         onEdit { it.copy(baseUrl = v) }
     }
-    ConfigTextField("path（如 /getH5QRCode）", w.path, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_water_path), w.path, editable) { v ->
         onEdit { it.copy(path = v) }
     }
     Row(
@@ -566,34 +599,34 @@ private fun WaterFields(w: WaterEndpoint, editable: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "请求方法：${w.method.ifBlank { "POST" }}",
+            text = stringResource(R.string.api_water_method, w.method.ifBlank { "POST" }),
             fontSize = 14.sp,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (editable) {
-            TextButton(text = "切换", onClick = {
+            TextButton(text = stringResource(R.string.api_switch), onClick = {
                 val next = if (w.method.equals("GET", true)) "POST" else "GET"
                 ApiConfigStore.setWater { it.copy(method = next) }
             })
         }
     }
     ConfigTextField(
-        label = "paramsJson（请求参数 JSON 对象，可空；支持 {AccNum} {EPID} {Token} 占位符）",
+        label = stringResource(R.string.api_label_water_params_json),
         value = w.paramsJson,
         editable = editable,
         singleLine = false,
     ) { v -> onEdit { it.copy(paramsJson = v) } }
     ConfigTextField(
-        label = "headersJson（额外请求头 JSON 对象，可空）",
+        label = stringResource(R.string.api_label_water_headers_json),
         value = w.headersJson,
         editable = editable,
         singleLine = false,
     ) { v -> onEdit { it.copy(headersJson = v) } }
-    ConfigTextField("codeField（响应取码路径，如 data.qrcode；留空自动探测）", w.codeField, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_water_code_field), w.codeField, editable) { v ->
         onEdit { it.copy(codeField = v) }
     }
-    ConfigTextField("expireField（过期时间字段路径，如 data.expireTime；留空用 ttlSeconds）", w.expireField, editable) { v ->
+    ConfigTextField(stringResource(R.string.api_label_water_expire_field), w.expireField, editable) { v ->
         onEdit { it.copy(expireField = v) }
     }
     Row(
@@ -601,13 +634,13 @@ private fun WaterFields(w: WaterEndpoint, editable: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "码有效期 ttlSeconds：${w.ttlSecondsSafe()} 秒",
+            text = stringResource(R.string.api_ttl_seconds, w.ttlSecondsSafe()),
             fontSize = 14.sp,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (editable) {
-            TextButton(text = "切换", onClick = {
+            TextButton(text = stringResource(R.string.api_switch), onClick = {
                 val options = listOf(30, 60, 120, 180, 300)
                 val idx = options.indexOfFirst { it >= w.ttlSecondsSafe() }.let { if (it < 0) 1 else it }
                 val next = options[(idx + 1) % options.size]
@@ -620,13 +653,13 @@ private fun WaterFields(w: WaterEndpoint, editable: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "定期刷新间隔：${w.refreshIntervalMinutesSafe()} 分钟",
+            text = stringResource(R.string.api_refresh_interval, w.refreshIntervalMinutesSafe()),
             fontSize = 14.sp,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (editable) {
-            TextButton(text = "切换", onClick = {
+            TextButton(text = stringResource(R.string.api_switch), onClick = {
                 val options = listOf(1, 3, 5, 10, 15, 30)
                 val idx = options.indexOf(w.refreshIntervalMinutesSafe()).let { if (it < 0) 2 else it }
                 val next = options[(idx + 1) % options.size]
@@ -640,7 +673,7 @@ private fun WaterFields(w: WaterEndpoint, editable: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "携带校园卡会话（etToken）",
+            text = stringResource(R.string.api_use_card_session),
             fontSize = 14.sp,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),

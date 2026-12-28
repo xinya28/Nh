@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Schedule data source status -->
+    <string name="sched_status_unconfigured">Schedule API not configured</string>
+    <string name="sched_status_configured">Schedule API configured</string>
+    <string name="sched_status_logged_out">Available after signing in</string>
+    <string name="sched_status_empty">No courses yet</string>
+    <string name="sched_detail_unconfigured">Go to Settings → API settings to apply your university\'s API preset or enter the schedule API, then sign in with Unified Authentication.</string>
+    <string name="sched_detail_logged_out">Sign in to see your courses here. This app only stores your login session, not your account or password.</string>
+    <string name="sched_detail_empty">No courses this semester. Tap refresh in the top-right corner to try again.</string>
+    <string name="sched_msg_session_expired">Your login session has expired. Please sign in with Unified Authentication again.</string>
+    <string name="sched_msg_confirm_login">Unified Authentication session saved</string>
+
+    <!-- Class swap / cancellation / make-up notices -->
+    <string name="sched_course_default_name">Course</string>
+    <string name="sched_notice_swap_both">%2$s moved from %1$s to %3$s</string>
+    <string name="sched_notice_swap_orig_adjusted">%2$s: %1$s has been rescheduled</string>
+    <string name="sched_notice_swap_new_only">%1$s moved to %2$s</string>
+    <string name="sched_notice_swap_generic">%1$s has a class swap scheduled</string>
+    <string name="sched_notice_cancel_with_orig">%2$s: %1$s cancelled</string>
+    <string name="sched_notice_cancel">%1$s cancelled</string>
+    <string name="sched_notice_add_with_new">Make-up class: %2$s at %1$s</string>
+    <string name="sched_notice_add_generic">%1$s has a make-up class scheduled</string>
+    <string name="sched_notice_change_both">%2$s moved from %1$s to %3$s</string>
+    <string name="sched_notice_change_generic">%1$s has a schedule change</string>
+
+    <!-- Model display formats -->
+    <string name="sched_weeks_text_format">Weeks %1$s</string>
+    <string name="sched_period_text_single">Period %1$d</string>
+    <string name="sched_period_text_range">Periods %1$d–%2$d</string>
+    <string name="sched_weekday_full_mon">Monday</string>
+    <string name="sched_weekday_full_tue">Tuesday</string>
+    <string name="sched_weekday_full_wed">Wednesday</string>
+    <string name="sched_weekday_full_thu">Thursday</string>
+    <string name="sched_weekday_full_fri">Friday</string>
+    <string name="sched_weekday_full_sat">Saturday</string>
+    <string name="sched_weekday_full_sun">Sunday</string>
+
+    <!-- Errors and messages -->
+    <string name="sched_error_session_expired">Schedule session expired. Please sign in again.</string>
+    <string name="sched_error_login_first">Please sign in with Unified Authentication first</string>
+    <string name="sched_notice_no_courses">No courses this semester</string>
+    <string name="sched_error_fetch_failed">Failed to load schedule</string>
+    <string name="sched_error_fetch_failed_detail">Failed to load schedule: %1$s</string>
+    <string name="sched_error_try_later">Please try again later</string>
+    <string name="sched_error_no_auth_session">Could not get the Unified Authentication session. Please try again.</string>
+    <string name="sched_error_api_code">Schedule API returned an error (code=%1$s)</string>
+    <string name="sched_error_api_request">Schedule API request failed. Check your network and try again.</string>
+    <string name="sched_error_api_path">Schedule API path not configured</string>
+    <string name="sched_error_api_unparseable">Schedule API returned an invalid response (could not parse)</string>
+
+    <!-- Schedule screen -->
+    <string name="sched_weekday_mon">Mon</string>
+    <string name="sched_weekday_tue">Tue</string>
+    <string name="sched_weekday_wed">Wed</string>
+    <string name="sched_weekday_thu">Thu</string>
+    <string name="sched_weekday_fri">Fri</string>
+    <string name="sched_weekday_sat">Sat</string>
+    <string name="sched_weekday_sun">Sun</string>
+    <string name="sched_break_lunch">Lunch break</string>
+    <string name="sched_break_evening">Evening break</string>
+    <string name="sched_action_relogin">Sign in again</string>
+    <string name="sched_action_retry">Retry</string>
+    <string name="sched_empty_with_term">%1$s · No classes scheduled</string>
+    <string name="sched_empty_current_term">No classes scheduled this semester</string>
+    <string name="sched_loading">Loading schedule…</string>
+    <string name="sched_not_fetched">Not fetched yet</string>
+    <string name="sched_last_updated">Last updated %1$s</string>
+    <string name="sched_title">Schedule</string>
+    <string name="sched_info_summary">Term: %1$s\n%2$d weeks · Current week: %3$d\n%4$s</string>
+    <string name="sched_action_back_to_current_week">Back to this week</string>
+    <string name="sched_action_refreshing">Refreshing…</string>
+    <string name="sched_action_refresh">Refresh schedule</string>
+    <string name="sched_action_settings">Settings</string>
+    <string name="sched_action_sign_out">Sign out</string>
+    <string name="sched_every_week">Every week</string>
+    <string name="sched_weeks_list">Weeks %1$s</string>
+    <string name="sched_week_title">Week %1$d</string>
+    <string name="sched_cd_previous_week">Previous week</string>
+    <string name="sched_cd_next_week">Next week</string>
+    <string name="sched_unscheduled_title">Unscheduled courses (%1$d)</string>
+    <string name="sched_swaps_title">Swap notices (%1$d)</string>
+    <string name="sched_collapse">Collapse</string>
+    <string name="sched_expand">Expand</string>
+    <string name="sched_action_rename">Rename</string>
+    <string name="sched_original_name">Original name: %1$s</string>
+    <string name="sched_field_time">Time</string>
+    <string name="sched_field_location">Location</string>
+    <string name="sched_field_teacher">Instructor</string>
+    <string name="sched_field_weeks">Weeks</string>
+    <string name="sched_field_course_code">Course code</string>
+    <string name="sched_section_suffix">Section %1$s</string>
+    <string name="sched_field_course_name">Course name</string>
+    <string name="sched_action_save">Save</string>
+    <string name="sched_action_cancel">Cancel</string>
+    <string name="sched_action_restore_name">Restore default name</string>
+    <string name="sched_action_close">Close</string>
+    <string name="sched_period_single">Period %1$d</string>
+    <string name="sched_period_range">Periods %1$d–%2$d</string>
+    <string name="sched_time_range_suffix"> (%1$s–%2$s)</string>
+    <string name="sched_auth_title">Unified Authentication</string>
+    <string name="sched_login_detail">Sign in with Unified Authentication to see this semester\'s schedule. This app only stores your login session, not your account or password.</string>
+    <string name="sched_action_login">Sign in with Unified Authentication</string>
+    <string name="sched_weeks_separator">", "</string>
+    <string name="sched_weeks_single">Week %1$d</string>
+    <string name="sched_weeks_parts_separator">", "</string>
+    <string name="sched_weeks_text_single">Week %1$d</string>
+</resources>

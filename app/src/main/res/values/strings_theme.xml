@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主题设置 -->
+    <string name="theme_title">主题设置</string>
+    <string name="theme_back">返回</string>
+    <string name="theme_nav_and_appearance">导航栏与外观</string>
+    <string name="theme_floating_bar_style_title">悬浮底栏样式</string>
+    <string name="theme_floating_bar_style_summary">经典底栏 / Miuix 玻璃 / iOS 液态玻璃</string>
+    <string name="theme_floating_bar_style_off">关闭</string>
+    <string name="theme_floating_bar_style_miuix">Miuix 玻璃</string>
+    <string name="theme_floating_bar_style_ios">iOS 液态玻璃</string>
+    <string name="theme_blur_title">背景模糊</string>
+    <string name="theme_blur_summary">关闭 / 高斯模糊 / 渐进式模糊</string>
+    <string name="theme_blur_off">关闭</string>
+    <string name="theme_blur_gaussian">高斯模糊</string>
+    <string name="theme_blur_progressive">渐进式模糊</string>
+    <string name="theme_popup_material_title">弹出菜单材质</string>
+    <string name="theme_popup_material_summary">玻璃菜单从按钮变形展开，纯色菜单为经典面板</string>
+    <string name="theme_popup_material_glass">玻璃</string>
+    <string name="theme_popup_material_solid">纯色</string>
+    <string name="theme_section_color_dark">颜色与深色模式</string>
+    <string name="theme_dark_mode_title">深色模式</string>
+    <string name="theme_dark_mode_summary">跟随系统 / 始终浅色 / 始终深色</string>
+    <string name="theme_dark_mode_follow_system">跟随系统</string>
+    <string name="theme_dark_mode_light">浅色</string>
+    <string name="theme_dark_mode_dark">深色</string>
+    <string name="theme_color_customization_title">取色定制</string>
+    <string name="theme_color_customization_summary">开启后可使用壁纸取色、预设强调色 / 自定义强调色与 AMOLED 纯黑</string>
+    <string name="theme_amoled_title">AMOLED 纯黑</string>
+    <string name="theme_amoled_summary">深色模式下将页面底色压到纯黑</string>
+    <string name="theme_dynamic_color_title">动态取色</string>
+    <string name="theme_dynamic_color_summary">从系统壁纸取色；关闭时使用上次手动选择的强调色</string>
+    <string name="theme_palette_style_title">调色板风格</string>
+    <string name="theme_color_spec_title">色彩规范</string>
+    <string name="theme_accent_color_title">强调色</string>
+    <string name="theme_accent_color_summary">从 16 种预设色或 HSV 色盘中选择</string>
+    <string name="theme_section_back_gestures">返回与手势</string>
+    <string name="theme_predictive_back_title">预测性返回</string>
+    <string name="theme_predictive_back_summary">Android 14+ 支持返回手势实时预览</string>
+    <string name="theme_swipe_back_title">横移返回手势</string>
+    <string name="theme_swipe_back_summary">在二级页面从左边缘滑动返回</string>
+    <string name="theme_back_animation_title">返回动画</string>
+    <string name="theme_back_animation_summary">Miuix 默认 / 无动画 / 缩放</string>
+    <string name="theme_back_animation_miuix">Miuix 默认</string>
+    <string name="theme_back_animation_none">无动画</string>
+    <string name="theme_back_animation_scale">缩放</string>
+    <string name="theme_back_exit_direction_title">退出方向</string>
+    <string name="theme_back_exit_direction_summary">缩放动画在返回时的退出方向</string>
+    <string name="theme_back_exit_direction_follow_gesture">跟随手势</string>
+    <string name="theme_back_exit_direction_right">向右退出</string>
+    <string name="theme_back_exit_direction_left">向左退出</string>
+
+    <!-- 主壳 -->
+    <string name="main_choose_settings_item">从左侧选择设置项</string>
+    <string name="main_top_bar_campus_card">校园卡</string>
+    <string name="main_top_bar_electricity">电费</string>
+    <string name="main_settings">设置</string>
+
+    <!-- 预设颜色名 -->
+    <string name="color_red">红 (Red)</string>
+    <string name="color_pink">粉 (Pink)</string>
+    <string name="color_purple">紫 (Purple)</string>
+    <string name="color_deep_purple">深紫 (Deep Purple)</string>
+    <string name="color_indigo">靛蓝 (Indigo)</string>
+    <string name="color_xiaomi_blue">小米蓝 (Blue)</string>
+    <string name="color_cyan">青 (Cyan)</string>
+    <string name="color_teal">蓝绿 (Teal)</string>
+    <string name="color_green">绿 (Green)</string>
+    <string name="color_yellow">黄 (Yellow)</string>
+    <string name="color_amber">琥珀 (Amber)</string>
+    <string name="color_orange">橙 (Orange)</string>
+    <string name="color_brown">棕 (Brown)</string>
+    <string name="color_blue_grey">蓝灰 (Blue Grey)</string>
+    <string name="color_lime">青柠 (Lime)</string>
+    <string name="color_sakura">樱花粉 (Sakura)</string>
+
+    <!-- 电费小组件 -->
+    <string name="widget_electric_label">剩余（度）</string>
+    <string name="widget_electric_tap_to_set">点此设置</string>
+    <string name="widget_electric_update_failed">最近一次更新失败</string>
+    <string name="widget_electric_updated_at">更新于 %1$s</string>
+    <string name="widget_electric_no_data">暂无电量数据</string>
+    <string name="widget_electric_preview_time">更新于 10-25 10:30</string>
+    <string name="widget_electric_name">电费</string>
+</resources>

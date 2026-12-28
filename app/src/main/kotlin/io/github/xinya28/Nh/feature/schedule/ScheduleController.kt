@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.auth.AuthSessionStore
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.feature.config.ScheduleEndpoint
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -298,7 +300,7 @@ class ScheduleController(context: Context) {
                     )
                     state = state.copy(
                         sessionExpired = true,
-                        error = e.message ?: "课表会话已过期，请重新登录",
+                        error = e.message ?: AppStrings.get(R.string.sched_error_session_expired),
                     )
                 } else {
                     // 普通网络/接口错误不得把会话误判为过期。
@@ -356,7 +358,7 @@ class ScheduleController(context: Context) {
         }
         val cookies = sessionStore.scheduleCookies()
         if (cookies.isBlank() && !sessionStore.scheduleLoggedIn()) {
-            state = state.copy(error = "请先登录统一身份认证")
+            state = state.copy(error = AppStrings.get(R.string.sched_error_login_first))
             return
         }
         // 保留旧的 sessionExpired 直到成功或明确结果；避免一次断网就抹掉真实过期提示。
@@ -415,7 +417,7 @@ class ScheduleController(context: Context) {
                 currentWeek = weekInfo.week.coerceIn(1, snap.maxWeek),
                 fetchedAt = now,
                 error = null,
-                notice = if (courses.isEmpty()) "当前学期暂无课程数据" else null,
+                notice = if (courses.isEmpty()) AppStrings.get(R.string.sched_notice_no_courses) else null,
                 sessionExpired = false,
             )
             AppLogger.i(
@@ -429,14 +431,17 @@ class ScheduleController(context: Context) {
             )
             state = state.copy(
                 refreshing = false,
-                error = e.message ?: "课表获取失败",
+                error = e.message ?: AppStrings.get(R.string.sched_error_fetch_failed),
                 // 明确过期 → true；普通网络/接口失败 → 保持之前状态，不把断网误报成过期。
                 sessionExpired = if (e.sessionExpired) true else state.sessionExpired,
             )
         } catch (e: Exception) {
             state = state.copy(
                 refreshing = false,
-                error = "课表获取失败：${e.message ?: "请稍后重试"}",
+                error = AppStrings.get(
+                    R.string.sched_error_fetch_failed_detail,
+                    e.message ?: AppStrings.get(R.string.sched_error_try_later),
+                ),
             )
         }
     }
@@ -576,7 +581,7 @@ class ScheduleController(context: Context) {
     fun saveSession(cookies: String) {
         val trimmed = cookies.trim()
         if (trimmed.isBlank()) {
-            state = state.copy(error = "未获取到统一认证登录态，请重试")
+            state = state.copy(error = AppStrings.get(R.string.sched_error_no_auth_session))
             return
         }
         sessionStore.saveScheduleSession(trimmed)

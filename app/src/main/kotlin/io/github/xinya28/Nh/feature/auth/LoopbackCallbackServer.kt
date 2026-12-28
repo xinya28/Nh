@@ -1,5 +1,7 @@
 package io.github.xinya28.Nh.feature.auth
 
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import java.io.BufferedInputStream
 import java.io.OutputStream
 import java.net.InetAddress
@@ -116,18 +118,18 @@ class LoopbackCallbackServer(
             val html = """
                 <!doctype html><html><head><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width,initial-scale=1">
-                <title>登录成功</title></head>
+                <title>${AppStrings.get(R.string.auth_loopback_success_title)}</title></head>
                 <body style="font-family:sans-serif;text-align:center;padding:48px 16px">
-                <h2>登录成功</h2><p>请返回应用继续使用。</p></body></html>
+                <h2>${AppStrings.get(R.string.auth_loopback_success_title)}</h2><p>${AppStrings.get(R.string.auth_loopback_success_body)}</p></body></html>
             """.trimIndent()
             respond(socket.getOutputStream(), 200, "text/html; charset=utf-8", html)
         } else {
-            lastError = params["error"].orEmpty().ifBlank { "未收到登录票据" }
+            lastError = params["error"].orEmpty().ifBlank { AppStrings.get(R.string.auth_loopback_no_ticket) }
             val html = """
                 <!doctype html><html><head><meta charset="utf-8">
-                <title>登录未完成</title></head>
+                <title>${AppStrings.get(R.string.auth_loopback_failed_title)}</title></head>
                 <body style="font-family:sans-serif;text-align:center;padding:48px 16px">
-                <h2>登录未完成</h2><p>请返回应用重新尝试。</p></body></html>
+                <h2>${AppStrings.get(R.string.auth_loopback_failed_title)}</h2><p>${AppStrings.get(R.string.auth_loopback_failed_body)}</p></body></html>
             """.trimIndent()
             respond(socket.getOutputStream(), 200, "text/html; charset=utf-8", html)
         }

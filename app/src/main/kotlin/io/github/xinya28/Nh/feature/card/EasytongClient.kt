@@ -2,6 +2,8 @@ package io.github.xinya28.Nh.feature.card
 
 import android.content.Context
 import android.util.Base64
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.feature.config.CardEndpoint
@@ -96,7 +98,7 @@ data class DealRecord(
 
     /** 预计算展示标题（构造发生在 IO 解析线程），避免列表重组时重复拼接。 */
     val displayTitle: String = locationNumStr.ifBlank {
-        feeNumStr.ifBlank { category.ifBlank { "交易" } }
+        feeNumStr.ifBlank { category.ifBlank { AppStrings.get(R.string.card_transaction) } }
     }
 
     /** 预计算副标题（分类 · 费用 · 时间）。 */
@@ -141,13 +143,14 @@ class EasytongClient(
     suspend fun getRandomNumber(): String {
         val json = post(cfg().randomPath, emptyMap(), token = null)
         val random = json.ci("random")
-            ?: throw EasytongException.Api(1, "未返回随机数")
+            ?: throw EasytongException.Api(1, AppStrings.get(R.string.card_no_random_number))
         return random
     }
 
     suspend fun getRandomNumberNew(): String {
         val json = post(cfg().randomPath, emptyMap(), token = null)
-        return json.ci("random") ?: throw EasytongException.Api(1, "未返回随机数")
+        return json.ci("random")
+            ?: throw EasytongException.Api(1, AppStrings.get(R.string.card_no_random_number))
     }
 
     suspend fun h5Login(
@@ -170,12 +173,15 @@ class EasytongClient(
         val json = post(cfg().loginPath, fields, token = null)
         val code = parseCode(json)
         if (code == null || code != 1) {
-            throw EasytongException.LoginFailed(json.ci("msg") ?: "登录失败（code=$code）", code)
+            throw EasytongException.LoginFailed(
+                json.ci("msg") ?: AppStrings.get(R.string.card_login_failed_code, code.toString()),
+                code,
+            )
         }
         val token = json.ci("token", "etToken", "Token")?.takeIf { it.isNotBlank() }
-            ?: throw EasytongException.LoginFailed("登录响应缺少 token")
+            ?: throw EasytongException.LoginFailed(AppStrings.get(R.string.card_login_missing_token))
         val accNum = json.ci("AccNum", "accNum")?.takeIf { it.isNotBlank() }
-            ?: throw EasytongException.LoginFailed("登录响应缺少 AccNum")
+            ?: throw EasytongException.LoginFailed(AppStrings.get(R.string.card_login_missing_acc_num))
         val ep = json.ci("Epid", "EPID", "epid")
         val isDefaultPwd = json.ci("isDefaultPWD", "isDefaultPwd") == "1" ||
             json.optBoolean("isDefaultPWD", false) || json.optBoolean("isDefaultPwd", false)
@@ -275,7 +281,7 @@ class EasytongClient(
         val json = post(PATH_H5_QR_CODE, mapOf("AccNum" to accNum), token = token)
         checkSuccess(json)
         val code = json.ci("qRCode", "QRCode", "qrCode")?.takeIf { it.isNotBlank() }
-            ?: throw EasytongException.Api(1, "未返回一卡通付款码")
+            ?: throw EasytongException.Api(1, AppStrings.get(R.string.card_no_qr_code))
         return H5QrCode(
             code = code,
             cardAccNum = json.ci("cardAccNum", "CardAccNum"),
@@ -321,10 +327,10 @@ class EasytongClient(
     ): JSONObject = withContext(Dispatchers.IO) {
         val cfg = cfg()
         if (!cfg.isConfigured()) {
-            throw EasytongException.NotConfigured("校园卡接口未配置")
+            throw EasytongException.NotConfigured(AppStrings.get(R.string.card_api_not_configured))
         }
         if (path.isBlank()) {
-            throw EasytongException.NotConfigured("校园卡接口路径缺少配置")
+            throw EasytongException.NotConfigured(AppStrings.get(R.string.card_api_path_missing))
         }
         val network = try {
             direct.awaitDirectNetwork(4000)
@@ -348,16 +354,18 @@ class EasytongClient(
         } catch (e: DirectNetworkException) {
             throw mapDirectError(e)
         }
-        if (resp.code == 401) throw EasytongException.SessionExpired("登录已过期（HTTP 401）")
+        if (resp.code == 401) {
+            throw EasytongException.SessionExpired(AppStrings.get(R.string.card_session_expired_http401))
+        }
         if (resp.code !in 200..299) throw EasytongException.Network("HTTP ${resp.code}")
         try {
             JSONObject(resp.body)
         } catch (e: Exception) {
             // 会话过期时服务端可能返回 HTML 登录页。
             if (!anonymous && resp.body.contains("login", ignoreCase = true)) {
-                throw EasytongException.SessionExpired("登录已过期")
+                throw EasytongException.SessionExpired(AppStrings.get(R.string.card_session_expired))
             }
-            throw EasytongException.Network("响应解析失败", e)
+            throw EasytongException.Network(AppStrings.get(R.string.card_response_parse_failed), e)
         }
     }
 
@@ -371,14 +379,20 @@ class EasytongClient(
     private fun mapDirectError(e: DirectNetworkException): EasytongException =
         when (e.error) {
             DirectNetworkError.NO_DIRECT_NETWORK, DirectNetworkError.TIMEOUT ->
-                EasytongException.VpnUnavailable("无法直连校园网：${e.message}")
-            DirectNetworkError.IO -> EasytongException.Network("网络请求失败：${e.message}", e)
+                EasytongException.VpnUnavailable(
+                    AppStrings.get(R.string.card_no_direct_network_reason, e.message.orEmpty())
+                )
+            DirectNetworkError.IO ->
+                EasytongException.Network(
+                    AppStrings.get(R.string.card_network_failed_reason, e.message.orEmpty()),
+                    e,
+                )
         }
 
     private fun checkSuccess(json: JSONObject) {
         val code = parseCode(json)
         if (code == 1) return
-        val msg = json.ci("msg") ?: "请求失败（code=$code）"
+        val msg = json.ci("msg") ?: AppStrings.get(R.string.card_request_failed_code, code.toString())
         val expired = code == 401 || msg.contains("token", ignoreCase = true) ||
             msg.contains("登录") || msg.contains("过期") || msg.contains("会话")
         if (expired) throw EasytongException.SessionExpired(msg)

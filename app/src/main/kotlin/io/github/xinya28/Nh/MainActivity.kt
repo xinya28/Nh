@@ -1,5 +1,6 @@
 package io.github.xinya28.Nh
 
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -15,6 +16,10 @@ import io.github.xinya28.Nh.feature.water.WaterCodeController
 import io.github.xinya28.Nh.ui.CampusHelperApp
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(io.github.xinya28.Nh.ui.util.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // 冷启动首帧窗口底色跟随设置：在 super.onCreate 前按已保存的主题选择窗口主题，避免固定白屏。
         val prefs = applicationContext.getSharedPreferences("campus_helper_prefs", MODE_PRIVATE)

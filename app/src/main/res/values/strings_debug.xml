@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dbg_level_verbose">详细</string>
+    <string name="dbg_level_debug">调试</string>
+    <string name="dbg_level_info">信息</string>
+    <string name="dbg_level_warn">警告</string>
+    <string name="dbg_level_error">错误</string>
+    <string name="dbg_level_off">关闭</string>
+
+    <string name="dbg_title_debug">调试</string>
+    <string name="dbg_title_diagnostic_logs">诊断日志</string>
+    <string name="dbg_back">返回</string>
+    <string name="dbg_export_failed">导出失败：%1$s</string>
+    <string name="dbg_exported_to">日志已导出到 %1$s</string>
+    <string name="dbg_share_subject">NNU Helper 诊断日志</string>
+    <string name="dbg_share_logs">分享日志</string>
+    <string name="dbg_share_failed">分享失败：%1$s</string>
+    <string name="dbg_warning_sensitive">日志可能包含账号、学号、设备与网络等敏感信息，已自动脱敏处理；导出或分享前请确认内容已遮盖个人信息，切勿公开发布或发送给不可信对象。</string>
+    <string name="dbg_section_logs">日志</string>
+    <string name="dbg_log_level_title">日志等级</string>
+    <string name="dbg_log_level_summary">控制写入应用内日志与文件的详细程度（当前：%1$s）</string>
+    <string name="dbg_log_level_set">日志等级已设为「%1$s」</string>
+    <string name="dbg_exporting">正在导出…</string>
+    <string name="dbg_export_logs">导出日志</string>
+    <string name="dbg_export_share_hint">导出/分享前会再确认一次；日志已自动脱敏，但仍请检查并谨慎分享。</string>
+    <string name="dbg_clear_logs">清空日志</string>
+    <string name="dbg_logs_cleared">已清空应用日志</string>
+    <string name="dbg_refresh_list">刷新列表</string>
+    <string name="dbg_log_count">共 %1$d 条日志</string>
+    <string name="dbg_section_system_info">系统信息</string>
+    <string name="dbg_info_app_version">应用版本</string>
+    <string name="dbg_info_device">设备</string>
+    <string name="dbg_info_system">系统</string>
+    <string name="dbg_info_log_file">日志文件</string>
+    <string name="dbg_info_appearance">外观</string>
+    <string name="dbg_appearance_dark">深色</string>
+    <string name="dbg_appearance_light">浅色</string>
+    <string name="dbg_section_recent_logs">最近日志（%1$d 条）</string>
+    <string name="dbg_logs_empty">暂无日志。调整日志等级或操作应用后会显示在这里。</string>
+    <string name="dbg_confirm_export_title">导出日志？</string>
+    <string name="dbg_confirm_share_title">分享日志？</string>
+    <string name="dbg_confirm_sensitive">日志可能包含账号、学号、设备与网络等敏感信息（已自动脱敏）。请确认内容不含你不想公开的个人信息，不要公开发布或发送给不可信对象。</string>
+    <string name="dbg_cancel">取消</string>
+    <string name="dbg_continue_export">继续导出</string>
+    <string name="dbg_continue_share">继续分享</string>
+
+    <string name="dbg_export_header">NNU Helper 诊断日志</string>
+    <string name="dbg_export_generated_at">生成时间: %1$s</string>
+    <string name="dbg_export_version">版本: %1$s(%2$d) buildType=%3$s</string>
+    <string name="dbg_export_device">设备: %1$s</string>
+    <string name="dbg_export_appearance">外观: %1$s</string>
+    <string name="dbg_export_log_level">日志等级: %1$s</string>
+    <string name="dbg_export_log_file">日志文件: %1$s</string>
+    <string name="dbg_export_memory_logs">---- 内存日志（最近 %1$d 条）----</string>
+    <string name="dbg_export_file_logs">---- 文件日志（尾部 400 行）----</string>
+    <string name="dbg_export_location">下载/NNUHelper/%1$s</string>
+</resources>

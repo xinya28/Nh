@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 用水码页面 -->
+    <string name="water_title">My water code</string>
+    <string name="water_back">Back</string>
+    <string name="water_api_not_configured">Water code API is not configured</string>
+    <string name="water_not_configured_hint">No NNU water service API configuration found. Go to “API settings → Water code” to reapply the NNU preset.</string>
+    <string name="water_current_code">Current water code</string>
+    <string name="water_valid_period_uses">Reusable while valid · %1$d uses</string>
+    <string name="water_valid_period_reusable">Reusable while valid</string>
+    <string name="water_acquiring_new">Getting a new water code…</string>
+    <string name="water_querying">Checking…</string>
+    <string name="water_expired">Expired</string>
+    <string name="water_acquiring_code">Getting water code…</string>
+    <string name="water_querying_current">Checking current water code…</string>
+    <string name="water_no_valid_code">No valid water code right now</string>
+    <string name="water_query_failed">Check failed</string>
+    <string name="water_no_code_yet">No water code yet</string>
+
+    <!-- 用水码信息 -->
+    <string name="water_meta_valid">Valid for %1$s</string>
+    <string name="water_meta_usable">%1$d uses left</string>
+    <string name="water_usable_per_code">Uses per water code: %1$d</string>
+    <string name="water_remain_times">Requests left today: %1$d</string>
+    <string name="water_interval">Interval between requests: %1$d seconds</string>
+
+    <!-- 操作按钮 -->
+    <string name="water_action_query">Check water code</string>
+    <string name="water_action_refresh">Refresh water code</string>
+    <string name="water_action_getting">Getting…</string>
+    <string name="water_action_acquire">Get water code</string>
+    <string name="water_action_campus_card_login">Sign in to campus card</string>
+    <string name="water_action_open_official">Open official water page</string>
+    <string name="water_action_copy_link">Copy link</string>
+    <string name="water_clip_label">Water service link</string>
+
+    <!-- 空状态 -->
+    <string name="water_empty_title">No valid water code yet</string>
+    <string name="water_empty_desc">“Check” only reads the currently valid water code and does not use a request. Tap “Get water code” above to request a new code, which uses 1 of today\'s requests%1$s%2$s. You can also open the official water page, tap “Tap to get”, then come back and refresh.</string>
+    <string name="water_empty_remain_suffix"> (%1$d left today)</string>
+    <string name="water_list_prefix">. </string>
+    <string name="water_list_sep">. </string>
+    <string name="water_footnote">Water codes come from the university water service system and can be reused while valid, including on multiple devices. Each water code has limits on uses and validity period; the official system is authoritative.</string>
+
+    <!-- 获取确认弹窗 -->
+    <string name="water_confirm_title">Get a new water code?</string>
+    <string name="water_confirm_desc">A new water code will be requested from the water service system%1$s%2$s. This will only happen after you confirm.</string>
+    <string name="water_confirm_cost_remain">. This will use 1 of today\'s requests (%1$d left today)</string>
+    <string name="water_confirm_cost">. This will use 1 of today\'s requests</string>
+    <string name="water_confirm_remain_warning">\n\nReminder: only %1$d left today, so request only if needed.</string>
+    <string name="water_cancel">Cancel</string>
+    <string name="water_confirm_acquire">Confirm and get</string>
+
+    <!-- 时间/倒计时 -->
+    <string name="water_remain_prefix">%1$s left</string>
+    <string name="water_remain_days">%1$d days %2$02d:%3$02d:%4$02d</string>
+    <string name="water_remain_one_day">1 day %1$02d:%2$02d:%3$02d</string>
+    <string name="water_valid_min_days">%1$d minutes (%2$d days)</string>
+    <string name="water_valid_min_one_day">%1$d minutes (1 day)</string>
+    <string name="water_valid_min_hours">%1$d minutes (%2$d hours)</string>
+    <string name="water_valid_min_one_hour">%1$d minutes (1 hour)</string>
+    <string name="water_valid_min">%1$d minutes</string>
+    <string name="water_valid_min_one">%1$d minute</string>
+
+    <!-- 接口与错误信息 -->
+    <string name="water_not_logged_in_card">You need to sign in to your campus card to get a water code</string>
+    <string name="water_missing_accnum">Campus card account (AccNum) is missing. Sign in to your campus card first</string>
+    <string name="water_label_request_params">Request parameters</string>
+    <string name="water_label_request_headers">Request headers</string>
+    <string name="water_invalid_json_object">%1$s is not a valid JSON object</string>
+    <string name="water_session_expired_http">Session expired (HTTP 401)</string>
+    <string name="water_session_expired">Session expired</string>
+    <string name="water_session_expired_detail">Session expired: %1$s</string>
+    <string name="water_request_failed_code">Request failed (code=%1$s)</string>
+    <string name="water_response_parse_failed">Failed to parse the response</string>
+    <string name="water_code_field_missing">No water code field found in the response</string>
+    <string name="water_cannot_connect_campus">Cannot connect to campus network: %1$s</string>
+    <string name="water_network_request_failed">Network request failed: %1$s</string>
+    <string name="water_acquire_failed">Failed to get water code</string>
+    <string name="water_quota_exhausted">You have used all of today\'s requests. Try again tomorrow.</string>
+    <string name="water_acquire_no_code">Request succeeded but no water code was returned. Try again later.</string>
+    <string name="water_sign_in_card_first">Sign in to your campus card first</string>
+    <string name="water_uwc_invalid_json">UWC response is not valid JSON</string>
+    <string name="water_uwc_missing_resultmap">UWC response is missing resultMap</string>
+    <string name="water_uwc_decrypt_failed">Failed to decrypt the UWC response</string>
+    <string name="water_uwc_decrypted_invalid_json">Decrypted UWC response is not valid JSON</string>
+    <string name="water_uwc_data_invalid_json">UWC data is not valid JSON</string>
+</resources>

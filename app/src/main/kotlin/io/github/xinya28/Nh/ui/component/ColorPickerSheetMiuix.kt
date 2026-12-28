@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.theme.keyColorOptions
 import io.github.xinya28.Nh.ui.util.LazySheetMount
 import io.github.xinya28.Nh.ui.util.PopupBackdropDemandEffect
@@ -244,7 +246,7 @@ private fun MiuixColorPickerSheetMounted(
     GlassBottomSheet(
         backdrop = backdrop,
         show = show,
-        title = "选择强调色",
+        title = stringResource(R.string.stg_choose_accent_color),
         defaultWindowInsetsPadding = false,
         insideMargin = DpSize(16.dp, 0.dp),
         progressiveBlur = progressiveBlur,
@@ -291,9 +293,9 @@ private fun MiuixColorPickerSheetMounted(
                 val glassTrack = LocalEnableBlur.current
                 GlassSegmentedTabRow(
                     tabs = listOf(
-                        "预设",
-                        "色板",
-                        "色轮",
+                        stringResource(R.string.stg_tab_presets),
+                        stringResource(R.string.stg_tab_palette),
+                        stringResource(R.string.stg_tab_wheel),
                     ),
                     selectedIndex = page,
                     onSelect = { page = it },
@@ -401,14 +403,14 @@ private fun MiuixColorPickerSheetMounted(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 TextButton(
-                    text = "取消",
+                    text = stringResource(R.string.stg_cancel),
                     onClick = {
                         dismissState?.invoke()
                     },
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
-                    text = "应用",
+                    text = stringResource(R.string.stg_apply),
                     onClick = {
                         onConfirm(selectedColor.toArgb())
                         dismissState?.invoke()

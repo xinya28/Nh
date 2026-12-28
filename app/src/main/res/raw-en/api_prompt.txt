@@ -1,0 +1,40 @@
+You are a mobile API reverse-engineering and accessibility analysis engineer. I use a general-purpose campus assistant app (NNU Helper), which queries "electricity", "campus card balance/transactions", and "schedule" through HTTP APIs configured by the user, and supports web sign-in with Unified Authentication (CAS or similar SSO).
+
+Please analyze my school's app / mini program / H5 pages and output a JSON configuration that can be imported directly into this app. Follow these steps:
+
+I. Information gathering
+1. I will provide: the school app APK or H5/mini program pages, packet capture records (Charles/mitmproxy request and response samples), the gateway address, and any sign-in URL I already know. If the information is insufficient, first list what else I need to provide.
+2. Prefer static analysis: decompile the APK (use apktool/jadx/strings/grep to search for keywords such as http, https, /api/, getLevel, easytong, balance, wallet, timetable), or inspect the JS files of the mini program/H5 for API paths.
+3. Then verify with packet captures: distinguish anonymous APIs (queryable without signing in) from APIs that require a login session, and record the request method, Content-Type, form/JSON fields, headers, and response structure.
+
+II. Fields to identify
+- Unified Authentication sign-in page authLoginUrl: in the form https://<auth-domain>/login?service={service}, keeping the {service} placeholder; also provide the service callback URL serviceUrl for the campus card and schedule.
+- Electricity electricity:
+  baseUrl, levelPath (API path to query buildings/rooms by hierarchy), balancePath (API path to query remaining electricity/balance), itemNum, appNum (project IDs, which can be obtained from the fee list in the payment hall), signSecret and signMode, projectsJson (array of multiple electricity projects, each containing itemNum/appNum/name/shortName).
+  If the API requires a signature: explain which fields are signed, the sorting rules, the concatenation delimiter, the salt position (prefix/suffix/both), the hash algorithm (MD5/SHA1/SHA256) and its letter case, and the time field format and time zone. This app currently supports signMode="md5_suffix" (drop empty values, sort values by key in dictionary order, join them with "|", append signSecret at the end, then take the lowercase MD5) and "none" (no signature).
+- Campus card card: baseUrl, sysParamsPath, randomPath, loginPath, accInfoPath, walletPath, cardInfoPath, dealPath, and serviceUrl (the callback page after CAS sign-in). Explain whether the sign-in password is encrypted (e.g. 3DES/RSA), the random number API, the token field name, and header conventions (e.g. h5Req: Y, Authorization).
+- Schedule schedule: baseUrl, timetablePath (API path to fetch the timetable), extraHeadersJson (extra request headers JSON object, e.g. {"X-Token":"..."}), extraParamsJson (extra parameters JSON object), serviceUrl.
+
+III. Output requirements
+1. First briefly explain which evidence (capture fields, decompiled paths) you used to infer each API and signature algorithm, and list the parts you could not confirm and how to verify them.
+2. Finally output a JSON code block with the following strict structure (use empty strings for missing items and do not fabricate anything):
+{
+  "version": 1,
+  "global": {
+    "authLoginUrl": "",
+    "userAgent": "",
+    "timeoutMs": 10000,
+    "electricity": {"baseUrl":"","levelPath":"","balancePath":"","itemNum":"","appNum":"","signSecret":"","signMode":"md5_suffix","projectsJson":""},
+    "card": {"baseUrl":"","sysParamsPath":"","randomPath":"","loginPath":"","accInfoPath":"","walletPath":"","cardInfoPath":"","dealPath":"","serviceUrl":""},
+    "schedule": {"baseUrl":"","timetablePath":"","extraHeadersJson":"","extraParamsJson":"","serviceUrl":""}
+  },
+  "electricity": {"mode": "follow_global", "config": {}},
+  "card": {"mode": "follow_global", "config": {}},
+  "schedule": {"mode": "follow_global", "config": {}}
+}
+
+For projectsJson, fill in a JSON array in string form, e.g. "[{\"itemNum\":\"34\",\"appNum\":\"7\",\"name\":\"East district electricity\",\"shortName\":\"East\"}]".
+3. Tell me: after pasting this JSON into this app under "API settings → Import configuration JSON", it is ready to use; if a feature needs a custom override, change the corresponding "mode" to "custom" and fill in all fields for that feature under "config".
+
+IV. Security and boundaries
+Only analyze APIs that I am authorized to use at my own school; perform read-only queries only; do not bypass sign-in, do not implement write operations such as payments or password changes, and do not write real account passwords, Cookies, or Tokens into the configuration.

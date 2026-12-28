@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 课表数据源状态 -->
+    <string name="sched_status_unconfigured">课表接口未配置</string>
+    <string name="sched_status_configured">课表接口已配置</string>
+    <string name="sched_status_logged_out">登录后可用</string>
+    <string name="sched_status_empty">暂无课程数据</string>
+    <string name="sched_detail_unconfigured">请先在「设置 → 接口设置」中应用本校接口预设或填写课表接口，再登录统一身份认证。</string>
+    <string name="sched_detail_logged_out">登录后即可在此展示课程；本应用只保存登录会话，不保存账号密码。</string>
+    <string name="sched_detail_empty">当前学期暂无课程数据，可点击右上角刷新重试。</string>
+    <string name="sched_msg_session_expired">登录会话已过期，请重新登录统一身份认证</string>
+    <string name="sched_msg_confirm_login">统一身份认证会话已保存</string>
+
+    <!-- 调课 / 停课 / 补课说明文案 -->
+    <string name="sched_course_default_name">课程</string>
+    <string name="sched_notice_swap_both">%1$s 的%2$s换到 %3$s</string>
+    <string name="sched_notice_swap_orig_adjusted">%1$s 的%2$s已调整</string>
+    <string name="sched_notice_swap_new_only">%1$s调整到 %2$s</string>
+    <string name="sched_notice_swap_generic">%1$s有换课安排</string>
+    <string name="sched_notice_cancel_with_orig">%1$s 的%2$s停课</string>
+    <string name="sched_notice_cancel">%1$s停课</string>
+    <string name="sched_notice_add_with_new">%1$s 增加%2$s（补课）</string>
+    <string name="sched_notice_add_generic">%1$s有补课安排</string>
+    <string name="sched_notice_change_both">%1$s 的%2$s调整到 %3$s</string>
+    <string name="sched_notice_change_generic">%1$s有课程调整</string>
+
+    <!-- 模型层展示格式 -->
+    <string name="sched_weeks_text_format">%1$s周</string>
+    <string name="sched_period_text_single">%1$d节</string>
+    <string name="sched_period_text_range">%1$d-%2$d节</string>
+    <string name="sched_weekday_full_mon">星期一</string>
+    <string name="sched_weekday_full_tue">星期二</string>
+    <string name="sched_weekday_full_wed">星期三</string>
+    <string name="sched_weekday_full_thu">星期四</string>
+    <string name="sched_weekday_full_fri">星期五</string>
+    <string name="sched_weekday_full_sat">星期六</string>
+    <string name="sched_weekday_full_sun">星期日</string>
+
+    <!-- 错误与提示 -->
+    <string name="sched_error_session_expired">课表会话已过期，请重新登录</string>
+    <string name="sched_error_login_first">请先登录统一身份认证</string>
+    <string name="sched_notice_no_courses">当前学期暂无课程数据</string>
+    <string name="sched_error_fetch_failed">课表获取失败</string>
+    <string name="sched_error_fetch_failed_detail">课表获取失败：%1$s</string>
+    <string name="sched_error_try_later">请稍后重试</string>
+    <string name="sched_error_no_auth_session">未获取到统一认证登录态，请重试</string>
+    <string name="sched_error_api_code">课表接口返回异常（code=%1$s）</string>
+    <string name="sched_error_api_request">课表接口请求失败，请检查网络后重试</string>
+    <string name="sched_error_api_path">未配置课表接口路径</string>
+    <string name="sched_error_api_unparseable">课表接口返回异常（响应无法解析）</string>
+
+    <!-- 课表界面 -->
+    <string name="sched_weekday_mon">周一</string>
+    <string name="sched_weekday_tue">周二</string>
+    <string name="sched_weekday_wed">周三</string>
+    <string name="sched_weekday_thu">周四</string>
+    <string name="sched_weekday_fri">周五</string>
+    <string name="sched_weekday_sat">周六</string>
+    <string name="sched_weekday_sun">周日</string>
+    <string name="sched_break_lunch">午休</string>
+    <string name="sched_break_evening">晚休</string>
+    <string name="sched_action_relogin">重新登录</string>
+    <string name="sched_action_retry">重试</string>
+    <string name="sched_empty_with_term">%1$s · 暂无排课</string>
+    <string name="sched_empty_current_term">当前学期暂无排课</string>
+    <string name="sched_loading">正在加载课表…</string>
+    <string name="sched_not_fetched">尚未拉取</string>
+    <string name="sched_last_updated">上次更新 %1$s</string>
+    <string name="sched_title">课表</string>
+    <string name="sched_info_summary">学期：%1$s\n共 %2$d 周 · 当前第 %3$d 周\n%4$s</string>
+    <string name="sched_action_back_to_current_week">回到本周</string>
+    <string name="sched_action_refreshing">刷新中…</string>
+    <string name="sched_action_refresh">刷新课表</string>
+    <string name="sched_action_settings">设置</string>
+    <string name="sched_action_sign_out">退出登录</string>
+    <string name="sched_every_week">每周</string>
+    <string name="sched_weeks_list">%1$s 周</string>
+    <string name="sched_week_title">第 %1$d 周</string>
+    <string name="sched_cd_previous_week">上一周</string>
+    <string name="sched_cd_next_week">下一周</string>
+    <string name="sched_unscheduled_title">未排节次课程（%1$d）</string>
+    <string name="sched_swaps_title">换课通知（%1$d）</string>
+    <string name="sched_collapse">收起</string>
+    <string name="sched_expand">展开</string>
+    <string name="sched_action_rename">重命名</string>
+    <string name="sched_original_name">原名：%1$s</string>
+    <string name="sched_field_time">时间</string>
+    <string name="sched_field_location">地点</string>
+    <string name="sched_field_teacher">教师</string>
+    <string name="sched_field_weeks">周次</string>
+    <string name="sched_field_course_code">课程编号</string>
+    <string name="sched_section_suffix">%1$s班</string>
+    <string name="sched_field_course_name">课程名称</string>
+    <string name="sched_action_save">保存</string>
+    <string name="sched_action_cancel">取消</string>
+    <string name="sched_action_restore_name">还原默认名</string>
+    <string name="sched_action_close">关闭</string>
+    <string name="sched_period_single">第 %1$d 节</string>
+    <string name="sched_period_range">第 %1$d-%2$d 节</string>
+    <string name="sched_time_range_suffix">（%1$s-%2$s）</string>
+    <string name="sched_auth_title">统一身份认证</string>
+    <string name="sched_login_detail">登录统一身份认证后，这里会显示本学期课表。本应用只保存登录会话，不保存账号密码。</string>
+    <string name="sched_action_login">统一认证登录</string>
+    <string name="sched_weeks_separator">、</string>
+    <string name="sched_weeks_single">%1$d 周</string>
+    <string name="sched_weeks_parts_separator">,</string>
+    <string name="sched_weeks_text_single">%1$d周</string>
+</resources>

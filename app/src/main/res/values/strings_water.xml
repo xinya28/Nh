@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 用水码页面 -->
+    <string name="water_title">我的用水码</string>
+    <string name="water_back">返回</string>
+    <string name="water_api_not_configured">用水码接口未配置</string>
+    <string name="water_not_configured_hint">未找到南师大生活用水接口配置，请到「接口设置 → 用水码」重新应用南师大预设。</string>
+    <string name="water_current_code">当前用水码</string>
+    <string name="water_valid_period_uses">有效期内可重复使用 · 可用 %1$d 次</string>
+    <string name="water_valid_period_reusable">有效期内可重复使用</string>
+    <string name="water_acquiring_new">正在获取新用水码…</string>
+    <string name="water_querying">正在查询…</string>
+    <string name="water_expired">已过期</string>
+    <string name="water_acquiring_code">正在获取用水码…</string>
+    <string name="water_querying_current">正在查询当前用水码…</string>
+    <string name="water_no_valid_code">当前没有有效用水码</string>
+    <string name="water_query_failed">查询失败</string>
+    <string name="water_no_code_yet">尚未获取到用水码</string>
+
+    <!-- 用水码信息 -->
+    <string name="water_meta_valid">有效期 %1$s</string>
+    <string name="water_meta_usable">可用 %1$d 次</string>
+    <string name="water_usable_per_code">每个用水码可用 %1$d 次</string>
+    <string name="water_remain_times">今日还可获取 %1$d 次</string>
+    <string name="water_interval">两次获取间隔 %1$d 秒</string>
+
+    <!-- 操作按钮 -->
+    <string name="water_action_query">查询用水码</string>
+    <string name="water_action_refresh">刷新用水码</string>
+    <string name="water_action_getting">正在获取…</string>
+    <string name="water_action_acquire">获取用水码</string>
+    <string name="water_action_campus_card_login">去登录校园卡</string>
+    <string name="water_action_open_official">打开官方生活用水页面</string>
+    <string name="water_action_copy_link">复制链接</string>
+    <string name="water_clip_label">生活用水链接</string>
+
+    <!-- 空状态 -->
+    <string name="water_empty_title">还没有有效用水码</string>
+    <string name="water_empty_desc">「查询」只读取当前有效的用水码，不消耗次数；点上方「获取用水码」才会申请新码并消耗 1 次今日获取次数%1$s%2$s。也可以打开官方生活用水页面点击「点击获取」后再回来刷新。</string>
+    <string name="water_empty_remain_suffix">（今日剩余 %1$d 次）</string>
+    <string name="water_list_prefix">，</string>
+    <string name="water_list_sep">，</string>
+    <string name="water_footnote">用水码来自学校生活用水系统，有效期内可重复使用（可在多台设备上使用）；每个用水码有可用次数和有效期限制（以官方系统为准）。</string>
+
+    <!-- 获取确认弹窗 -->
+    <string name="water_confirm_title">获取新的用水码？</string>
+    <string name="water_confirm_desc">将向生活用水系统申请一个新的用水码%1$s%2$s。此操作由你主动确认后才会执行。</string>
+    <string name="water_confirm_cost_remain">，会消耗 1 次今日获取次数（今日剩余 %1$d 次）</string>
+    <string name="water_confirm_cost">，会消耗 1 次今日获取次数</string>
+    <string name="water_confirm_remain_warning">\n\n提醒：今日获取次数仅剩 %1$d 次，请按需获取。</string>
+    <string name="water_cancel">取消</string>
+    <string name="water_confirm_acquire">确认获取</string>
+
+    <!-- 时间/倒计时 -->
+    <string name="water_remain_prefix">剩余 %1$s</string>
+    <string name="water_remain_days">%1$d天 %2$02d:%3$02d:%4$02d</string>
+    <string name="water_remain_one_day">1天 %1$02d:%2$02d:%3$02d</string>
+    <string name="water_valid_min_days">%1$d 分钟（%2$d 天）</string>
+    <string name="water_valid_min_one_day">%1$d 分钟（1 天）</string>
+    <string name="water_valid_min_hours">%1$d 分钟（%2$d 小时）</string>
+    <string name="water_valid_min_one_hour">%1$d 分钟（1 小时）</string>
+    <string name="water_valid_min">%1$d 分钟</string>
+    <string name="water_valid_min_one">%1$d 分钟</string>
+
+    <!-- 接口与错误信息 -->
+    <string name="water_not_logged_in_card">尚未登录校园卡，无法获取用水码</string>
+    <string name="water_missing_accnum">缺少校园卡账号（AccNum），请先登录校园卡</string>
+    <string name="water_label_request_params">请求参数</string>
+    <string name="water_label_request_headers">请求头</string>
+    <string name="water_invalid_json_object">%1$s不是合法 JSON 对象</string>
+    <string name="water_session_expired_http">登录已过期（HTTP 401）</string>
+    <string name="water_session_expired">登录已过期</string>
+    <string name="water_session_expired_detail">登录已过期：%1$s</string>
+    <string name="water_request_failed_code">请求失败（code=%1$s）</string>
+    <string name="water_response_parse_failed">响应解析失败</string>
+    <string name="water_code_field_missing">响应中未找到用水码字段</string>
+    <string name="water_cannot_connect_campus">无法连接校园网：%1$s</string>
+    <string name="water_network_request_failed">网络请求失败：%1$s</string>
+    <string name="water_acquire_failed">获取用水码失败</string>
+    <string name="water_quota_exhausted">今日获取次数已用完，请明天再来</string>
+    <string name="water_acquire_no_code">获取成功但未返回用水码，请稍后再试</string>
+    <string name="water_sign_in_card_first">请先登录校园卡</string>
+    <string name="water_uwc_invalid_json">UWC 响应不是合法 JSON</string>
+    <string name="water_uwc_missing_resultmap">UWC 响应缺少 resultMap</string>
+    <string name="water_uwc_decrypt_failed">UWC 响应解密失败</string>
+    <string name="water_uwc_decrypted_invalid_json">UWC 解密结果不是合法 JSON</string>
+    <string name="water_uwc_data_invalid_json">UWC data 不是合法 JSON</string>
+</resources>

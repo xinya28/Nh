@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Campus card screen -->
+    <string name="card_api_title">Campus card API</string>
+    <string name="card_api_not_configured">Campus card API is not configured</string>
+    <string name="card_api_not_configured_desc">No NNU campus card API configuration was found. Reinstall the app or clear app data and try again.</string>
+    <string name="card_api_path_missing">The campus card API path is not configured</string>
+    <string name="card_campus_code">Campus code</string>
+    <string name="card_loading_info">Loading campus card info…</string>
+    <string name="card_qr_loading">Loading campus code…</string>
+    <string name="card_qr_refresh_every_minute">Refreshes every minute</string>
+    <string name="card_qr_refreshing">Refreshing…</string>
+    <string name="card_qr_tap_to_refresh">Tap the QR code to refresh now</string>
+    <string name="card_qr_generating">Generating QR code…</string>
+    <string name="card_qr_generate_failed">Failed to generate QR code. Tap to retry</string>
+    <string name="card_qr_refresh_failed">Refresh failed: %1$s</string>
+    <string name="card_retry">Retry</string>
+    <string name="card_main_wallet_balance">Main wallet balance</string>
+    <string name="card_card_info">Card info</string>
+    <string name="card_recent_transactions">Recent transactions</string>
+    <string name="card_login_session">Login session</string>
+    <string name="card_last_updated">Last updated: %1$s</string>
+    <string name="card_not_updated">Not updated yet</string>
+    <string name="card_sign_out">Sign out</string>
+    <string name="card_unified_auth">Unified Authentication</string>
+    <string name="card_unified_auth_login_title">Unified Authentication sign-in</string>
+    <string name="card_unified_auth_desc">Sign in to the campus card service through the university Unified Authentication system. This app does not store your Unified Authentication password. Tap to sign in on the embedded page; it returns automatically once a session (etToken) is detected.</string>
+    <string name="card_unified_auth_sign_in">Sign in with Unified Authentication</string>
+    <string name="card_fetching_card_info">Loading campus card info…</string>
+    <string name="card_unified_auth_network_hint">Sign-in connects directly over the campus network (not VPN). If you are not on the campus network, it will report that a direct connection is unavailable.</string>
+    <string name="card_amount_placeholder">¥ --.--</string>
+    <string name="card_balance_source">Balance and transactions come from the campus card service</string>
+    <string name="card_disabled_name">Name  --</string>
+    <string name="card_disabled_account">Account  --</string>
+    <string name="card_disabled_card_no">Card No.  --</string>
+    <string name="card_no_transactions">No recent transactions</string>
+    <string name="card_login_tip">Sign in to view your balance, card info, and recent transactions. Electricity lookup works without signing in.</string>
+    <string name="card_available_after_sign_in">Available after signing in</string>
+    <string name="card_refreshing">Refreshing</string>
+    <string name="card_refresh">Refresh</string>
+    <string name="card_refreshing_status">Refreshing…</string>
+    <string name="card_loading_deals">Loading transactions…</string>
+    <string name="card_loading_short">Loading…</string>
+    <string name="card_name">Name</string>
+    <string name="card_account">Account</string>
+    <string name="card_card_no">Card No.</string>
+
+    <!-- Controller and API errors / notices -->
+    <string name="card_auto_login_failed">Automatic sign-in failed: %1$s</string>
+    <string name="card_default_password_notice">You are using the default query password. Change it as soon as possible.</string>
+    <string name="card_no_session_obtained">Could not obtain a campus card session</string>
+    <string name="card_session_expired_relogin">Session expired. Please sign in again.</string>
+    <string name="card_session_expired">Session expired</string>
+    <string name="card_no_direct_network">Cannot connect directly to the campus network</string>
+    <string name="card_no_direct_network_reason">Cannot connect directly to the campus network: %1$s</string>
+    <string name="card_network_failed">Network request failed</string>
+    <string name="card_network_failed_reason">Network request failed: %1$s</string>
+    <string name="card_bad_credentials">Incorrect account or password</string>
+    <string name="card_request_failed">Request failed</string>
+    <string name="card_request_failed_code">Request failed (code=%1$s)</string>
+    <string name="card_operation_failed">Operation failed: %1$s</string>
+    <string name="card_transaction">Transaction</string>
+    <string name="card_no_random_number">The server did not return a random number</string>
+    <string name="card_login_failed_code">Sign-in failed (code=%1$s)</string>
+    <string name="card_login_missing_token">The sign-in response is missing a token</string>
+    <string name="card_login_missing_acc_num">The sign-in response is missing AccNum</string>
+    <string name="card_no_qr_code">The server did not return a payment QR code</string>
+    <string name="card_session_expired_http401">Session expired (HTTP 401)</string>
+    <string name="card_response_parse_failed">Failed to parse the response</string>
+</resources>

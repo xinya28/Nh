@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- VpnScreen -->
+    <string name="vpn_title">Campus VPN</string>
+    <string name="vpn_back">Back</string>
+    <string name="vpn_authorized_connecting">VPN permission granted. Connecting…</string>
+    <string name="vpn_start_service_failed">Failed to start VPN service: %1$s</string>
+    <string name="vpn_permission_denied_cancelled">VPN permission not granted. Connection canceled.</string>
+    <string name="vpn_fetching_captcha">Fetching CAPTCHA…</string>
+    <string name="vpn_captcha_decode_failed">Failed to decode the CAPTCHA. Tap New code to try again.</string>
+    <string name="vpn_enter_captcha_to_login">Enter the CAPTCHA to sign in.</string>
+    <string name="vpn_fetch_captcha_failed">Failed to fetch CAPTCHA: %1$s</string>
+    <string name="vpn_enter_account_password">Enter your account and password.</string>
+    <string name="vpn_enter_captcha">Enter the CAPTCHA.</string>
+    <string name="vpn_signing_in_portal">Signing in to the portal…</string>
+    <string name="vpn_portal_login_success">Portal sign-in successful. You can now connect to Campus VPN.</string>
+    <string name="vpn_radius_required">Two-step verification required. Enter your verification password.</string>
+    <string name="vpn_sms_not_supported_suffix">%1$s (SMS verification is not yet supported)</string>
+    <string name="vpn_login_request_failed">Sign-in request failed: %1$s</string>
+    <string name="vpn_enter_radius_password">Enter your verification password.</string>
+    <string name="vpn_submitting_radius">Submitting verification…</string>
+    <string name="vpn_radius_success">Verification successful. You can now connect to Campus VPN.</string>
+    <string name="vpn_radius_failed">Verification failed: %1$s</string>
+    <string name="vpn_portal_login_required">Sign in to the portal first.</string>
+    <string name="vpn_fetching_ecagent_token">Fetching ECAgent token…</string>
+    <string name="vpn_vpn_permission_prompt">VPN permission required. Allow it in the dialog…</string>
+    <string name="vpn_cannot_open_permission_page">Unable to open the permission page: %1$s</string>
+    <string name="vpn_connecting_campus">Connecting to Campus VPN…</string>
+    <string name="vpn_fetch_ecagent_failed">Failed to fetch ECAgent token: %1$s</string>
+    <string name="vpn_disconnect_requested">Disconnect requested</string>
+    <string name="vpn_phase_disconnected">Disconnected</string>
+    <string name="vpn_phase_connecting">Connecting…</string>
+    <string name="vpn_phase_connected">Connected</string>
+    <string name="vpn_phase_stopping">Disconnecting…</string>
+    <string name="vpn_phase_error">Error</string>
+    <string name="vpn_section_portal_login">Portal sign-in</string>
+    <string name="vpn_label_account">Account</string>
+    <string name="vpn_label_password_not_saved">Password (not saved)</string>
+    <string name="vpn_label_captcha">CAPTCHA</string>
+    <string name="vpn_captcha_desc_refresh">CAPTCHA. Tap to refresh.</string>
+    <string name="vpn_loading">Loading…</string>
+    <string name="vpn_not_loaded">Not loaded</string>
+    <string name="vpn_captcha_new_code">New code</string>
+    <string name="vpn_processing">Processing…</string>
+    <string name="vpn_login_portal">Sign in to portal</string>
+    <string name="vpn_section_radius">Two-step verification</string>
+    <string name="vpn_label_radius_password">Verification password (defaults to sign-in password)</string>
+    <string name="vpn_submit_radius">Submit verification</string>
+    <string name="vpn_section_connection_status">Connection status</string>
+    <string name="vpn_internal_ip_suffix">\" · Internal IP %1$s\"</string>
+    <string name="vpn_logged_in">Signed in</string>
+    <string name="vpn_not_logged_in">Not signed in</string>
+    <string name="vpn_vpn_warning">Connecting to Campus VPN prompts for system VPN permission and disconnects any other VPN currently in use.</string>
+    <string name="vpn_connection_error">Connection error: %1$s</string>
+    <string name="vpn_disconnect">Disconnect</string>
+    <string name="vpn_connect">Connect</string>
+    <string name="vpn_section_server_cert">Server certificate</string>
+    <string name="vpn_cert_fingerprint">Certificate fingerprint (SHA-256)</string>
+    <string name="vpn_cert_pinned_on_first">Pinned automatically on first connection</string>
+    <string name="vpn_reset_cert_trust">Reset certificate trust</string>
+    <string name="vpn_reset_cert_trust_summary">Re-pin the fingerprint after the school updates the server certificate</string>
+    <string name="vpn_section_logs">Runtime logs</string>
+
+    <!-- CampusVpnService -->
+    <string name="vpn_session_name">NNU Helper Campus VPN</string>
+    <string name="vpn_notif_channel_desc">Campus VPN connection status</string>
+    <string name="vpn_missing_params">Missing parameters: token must be 48 bytes and TWFID must not be empty (sign in to the portal first)</string>
+    <string name="vpn_connected_ip">Connected · %1$s</string>
+    <string name="vpn_connect_failed">Connection failed: %1$s</string>
+    <string name="vpn_rx_retry_limit">RX stream retry limit exceeded</string>
+    <string name="vpn_tx_retry_limit">TX stream retry limit exceeded</string>
+    <string name="vpn_query_ip_bad_reply">Invalid query-ip response: %1$s</string>
+    <string name="vpn_query_ip_reply_too_short">query-ip response too short: %1$d</string>
+    <string name="vpn_rx_handshake_bad_reply">Invalid rx handshake response: %1$s</string>
+    <string name="vpn_tx_handshake_bad_reply">Invalid tx handshake response: %1$s</string>
+    <string name="vpn_establish_null">VpnService.Builder.establish() returned null (permission not granted or another VPN is active)</string>
+
+    <!-- L3ipTlsClient -->
+    <string name="vpn_tls_alert_during_handshake">Received an alert during handshake: %1$s</string>
+    <string name="vpn_tls_unsupported_cipher_selected">Server selected cipher suite 0x%1$04x instead of ECDHE-RSA-AES128-GCM-SHA256</string>
+    <string name="vpn_tls_cert_msg_too_short">Certificate message is too short</string>
+    <string name="vpn_tls_no_server_cert">The server did not provide a certificate</string>
+    <string name="vpn_tls_ske_curve_not_supported">SKE curve 0x%1$04x is not secp256r1</string>
+    <string name="vpn_tls_ske_bad_point">Invalid SKE point format (length %1$d)</string>
+    <string name="vpn_tls_ske_missing_signature">SKE is missing a signature</string>
+    <string name="vpn_tls_ske_bad_sig_length">Invalid SKE signature length</string>
+    <string name="vpn_tls_missing_handshake">Handshake messages are missing</string>
+    <string name="vpn_tls_ske_missing_params">SKE parameters are missing</string>
+    <string name="vpn_tls_ske_missing_sig">SKE signature is missing</string>
+    <string name="vpn_tls_ecdh_bad_length">Invalid ECDH shared secret length: %1$d</string>
+    <string name="vpn_tls_server_finished_failed">Server Finished verification failed</string>
+    <string name="vpn_tls_alert_received">Received an alert: %1$s</string>
+    <string name="vpn_tls_not_handshaken">TLS handshake is not complete</string>
+    <string name="vpn_tls_peer_alert">Peer alert: %1$s</string>
+    <string name="vpn_cert_fingerprint_mismatch">Server certificate fingerprint does not match the trusted one (possible man-in-the-middle attack). If the school really changed the VPN certificate, reset certificate trust on the Campus VPN page.</string>
+    <string name="vpn_tls_untrusted_cert">Untrusted server certificate</string>
+    <string name="vpn_tls_hostname_mismatch">Server certificate hostname mismatch: %1$s</string>
+    <string name="vpn_tls_ske_unsupported_hash">Unsupported SKE hash algorithm 0x%1$02x</string>
+    <string name="vpn_tls_ske_unsupported_scheme">Unsupported SKE signature scheme 0x%1$04x</string>
+    <string name="vpn_tls_ske_verify_error">SKE signature verification error: %1$s</string>
+    <string name="vpn_tls_ske_verify_failed">SKE signature verification failed (untrusted server)</string>
+    <string name="vpn_tls_peer_closed">TLS connection closed by the peer</string>
+
+    <!-- VpnLoginClient -->
+    <string name="vpn_login_fetch_captcha_http">Failed to fetch CAPTCHA (HTTP %1$d)</string>
+    <string name="vpn_login_captcha_empty">The CAPTCHA response was empty</string>
+    <string name="vpn_login_no_twfid_cookie">The response did not include a TWFID cookie</string>
+    <string name="vpn_login_fetch_config_failed">Failed to fetch sign-in configuration (HTTP %1$d): %2$s</string>
+    <string name="vpn_login_psw_config_missing_key">psw_config is missing RSA_ENCRYPT_KEY (ErrorCode=%1$s): %2$s</string>
+    <string name="vpn_login_success_radius">Verification successful</string>
+    <string name="vpn_login_success">Signed in successfully</string>
+    <string name="vpn_login_need_sms">SMS verification required (NextService=%1$s)</string>
+    <string name="vpn_login_need_radius">Two-step verification required (NextService=%1$s)</string>
+    <string name="vpn_login_failed_with_code">Sign-in failed: %1$s (%2$s)%3$s</string>
+    <string name="vpn_login_failed_http">Sign-in failed (HTTP %1$d): %2$s</string>
+    <string name="vpn_login_not_signed_in">Not signed in (TWFID is empty)</string>
+    <string name="vpn_login_ecagent_no_session">ServerHello SessionId is empty; cannot build the ECAgent token</string>
+    <string name="vpn_err_session_timeout">Session timed out</string>
+    <string name="vpn_err_missing_params">Missing parameters</string>
+    <string name="vpn_err_bad_credentials">Incorrect username or password</string>
+    <string name="vpn_err_bad_captcha">Incorrect CAPTCHA</string>
+    <string name="vpn_err_account_disabled">Account disabled or restricted</string>
+    <string name="vpn_err_server">Server error</string>
+
+    <!-- CampusVpnService runtime logs -->
+    <string name="vpn_log_disconnect_requested">Disconnect requested</string>
+    <string name="vpn_log_duplicate_start">Already connected; ignoring duplicate start</string>
+    <string name="vpn_log_permission_revoked">VPN permission revoked by system; disconnecting</string>
+    <string name="vpn_log_protect_failed">protect failed: %1$s</string>
+    <string name="vpn_log_connecting_query_ip">Connecting to %1$s:%2$d (query-ip)…</string>
+    <string name="vpn_log_got_internal_ip">VPN internal IP: %1$s</string>
+    <string name="vpn_log_tun_up">tun up (MTU=%1$d, DNS=%2$s, route=%3$s)</string>
+    <string name="vpn_log_route_all">0.0.0.0/0</string>
+    <string name="vpn_log_route_campus">campus subnets</string>
+    <string name="vpn_log_rx_up">rx stream up</string>
+    <string name="vpn_log_rx_non_ipv4">Ignoring non-IPv4 rx packet (%1$dB)</string>
+    <string name="vpn_log_rx_closed">rx stream closed (attempt %1$d): %2$s</string>
+    <string name="vpn_log_tx_up">tx stream up</string>
+    <string name="vpn_log_tx_closed">tx stream closed (attempt %1$d): %2$s</string>
+    <string name="vpn_log_disconnected">Disconnected</string>
+</resources>

@@ -69,15 +69,15 @@ class ElectricWidgetProvider : AppWidgetProvider() {
             val kwh = room?.kwh
             val value = if (hasRoom && kwh != null) ElectricStore.formatKwh(kwh) else "--"
             views.setTextViewText(R.id.tv_value, value)
-            views.setTextViewText(R.id.tv_label, "剩余（度）")
+            views.setTextViewText(R.id.tv_label, context.getString(R.string.widget_electric_label))
 
             val updated = room?.updatedAt ?: 0L
             val error = room?.lastError
             val timeText = when {
-                !hasRoom -> "点此设置"
-                !error.isNullOrEmpty() -> "最近一次更新失败"
-                updated > 0L -> "更新于 " + ElectricStore.formatTime(updated)
-                else -> "暂无电量数据"
+                !hasRoom -> context.getString(R.string.widget_electric_tap_to_set)
+                !error.isNullOrEmpty() -> context.getString(R.string.widget_electric_update_failed)
+                updated > 0L -> context.getString(R.string.widget_electric_updated_at, ElectricStore.formatTime(updated))
+                else -> context.getString(R.string.widget_electric_no_data)
             }
             views.setTextViewText(R.id.tv_time, timeText)
 

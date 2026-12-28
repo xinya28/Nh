@@ -30,7 +30,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
-            android:text="剩余（度）"
+            android:text="@string/widget_electric_label"
             android:textSize="9sp"
             android:textColor="@color/widget_text_dim" />
 
@@ -38,7 +38,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
-            android:text="更新于 10-25 10:30"
+            android:text="@string/widget_electric_preview_time"
             android:textSize="8sp"
             android:textColor="@color/widget_text_faint"
             android:maxLines="1"

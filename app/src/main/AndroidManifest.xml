@@ -16,7 +16,9 @@
     <uses-permission android:name="com.miui.home.launcher.permission.INSTALL_WIDGET" />
 
     <application
+        android:name=".NhApp"
         android:allowBackup="false"
+        android:localeConfig="@xml/locales_config"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -60,7 +62,7 @@
         <receiver
             android:name=".widget.ElectricWidgetProvider"
             android:exported="true"
-            android:label="电费">
+            android:label="@string/widget_electric_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -38,9 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
 import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import io.github.xinya28.Nh.ui.theme.isInDarkTheme
@@ -156,7 +158,7 @@ fun rememberListRevealAlpha(ready: Boolean): State<Float> = animateFloatAsState(
 @Composable
 fun ListLoadingIndicator(
     modifier: Modifier = Modifier,
-    label: String? = "加载中…",
+    label: String? = stringResource(R.string.stg_loading),
 ) {
     Column(
         modifier = modifier
@@ -322,8 +324,8 @@ fun MiuixConfirmDialog(
     show: Boolean,
     title: String,
     message: String,
-    confirmText: String = "确定",
-    dismissText: String? = "取消",
+    confirmText: String = stringResource(R.string.stg_confirm),
+    dismissText: String? = stringResource(R.string.stg_cancel),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {

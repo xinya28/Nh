@@ -2,6 +2,7 @@ package io.github.xinya28.Nh.ui.screens
 
 import java.text.Collator
 import java.util.Locale
+import androidx.annotation.StringRes
 import androidx.compose.ui.draw.rotate
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import android.appwidget.AppWidgetManager
@@ -36,11 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.electric.DormRoom
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
@@ -138,7 +142,7 @@ private val CAMPUS_ORDER = listOf(CAMPUS_XIANLIN, CAMPUS_SUIYUAN)
 /** 固定顺序的区域/宿舍楼清单，按 itemNum + appNum 关联到实际配置项目。 */
 private data class AreaSpec(
     val campus: String,
-    val displayName: String,
+    @StringRes val displayNameRes: Int,
     val itemNum: String,
     val appNum: String,
     val l1Name: String,
@@ -148,39 +152,49 @@ private data class AreaSpec(
 private val AREA_SPECS = listOf(
     // 仙林：东区 / 西区 / 南区 / 北区 / 新北区 / 博士楼区 / 青教公寓
     // 每个区按 l1Name 精确匹配自己的 L1 分支，再进入该区独立的楼栋→层→宿舍号子树。
-    AreaSpec(CAMPUS_XIANLIN, "东区", "34", "7", "仙林东区"),
-    AreaSpec(CAMPUS_XIANLIN, "西区", "30", "8", "仙林西区"),
-    AreaSpec(CAMPUS_XIANLIN, "南区", "31", "8", "仙林南区"),
-    AreaSpec(CAMPUS_XIANLIN, "北区", "32", "8", "仙林北区"),
-    AreaSpec(CAMPUS_XIANLIN, "新北区", "35", "8", "新北区"),
-    AreaSpec(CAMPUS_XIANLIN, "博士楼区", "36", "7", "博士楼区"),
-    AreaSpec(CAMPUS_XIANLIN, "青教公寓", "90", "7", "青教"),
+    AreaSpec(CAMPUS_XIANLIN, R.string.elec_area_east, "34", "7", "仙林东区"),
+    AreaSpec(CAMPUS_XIANLIN, R.string.elec_area_west, "30", "8", "仙林西区"),
+    AreaSpec(CAMPUS_XIANLIN, R.string.elec_area_south, "31", "8", "仙林南区"),
+    AreaSpec(CAMPUS_XIANLIN, R.string.elec_area_north, "32", "8", "仙林北区"),
+    AreaSpec(CAMPUS_XIANLIN, R.string.elec_area_new_north, "35", "8", "新北区"),
+    AreaSpec(CAMPUS_XIANLIN, R.string.elec_area_phd, "36", "7", "博士楼区"),
+    AreaSpec(CAMPUS_XIANLIN, R.string.elec_area_young_faculty, "90", "7", "青教"),
     // 随园：敬师楼 / 一舍 .. 十四舍（展示名去掉「随园」前缀）
-    AreaSpec(CAMPUS_SUIYUAN, "敬师楼", "474", "8", "敬师楼"),
-    AreaSpec(CAMPUS_SUIYUAN, "一舍", "166", "15", "一舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "二舍", "167", "15", "二舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "三舍", "118", "8", "三舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "四舍", "117", "8", "四舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "五舍", "119", "15", "五舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "六舍", "120", "15", "六舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "七舍", "121", "15", "七舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "八舍", "122", "15", "八舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "十舍", "116", "8", "十舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "十一舍", "115", "8", "十一舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "十二舍", "123", "15", "十二舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "十三舍", "168", "8", "十三舍"),
-    AreaSpec(CAMPUS_SUIYUAN, "十四舍", "169", "8", "十四舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_jingshi, "474", "8", "敬师楼"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_1, "166", "15", "一舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_2, "167", "15", "二舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_3, "118", "8", "三舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_4, "117", "8", "四舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_5, "119", "15", "五舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_6, "120", "15", "六舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_7, "121", "15", "七舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_8, "122", "15", "八舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_10, "116", "8", "十舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_11, "115", "8", "十一舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_12, "123", "15", "十二舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_13, "168", "8", "十三舍"),
+    AreaSpec(CAMPUS_SUIYUAN, R.string.elec_area_dorm_14, "169", "8", "十四舍"),
 )
 
 /** 按固定顺序为指定公寓生成可见的项目列表（关联配置中的实际 ElectricProject）。 */
-private fun areaProjects(allProjects: List<ElectricProject>, campus: String): List<AreaProject> =
+private fun areaProjects(
+    allProjects: List<ElectricProject>,
+    campus: String,
+    displayNameOf: (Int) -> String,
+): List<AreaProject> =
     AREA_SPECS
         .filter { it.campus == campus && it.visible }
         .mapNotNull { spec ->
             allProjects
                 .firstOrNull { it.itemNum == spec.itemNum && it.appNum == spec.appNum }
-                ?.let { AreaProject(it, campus, spec.displayName, spec.l1Name) }
+                ?.let { AreaProject(it, campus, displayNameOf(spec.displayNameRes), spec.l1Name) }
         }
+
+/** 公寓展示名：内部以键值存储与比较，界面显示按当前语言本地化。 */
+@Composable
+private fun campusDisplayName(campus: String): String = stringResource(
+    if (campus == CAMPUS_SUIYUAN) R.string.elec_campus_suiyuan else R.string.elec_campus_xianlin
+)
 
 /** 相邻相同 token 去重拼接，避免随园「一舍 › 一舍」重复。 */
 private fun joinDistinctTokens(parts: List<String>, separator: String): String {
@@ -245,11 +259,11 @@ fun ElectricityScreen(
     fun refresh() {
         if (refreshing) return
         if (!configured) {
-            message = "电费接口未配置"
+            message = context.getString(R.string.elec_api_not_configured)
             return
         }
         if (rooms.isEmpty()) {
-            message = "请先添加宿舍"
+            message = context.getString(R.string.elec_add_room_first)
             return
         }
         refreshing = true
@@ -259,7 +273,11 @@ fun ElectricityScreen(
             withContext(Dispatchers.Main) {
                 reload()
                 refreshing = false
-                message = if (ok == rooms.size) "已更新" else "部分宿舍刷新失败，已保留旧数据"
+                message = if (ok == rooms.size) {
+                    context.getString(R.string.elec_updated)
+                } else {
+                    context.getString(R.string.elec_partial_refresh_failed)
+                }
             }
         }
     }
@@ -315,7 +333,11 @@ fun ElectricityScreen(
                     current.campus == state.campus &&
                     current.pathIds == requestPathIds
                 ) {
-                    picker = current.copy(options = emptyList(), loading = false, error = e.message ?: "加载失败")
+                    picker = current.copy(
+                        options = emptyList(),
+                        loading = false,
+                        error = e.message ?: context.getString(R.string.elec_load_failed),
+                    )
                 }
             }
         }
@@ -339,7 +361,7 @@ fun ElectricityScreen(
                         picker = current.copy(
                             options = emptyList(),
                             loading = false,
-                            error = "接口未返回「${area.l1Name}」对应节点",
+                            error = context.getString(R.string.elec_l1_node_missing, area.l1Name),
                         )
                     } else {
                         val next = current.copy(
@@ -359,7 +381,11 @@ fun ElectricityScreen(
             } catch (e: Exception) {
                 val current = picker
                 if (current != null && requestToken[0] == token && current.project == area && current.campus == campus) {
-                    picker = current.copy(options = emptyList(), loading = false, error = e.message ?: "加载失败")
+                    picker = current.copy(
+                        options = emptyList(),
+                        loading = false,
+                        error = e.message ?: context.getString(R.string.elec_load_failed),
+                    )
                 }
             }
         }
@@ -385,7 +411,7 @@ fun ElectricityScreen(
                 .padding(bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            MiuixSettingsGroup(title = "电费接口") {
+            MiuixSettingsGroup(title = stringResource(R.string.elec_api_title)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -393,13 +419,13 @@ fun ElectricityScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "电费接口未配置",
+                        text = stringResource(R.string.elec_api_not_configured),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "未找到南师大电费接口配置，请重新安装应用或清除应用数据后重试。",
+                        text = stringResource(R.string.elec_api_not_configured_desc),
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -509,14 +535,25 @@ fun ElectricityScreen(
         store.saveRoom(room, select = true)
         reload()
         picker = null
-        message = "已添加 ${room.shortTitle.ifBlank { room.projectName }}，正在查询电量…"
+        message = context.getString(
+            R.string.elec_room_added_querying,
+            room.shortTitle.ifBlank { room.projectName },
+        )
         refreshing = true
         scope.launch {
             val ok = ElectricRepository.refreshOne(appContext, store, room)
             withContext(Dispatchers.Main) {
                 reload()
                 refreshing = false
-                message = if (ok) "已更新" else "查询失败：${store.rooms().firstOrNull { it.nodeId == room.nodeId }?.lastError ?: "未知错误"}"
+                message = if (ok) {
+                    context.getString(R.string.elec_updated)
+                } else {
+                    context.getString(
+                        R.string.elec_query_failed_reason,
+                        store.rooms().firstOrNull { it.nodeId == room.nodeId }?.lastError
+                            ?: context.getString(R.string.elec_unknown_error),
+                    )
+                }
             }
         }
     }
@@ -526,8 +563,9 @@ fun ElectricityScreen(
     val pickerState = picker
     if (pickerState != null) {
         val allProjects = remember(apiConfig) { ElectricApi.projects(context) }
-        val campusProjects = remember(allProjects, pickerState.campus) {
-            areaProjects(allProjects, pickerState.campus)
+        val localeKey = LocalConfiguration.current.locales
+        val campusProjects = remember(allProjects, pickerState.campus, localeKey) {
+            areaProjects(allProjects, pickerState.campus) { context.getString(it) }
         }
         PickerScreen(
             state = pickerState,
@@ -570,7 +608,7 @@ fun ElectricityScreen(
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         // 当前宿舍电量大卡片
-        MiuixSettingsGroup(title = "当前宿舍") {
+        MiuixSettingsGroup(title = stringResource(R.string.elec_current_room)) {
         AnimatedItem(index = 0) {
             Column(
                 modifier = Modifier
@@ -584,24 +622,30 @@ fun ElectricityScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "剩余电量",
+                            text = stringResource(R.string.elec_remaining_balance),
                             fontSize = 15.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Text(
-                            text = selected?.displayName ?: "尚未绑定宿舍房间",
+                            text = selected?.displayName ?: stringResource(R.string.elec_no_room_bound),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                     Button(onClick = { picker = PickerState() }) {
-                        Text(text = if (rooms.isEmpty()) "添加宿舍" else "添加 / 切换")
+                        Text(
+                            text = if (rooms.isEmpty()) {
+                                stringResource(R.string.elec_add_room)
+                            } else {
+                                stringResource(R.string.elec_add_switch)
+                            }
+                        )
                     }
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
                     KwhValueText(kwhValue = kwhValue, lowPower = lowPower)
                     Text(
-                        text = " 度",
+                        text = stringResource(R.string.elec_unit_kwh),
                         fontSize = 16.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(bottom = 6.dp),
@@ -609,9 +653,12 @@ fun ElectricityScreen(
                 }
                 Text(
                     text = when {
-                        selected == null -> "点击「添加宿舍」按公寓→区/宿舍楼→宿舍楼/层→宿舍号选择"
-                        selected.updatedAt != null -> "更新于 ${ElectricStore.formatTime(selected.updatedAt)}"
-                        else -> "暂无数据"
+                        selected == null -> stringResource(R.string.elec_select_room_hint)
+                        selected.updatedAt != null -> stringResource(
+                            R.string.elec_updated_at,
+                            ElectricStore.formatTime(selected.updatedAt),
+                        )
+                        else -> stringResource(R.string.elec_no_data)
                     },
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -619,7 +666,7 @@ fun ElectricityScreen(
                 val err = selected?.lastError
                 if (err != null) {
                     Text(
-                        text = "上次刷新失败：$err（已保留旧数据）",
+                        text = stringResource(R.string.elec_last_refresh_failed, err),
                         fontSize = 12.sp,
                         color = MiuixTheme.colorScheme.error,
                     )
@@ -648,7 +695,10 @@ fun ElectricityScreen(
                             transitionSpec = { fadeIn() togetherWith fadeOut() },
                             label = "electricRefreshLabel",
                         ) { loading ->
-                            Text(text = if (loading) "刷新中…" else "刷新")
+                            Text(
+                                text = if (loading) stringResource(R.string.elec_refreshing)
+                                else stringResource(R.string.elec_refresh)
+                            )
                         }
                     }
                 }
@@ -658,7 +708,7 @@ fun ElectricityScreen(
 
         // 多宿舍列表
         if (rooms.isNotEmpty()) {
-            MiuixSettingsGroup(title = "我的宿舍") {
+            MiuixSettingsGroup(title = stringResource(R.string.elec_my_rooms)) {
             AnimatedItem(index = 1) {
                 Column(
                     modifier = Modifier
@@ -679,7 +729,9 @@ fun ElectricityScreen(
                             ) {
                                 BasicComponent(
                                     title = room.displayName,
-                                    summary = room.kwh?.let { "剩余 ${ElectricStore.formatKwh(it)} 度" } ?: "暂无数据",
+                                    summary = room.kwh?.let {
+                                        stringResource(R.string.elec_remaining_kwh, ElectricStore.formatKwh(it))
+                                    } ?: stringResource(R.string.elec_no_data),
                                     titleColor = BasicComponentDefaults.titleColor(
                                         color = if (isSel) scheme.onPrimaryContainer else scheme.onSurfaceContainer,
                                     ),
@@ -689,14 +741,16 @@ fun ElectricityScreen(
                                     startAction = {
                                         Icon(
                                             imageVector = AppSymbol.Check,
-                                            contentDescription = if (isSel) "当前选中" else null,
+                                            contentDescription = if (isSel) {
+                                                stringResource(R.string.elec_currently_selected)
+                                            } else null,
                                             tint = if (isSel) scheme.primary else androidx.compose.ui.graphics.Color.Transparent,
                                             modifier = Modifier.padding(end = 8.dp).size(18.dp),
                                         )
                                     },
                                     endActions = {
                                         MiuixTextButton(
-                                            text = "删除",
+                                            text = stringResource(R.string.elec_delete),
                                             onClick = {
                                                 store.removeRoom(room.nodeId)
                                                 reload()
@@ -726,7 +780,7 @@ fun ElectricityScreen(
         }
 
         // 桌面小组件
-        MiuixSettingsGroup(title = "桌面小组件") {
+        MiuixSettingsGroup(title = stringResource(R.string.elec_widget_group)) {
         AnimatedItem(index = 2) {
             Column(
                 modifier = Modifier
@@ -735,14 +789,14 @@ fun ElectricityScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "在桌面显示当前宿舍剩余电量，支持多尺寸缩放、点击刷新与低电量变色。",
+                    text = stringResource(R.string.elec_widget_desc),
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Button(onClick = {
                     widgetHint = requestPinWidget(context)
                 }) {
-                    Text(text = "添加到桌面")
+                    Text(text = stringResource(R.string.elec_add_to_home))
                 }
                 AnimatedNotice(visible = widgetHint != null) {
                     Text(
@@ -777,14 +831,14 @@ private fun requestPinWidget(context: Context): String {
     return try {
         val mgr = AppWidgetManager.getInstance(context)
         if (!mgr.isRequestPinAppWidgetSupported) {
-            return "当前桌面不支持直接添加，请长按桌面空白处 → 添加小部件 → 搜索「电费」"
+            return context.getString(R.string.elec_widget_unsupported)
         }
         val provider = ComponentName(context, ElectricWidgetProvider::class.java)
         val ok = mgr.requestPinAppWidget(provider, null, null)
-        if (ok) "已请求添加到桌面；如未弹出确认，请长按桌面空白处 → 添加小部件 → 选择「电费」"
-        else "请在桌面长按空白处 → 添加小部件 → 找到「电费」"
+        if (ok) context.getString(R.string.elec_widget_requested)
+        else context.getString(R.string.elec_widget_manual)
     } catch (e: Exception) {
-        "请在桌面长按空白处 → 添加小部件 → 找到「电费」"
+        context.getString(R.string.elec_widget_manual)
     }
 }
 
@@ -820,13 +874,13 @@ private fun PickerScreen(
         topBar = {
             MilletTopAppBar(
                 color = scheme.surface,
-                title = "选择宿舍",
+                title = stringResource(R.string.elec_picker_title),
                 scrollBehavior = scrollBehavior,
                 contentScrolledSignal = { scrollBehavior.state.collapsedFraction > 0f },
                 navigationIcon = {
                     BarIconButton(
                         icon = AppSymbol.Back,
-                        contentDescription = "返回",
+                        contentDescription = stringResource(R.string.elec_back),
                         onClick = onBack,
                     )
                 },
@@ -847,14 +901,19 @@ private fun PickerScreen(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             // 公寓 → 区（仙林）/ 宿舍楼（随园）
-            MiuixSettingsGroup(title = "公寓") {
+            MiuixSettingsGroup(title = stringResource(R.string.elec_campus_group)) {
                 val campusIndex = CAMPUS_ORDER.indexOf(state.campus)
+                val xianlinLabel = stringResource(R.string.elec_campus_xianlin)
+                val suiyuanLabel = stringResource(R.string.elec_campus_suiyuan)
+                val campusLabels = CAMPUS_ORDER.map {
+                    if (it == CAMPUS_SUIYUAN) suiyuanLabel else xianlinLabel
+                }
                 DormDropdownRow(
-                    title = "公寓",
-                    summary = state.campus,
-                    items = CAMPUS_ORDER,
+                    title = stringResource(R.string.elec_campus_group),
+                    summary = if (state.campus == CAMPUS_SUIYUAN) suiyuanLabel else xianlinLabel,
+                    items = campusLabels,
                     selectedIndex = campusIndex,
-                    placeholder = "请选择公寓",
+                    placeholder = stringResource(R.string.elec_select_campus),
                     enabled = true,
                     onSelected = { index -> CAMPUS_ORDER.getOrNull(index)?.let(onPickCampus) },
                 )
@@ -862,7 +921,16 @@ private fun PickerScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     color = scheme.dividerLine,
                 )
-                val areaTitle = if (state.campus == CAMPUS_XIANLIN) "区" else "宿舍楼"
+                val isXianlin = state.campus == CAMPUS_XIANLIN
+                val areaTitle = stringResource(
+                    if (isXianlin) R.string.elec_level_area else R.string.elec_level_building
+                )
+                val areaPlaceholder = stringResource(
+                    if (isXianlin) R.string.elec_select_area else R.string.elec_select_building
+                )
+                val areaNone = stringResource(
+                    if (isXianlin) R.string.elec_no_areas else R.string.elec_no_buildings
+                )
                 val areaLabels = campusProjects.map { it.displayName }
                 val selectedArea = state.project
                 val areaIndex = if (selectedArea == null) -1 else campusProjects.indexOfFirst {
@@ -872,13 +940,13 @@ private fun PickerScreen(
                 DormDropdownRow(
                     title = areaTitle,
                     summary = when {
-                        areaLabels.isEmpty() -> "暂无可选$areaTitle"
+                        areaLabels.isEmpty() -> areaNone
                         selectedArea != null -> selectedArea.displayName
-                        else -> "请选择$areaTitle"
+                        else -> areaPlaceholder
                     },
                     items = areaLabels,
                     selectedIndex = areaIndex,
-                    placeholder = "请选择$areaTitle",
+                    placeholder = areaPlaceholder,
                     enabled = areaLabels.isNotEmpty(),
                     onSelected = { index -> campusProjects.getOrNull(index)?.let(onPickProject) },
                 )
@@ -897,7 +965,7 @@ private fun PickerScreen(
 
             // 接口返回的 L2/L3/L4：宿舍楼 / 层（或单元）/ 宿舍号
             if (state.project != null && state.pathIds.isNotEmpty()) {
-                MiuixSettingsGroup(title = "宿舍选择") {
+                MiuixSettingsGroup(title = stringResource(R.string.elec_room_selection)) {
                     val chosenCount = state.pathIds.size
                     var rendered = 0
                     for (level in 2..4) {
@@ -925,10 +993,14 @@ private fun PickerScreen(
                             val isFinalLevel = level == chosenCount && state.finalNode != null
                             DormDropdownRow(
                                 title = title,
-                                summary = if (isFinalLevel) "已选宿舍号，可重新选择" else "点击可重新选择",
+                                summary = if (isFinalLevel) {
+                                    stringResource(R.string.elec_room_chosen_reselect)
+                                } else {
+                                    stringResource(R.string.elec_tap_to_reselect)
+                                },
                                 items = labels,
                                 selectedIndex = selectedIndex,
-                                placeholder = "请选择",
+                                placeholder = stringResource(R.string.elec_select),
                                 enabled = !state.loading,
                                 onSelected = { index ->
                                     levelOptions.getOrNull(index)?.let { onPickNode(level, it) }
@@ -937,10 +1009,10 @@ private fun PickerScreen(
                         } else {
                             val labels = state.options.map { it.name }
                             val activeSummary = when {
-                                state.loading -> "正在加载选项…"
-                                state.error != null -> "加载失败，请重试"
-                                labels.isEmpty() -> "暂无可选项"
-                                else -> "请选择"
+                                state.loading -> stringResource(R.string.elec_loading_options)
+                                state.error != null -> stringResource(R.string.elec_load_failed_retry)
+                                labels.isEmpty() -> stringResource(R.string.elec_no_options)
+                                else -> stringResource(R.string.elec_select)
                             }
                             DormDropdownRow(
                                 title = title,
@@ -965,7 +1037,7 @@ private fun PickerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "这里没有可选项，请重新选择上级",
+                                        text = stringResource(R.string.elec_no_options_hint),
                                         fontSize = 12.sp,
                                         color = scheme.onSurfaceVariantSummary,
                                     )
@@ -980,10 +1052,11 @@ private fun PickerScreen(
             val finalNode = state.finalNode
             val fullNodeId = state.pathIds.joinToString(",")
             val alreadySaved = finalNode != null && fullNodeId in savedNodeIds
-            val pathText = remember(state.campus, state.project, state.pathNames) {
+            val campusText = campusDisplayName(state.campus)
+            val pathText = remember(campusText, state.project, state.pathNames) {
                 joinDistinctTokens(
                     buildList {
-                        add(state.campus)
+                        add(campusText)
                         state.project?.let { add(it.displayName) }
                         // L1 与区/宿舍楼同名，跳过；L2 起展示，随园同名 token 由 joinDistinctTokens 去重
                         addAll(state.pathNames.drop(1))
@@ -991,7 +1064,7 @@ private fun PickerScreen(
                     " › ",
                 )
             }
-            MiuixSettingsGroup(title = "已选宿舍") {
+            MiuixSettingsGroup(title = stringResource(R.string.elec_selected_room)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -999,7 +1072,8 @@ private fun PickerScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = if (finalNode != null) pathText else "尚未选定完整宿舍",
+                        text = if (finalNode != null) pathText
+                        else stringResource(R.string.elec_incomplete_selection),
                         fontSize = 15.sp,
                         fontWeight = if (finalNode != null) FontWeight.Medium else FontWeight.Normal,
                         color = if (finalNode != null) scheme.onSurface else scheme.onSurfaceVariantSummary,
@@ -1007,12 +1081,12 @@ private fun PickerScreen(
                     Text(
                         text = when {
                             finalNode == null -> if (pathText.isBlank()) {
-                                "请依次选择公寓、区/宿舍楼并逐级选择到最终宿舍号"
+                                stringResource(R.string.elec_select_path_hint)
                             } else {
-                                "当前进度：$pathText"
+                                stringResource(R.string.elec_current_progress, pathText)
                             }
-                            alreadySaved -> "该宿舍已保存，点击下方按钮将切换并重新查询电量"
-                            else -> "点击下方按钮保存该宿舍并查询电量"
+                            alreadySaved -> stringResource(R.string.elec_room_already_saved)
+                            else -> stringResource(R.string.elec_save_and_query_hint)
                         },
                         fontSize = 12.sp,
                         color = scheme.onSurfaceVariantSummary,
@@ -1029,7 +1103,7 @@ private fun PickerScreen(
                     enabled = finalNode != null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(text = "添加并查询电量")
+                    Text(text = stringResource(R.string.elec_add_and_query))
                 }
             }
         }
@@ -1037,11 +1111,16 @@ private fun PickerScreen(
 }
 
 /** 接口层级标题：L2 宿舍楼、L3 层（数据为单元时为「单元」）、L4 宿舍号。 */
+@Composable
 private fun levelTitle(level: Int, options: List<ElectricNode>): String = when (level) {
-    2 -> "宿舍楼"
-    3 -> if (options.any { it.name.contains("单元") }) "单元" else "层"
-    4 -> "宿舍号"
-    else -> "宿舍"
+    2 -> stringResource(R.string.elec_level_building)
+    3 -> if (options.any { it.name.contains("单元") }) {
+        stringResource(R.string.elec_level_unit)
+    } else {
+        stringResource(R.string.elec_level_floor)
+    }
+    4 -> stringResource(R.string.elec_room_number)
+    else -> stringResource(R.string.elec_dorm)
 }
 
 /** 选宿舍下拉行：直接使用 Miuix OverlayDropdownPreference。 */
@@ -1081,7 +1160,7 @@ private fun DropdownLoadingRow() {
             color = MiuixTheme.colorScheme.primary,
         )
         Text(
-            text = "正在加载选项…",
+            text = stringResource(R.string.elec_loading_options),
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(start = 8.dp),
@@ -1098,12 +1177,12 @@ private fun DropdownErrorRow(error: String, onRetry: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "加载失败：$error",
+            text = stringResource(R.string.elec_load_failed_reason, error),
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.error,
             modifier = Modifier.weight(1f),
         )
-        TextButton(text = "重试", onClick = onRetry)
+        TextButton(text = stringResource(R.string.elec_retry), onClick = onRetry)
     }
 }
 

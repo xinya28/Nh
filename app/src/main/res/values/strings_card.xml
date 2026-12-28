@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 校园卡页面 -->
+    <string name="card_api_title">校园卡接口</string>
+    <string name="card_api_not_configured">校园卡接口未配置</string>
+    <string name="card_api_not_configured_desc">未找到南师大校园卡接口配置，请重新安装应用或清除应用数据后重试。</string>
+    <string name="card_api_path_missing">校园卡接口路径缺少配置</string>
+    <string name="card_campus_code">校园码</string>
+    <string name="card_loading_info">正在加载校园卡信息…</string>
+    <string name="card_qr_loading">正在加载校园码…</string>
+    <string name="card_qr_refresh_every_minute">每分钟刷新一次</string>
+    <string name="card_qr_refreshing">正在刷新…</string>
+    <string name="card_qr_tap_to_refresh">点击二维码立即刷新</string>
+    <string name="card_qr_generating">正在生成二维码…</string>
+    <string name="card_qr_generate_failed">二维码生成失败，点击重试</string>
+    <string name="card_qr_refresh_failed">刷新失败：%1$s</string>
+    <string name="card_retry">重试</string>
+    <string name="card_main_wallet_balance">主钱包余额</string>
+    <string name="card_card_info">卡片信息</string>
+    <string name="card_recent_transactions">最近交易</string>
+    <string name="card_login_session">登录会话</string>
+    <string name="card_last_updated">最近更新：%1$s</string>
+    <string name="card_not_updated">尚未更新</string>
+    <string name="card_sign_out">退出登录</string>
+    <string name="card_unified_auth">统一身份认证</string>
+    <string name="card_unified_auth_login_title">统一身份认证登录</string>
+    <string name="card_unified_auth_desc">通过学校统一身份认证登录校园卡服务，本应用不保存统一认证密码。点击后在内嵌页面完成登录，检测到会话（etToken）后自动返回。</string>
+    <string name="card_unified_auth_sign_in">统一认证登录</string>
+    <string name="card_fetching_card_info">正在获取校园卡信息…</string>
+    <string name="card_unified_auth_network_hint">登录接口走校园网直连（非 VPN）；若未连接校园网会提示无法直连。</string>
+    <string name="card_amount_placeholder">¥ --.--</string>
+    <string name="card_balance_source">余额与流水来自校园卡服务</string>
+    <string name="card_disabled_name">姓名  --</string>
+    <string name="card_disabled_account">账号  --</string>
+    <string name="card_disabled_card_no">卡号  --</string>
+    <string name="card_no_transactions">暂无交易记录</string>
+    <string name="card_login_tip">登录后可查看余额、卡片信息与交易记录；电费查询无需登录，可直接使用。</string>
+    <string name="card_available_after_sign_in">登录后可用</string>
+    <string name="card_refreshing">刷新中</string>
+    <string name="card_refresh">刷新</string>
+    <string name="card_refreshing_status">刷新中…</string>
+    <string name="card_loading_deals">正在加载交易记录…</string>
+    <string name="card_loading_short">加载中…</string>
+    <string name="card_name">姓名</string>
+    <string name="card_account">账号</string>
+    <string name="card_card_no">卡号</string>
+
+    <!-- 控制器与接口错误 / 提示 -->
+    <string name="card_auto_login_failed">自动登录失败：%1$s</string>
+    <string name="card_default_password_notice">检测到正在使用初始查询密码，建议尽快修改</string>
+    <string name="card_no_session_obtained">未获取到校园卡会话</string>
+    <string name="card_session_expired_relogin">登录已过期，请重新登录</string>
+    <string name="card_session_expired">登录已过期</string>
+    <string name="card_no_direct_network">无法直连校园网</string>
+    <string name="card_no_direct_network_reason">无法直连校园网：%1$s</string>
+    <string name="card_network_failed">网络请求失败</string>
+    <string name="card_network_failed_reason">网络请求失败：%1$s</string>
+    <string name="card_bad_credentials">账号或密码错误</string>
+    <string name="card_request_failed">请求失败</string>
+    <string name="card_request_failed_code">请求失败（code=%1$s）</string>
+    <string name="card_operation_failed">操作失败：%1$s</string>
+    <string name="card_transaction">交易</string>
+    <string name="card_no_random_number">未返回随机数</string>
+    <string name="card_login_failed_code">登录失败（code=%1$s）</string>
+    <string name="card_login_missing_token">登录响应缺少 token</string>
+    <string name="card_login_missing_acc_num">登录响应缺少 AccNum</string>
+    <string name="card_no_qr_code">未返回一卡通付款码</string>
+    <string name="card_session_expired_http401">登录已过期（HTTP 401）</string>
+    <string name="card_response_parse_failed">响应解析失败</string>
+</resources>

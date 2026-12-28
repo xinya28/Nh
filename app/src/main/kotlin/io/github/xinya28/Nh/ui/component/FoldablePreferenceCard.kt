@@ -23,8 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.CardClickLock
 import io.github.xinya28.Nh.ui.util.LocalCardClickLock
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -168,7 +170,7 @@ private fun FoldablePreferenceSectionImpl(
         endActions = {
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
-                contentDescription = if (expanded) "收起" else "展开",
+                contentDescription = if (expanded) stringResource(R.string.stg_collapse) else stringResource(R.string.stg_expand),
                 tint = colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier
                     .align(Alignment.CenterVertically)

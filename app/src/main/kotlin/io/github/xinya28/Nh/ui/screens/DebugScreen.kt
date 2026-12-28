@@ -35,11 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import io.github.xinya28.Nh.BuildConfig
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.ui.util.AnimatedItem
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -114,10 +116,10 @@ fun DebugScreen(onBack: () -> Unit) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching { AppLogger.exportToDownloads(context) }
-                        .getOrElse { "导出失败：${it.message ?: it.javaClass.simpleName}" }
+                        .getOrElse { context.getString(R.string.dbg_export_failed, it.message ?: it.javaClass.simpleName) }
                 }
                 busy = false
-                notice = "日志已导出到 $result"
+                notice = context.getString(R.string.dbg_exported_to, result)
             }
         }
     }
@@ -133,12 +135,12 @@ fun DebugScreen(onBack: () -> Unit) {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "NNU Helper 诊断日志")
+                    putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.dbg_share_subject))
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(send, "分享日志"))
+                context.startActivity(Intent.createChooser(send, context.getString(R.string.dbg_share_logs)))
             }
-        }.onFailure { notice = "分享失败：${it.message}" }
+        }.onFailure { notice = context.getString(R.string.dbg_share_failed, it.message ?: "") }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -149,13 +151,13 @@ fun DebugScreen(onBack: () -> Unit) {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = if (logOnly) "诊断日志" else "调试",
+                    title = stringResource(if (logOnly) R.string.dbg_title_diagnostic_logs else R.string.dbg_title_debug),
                     scrollBehavior = scrollBehavior,
 contentScrolledSignal = { scrollState.value > 0 },
                                         navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.dbg_back),
                             onClick = onBack,
                         )
                     },
@@ -177,7 +179,7 @@ contentScrolledSignal = { scrollState.value > 0 },
             AnimatedItem(index = 0) {
                 Column {
                     WarningCard(
-                        message = "日志可能包含账号、学号、设备与网络等敏感信息，已自动脱敏处理；导出或分享前请确认内容已遮盖个人信息，切勿公开发布或发送给不可信对象。",
+                        message = stringResource(R.string.dbg_warning_sensitive),
                         level = WarningLevel.Notice,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -185,18 +187,18 @@ contentScrolledSignal = { scrollState.value > 0 },
                             .padding(top = 4.dp, bottom = 8.dp),
                     )
                 if (!logOnly) {
-                    MiuixSettingsGroup(title = "日志") {
+                    MiuixSettingsGroup(title = stringResource(R.string.dbg_section_logs)) {
                         val levels = AppLogger.Level.entries
                         MilletDropdownPreference(
-                            title = "日志等级",
-                            summary = "控制写入应用内日志与文件的详细程度（当前：${level.label}）",
+                            title = stringResource(R.string.dbg_log_level_title),
+                            summary = stringResource(R.string.dbg_log_level_summary, level.label),
                             items = levels.map { it.label },
                             selectedIndex = levels.indexOf(level).coerceAtLeast(0),
                             onSelectedIndexChange = { idx ->
                                 levels.getOrNull(idx)?.let { picked ->
                                     level = picked
                                     AppLogger.setLevel(context, picked)
-                                    notice = "日志等级已设为「${picked.label}」"
+                                    notice = context.getString(R.string.dbg_log_level_set, picked.label)
                                 }
                             },
                         )
@@ -219,18 +221,18 @@ contentScrolledSignal = { scrollState.value > 0 },
                             enabled = !busy,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(if (busy) "正在导出…" else "导出日志")
+                            Text(stringResource(if (busy) R.string.dbg_exporting else R.string.dbg_export_logs))
                         }
                         Button(
                             onClick = { if (!busy) confirmAction = "share" },
                             enabled = !busy,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("分享日志")
+                            Text(stringResource(R.string.dbg_share_logs))
                         }
                     }
                     Text(
-                        text = "导出/分享前会再确认一次；日志已自动脱敏，但仍请检查并谨慎分享。",
+                        text = stringResource(R.string.dbg_export_share_hint),
                         fontSize = 11.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.fillMaxWidth(),
@@ -240,16 +242,16 @@ contentScrolledSignal = { scrollState.value > 0 },
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         TextButton(
-                            text = "清空日志",
+                            text = stringResource(R.string.dbg_clear_logs),
                             onClick = {
                                 AppLogger.clear(context)
-                                notice = "已清空应用日志"
+                                notice = context.getString(R.string.dbg_logs_cleared)
                             },
                         )
                         if (!logOnly) {
                             TextButton(
-                                text = "刷新列表",
-                                onClick = { notice = "共 ${logs.size} 条日志" },
+                                text = stringResource(R.string.dbg_refresh_list),
+                                onClick = { notice = context.getString(R.string.dbg_log_count, logs.size) },
                             )
                         }
                     }
@@ -275,21 +277,21 @@ contentScrolledSignal = { scrollState.value > 0 },
             }
 
             AnimatedItem(index = 2) {
-                MiuixSettingsGroup(title = "系统信息") {
-                    DebugInfoRow("应用版本", "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) · ${BuildConfig.BUILD_TYPE}")
-                    DebugInfoRow("设备", "${Build.MANUFACTURER} ${Build.MODEL}")
-                    DebugInfoRow("系统", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                    DebugInfoRow("日志文件", AppLogger.logFile(context).absolutePath)
-                    DebugInfoRow("外观", if (dark) "深色" else "浅色")
+                MiuixSettingsGroup(title = stringResource(R.string.dbg_section_system_info)) {
+                    DebugInfoRow(stringResource(R.string.dbg_info_app_version), "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) · ${BuildConfig.BUILD_TYPE}")
+                    DebugInfoRow(stringResource(R.string.dbg_info_device), "${Build.MANUFACTURER} ${Build.MODEL}")
+                    DebugInfoRow(stringResource(R.string.dbg_info_system), "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                    DebugInfoRow(stringResource(R.string.dbg_info_log_file), AppLogger.logFile(context).absolutePath)
+                    DebugInfoRow(stringResource(R.string.dbg_info_appearance), stringResource(if (dark) R.string.dbg_appearance_dark else R.string.dbg_appearance_light))
                 }
             }
 
             if (!logOnly) {
             AnimatedItem(index = 3) {
-                MiuixSettingsGroup(title = "最近日志（${logs.size} 条）") {
+                MiuixSettingsGroup(title = stringResource(R.string.dbg_section_recent_logs, logs.size)) {
                     if (logs.isEmpty()) {
                         Text(
-                            text = "暂无日志。调整日志等级或操作应用后会显示在这里。",
+                            text = stringResource(R.string.dbg_logs_empty),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -348,13 +350,13 @@ contentScrolledSignal = { scrollState.value > 0 },
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = if (isExport) "导出日志？" else "分享日志？",
+                            text = stringResource(if (isExport) R.string.dbg_confirm_export_title else R.string.dbg_confirm_share_title),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = MiuixTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "日志可能包含账号、学号、设备与网络等敏感信息（已自动脱敏）。请确认内容不含你不想公开的个人信息，不要公开发布或发送给不可信对象。",
+                            text = stringResource(R.string.dbg_confirm_sensitive),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -363,12 +365,12 @@ contentScrolledSignal = { scrollState.value > 0 },
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             TextButton(
-                                text = "取消",
+                                text = stringResource(R.string.dbg_cancel),
                                 onClick = { confirmAction = null },
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(
-                                text = if (isExport) "继续导出" else "继续分享",
+                                text = stringResource(if (isExport) R.string.dbg_continue_export else R.string.dbg_continue_share),
                                 onClick = {
                                     val action = confirmAction
                                     confirmAction = null

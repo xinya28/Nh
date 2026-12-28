@@ -2,9 +2,11 @@ package io.github.xinya28.Nh.feature.config
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.security.getSecretString
 import io.github.xinya28.Nh.security.migrateSecrets
 import io.github.xinya28.Nh.security.putSecretString
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,20 +16,34 @@ import org.json.JSONObject
 const val SIGN_MODE_MD5_SUFFIX = "md5_suffix"
 const val SIGN_MODE_NONE = "none"
 
-enum class ApiFeature(val key: String, val label: String) {
-    ELECTRICITY("electricity", "电费"),
-    CARD("card", "校园卡"),
-    SCHEDULE("schedule", "课表"),
-    WATER("water", "用水码");
+enum class ApiFeature(val key: String) {
+    ELECTRICITY("electricity"),
+    CARD("card"),
+    SCHEDULE("schedule"),
+    WATER("water");
+
+    val label: String
+        get() = when (this) {
+            ELECTRICITY -> AppStrings.get(R.string.api_feature_electricity)
+            CARD -> AppStrings.get(R.string.api_feature_card)
+            SCHEDULE -> AppStrings.get(R.string.api_feature_schedule)
+            WATER -> AppStrings.get(R.string.api_feature_water)
+        }
 
     companion object {
         fun fromKey(key: String?): ApiFeature? = entries.firstOrNull { it.key == key }
     }
 }
 
-enum class ConfigMode(val key: String, val label: String) {
-    FOLLOW_GLOBAL("follow_global", "跟随全局"),
-    CUSTOM("custom", "自定义");
+enum class ConfigMode(val key: String) {
+    FOLLOW_GLOBAL("follow_global"),
+    CUSTOM("custom");
+
+    val label: String
+        get() = when (this) {
+            FOLLOW_GLOBAL -> AppStrings.get(R.string.api_mode_follow_global)
+            CUSTOM -> AppStrings.get(R.string.api_mode_custom)
+        }
 
     companion object {
         fun fromKey(key: String?): ConfigMode =

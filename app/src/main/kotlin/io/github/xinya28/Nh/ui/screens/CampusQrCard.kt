@@ -25,9 +25,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.card.CardQrBitmapCache
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -70,7 +72,7 @@ internal fun CampusQrCard(
         when {
             code != null -> {
                 Text(
-                    text = "每分钟刷新一次",
+                    text = stringResource(R.string.card_qr_refresh_every_minute),
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     textAlign = TextAlign.Center,
@@ -120,14 +122,18 @@ internal fun CampusQrCard(
                         ) {
                             Image(
                                 bitmap = state.bitmap,
-                                contentDescription = "校园码",
+                                contentDescription = stringResource(R.string.card_campus_code),
                                 contentScale = ContentScale.Fit,
                                 filterQuality = FilterQuality.None,
                                 modifier = Modifier.size(220.dp),
                             )
                         }
                         Text(
-                            text = if (loading) "正在刷新…" else "点击二维码立即刷新",
+                            text = if (loading) {
+                                stringResource(R.string.card_qr_refreshing)
+                            } else {
+                                stringResource(R.string.card_qr_tap_to_refresh)
+                            },
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             textAlign = TextAlign.Center,
@@ -146,7 +152,7 @@ internal fun CampusQrCard(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "正在生成二维码…",
+                                    text = stringResource(R.string.card_qr_generating),
                                     fontSize = 13.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     textAlign = TextAlign.Center,
@@ -154,7 +160,11 @@ internal fun CampusQrCard(
                             }
                         }
                         Text(
-                            text = if (loading) "正在刷新…" else "点击二维码立即刷新",
+                            text = if (loading) {
+                                stringResource(R.string.card_qr_refreshing)
+                            } else {
+                                stringResource(R.string.card_qr_tap_to_refresh)
+                            },
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             textAlign = TextAlign.Center,
@@ -163,7 +173,7 @@ internal fun CampusQrCard(
 
                     QrBitmapState.Failed -> {
                         Text(
-                            text = "二维码生成失败，点击重试",
+                            text = stringResource(R.string.card_qr_generate_failed),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
@@ -176,7 +186,7 @@ internal fun CampusQrCard(
                 }
                 if (error != null) {
                     Text(
-                        text = "刷新失败：$error",
+                        text = stringResource(R.string.card_qr_refresh_failed, error),
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
@@ -186,7 +196,7 @@ internal fun CampusQrCard(
 
             loading -> {
                 Text(
-                    text = "正在加载校园码…",
+                    text = stringResource(R.string.card_qr_loading),
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     textAlign = TextAlign.Center,
@@ -203,14 +213,14 @@ internal fun CampusQrCard(
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 TextButton(
-                    text = "重试",
+                    text = stringResource(R.string.card_retry),
                     onClick = onRefresh,
                 )
             }
 
             else -> {
                 Text(
-                    text = "正在加载校园码…",
+                    text = stringResource(R.string.card_qr_loading),
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     textAlign = TextAlign.Center,

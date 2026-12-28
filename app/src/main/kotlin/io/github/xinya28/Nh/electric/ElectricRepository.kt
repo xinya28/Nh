@@ -1,6 +1,7 @@
 package io.github.xinya28.Nh.electric
 
 import android.content.Context
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.net.ElectricApi
 import io.github.xinya28.Nh.net.ElectricApiException
 import io.github.xinya28.Nh.widget.ElectricWidgetProvider
@@ -86,7 +87,7 @@ object ElectricRepository {
             store.updateBalance(room.nodeId, kwh, System.currentTimeMillis())
             true
         } catch (e: ElectricApiException) {
-            store.updateError(room.nodeId, e.message ?: "查询失败")
+            store.updateError(room.nodeId, e.message ?: context.getString(R.string.elec_query_failed))
             false
         } catch (e: Exception) {
             store.updateError(room.nodeId, e.message ?: e.javaClass.simpleName)

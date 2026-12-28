@@ -35,10 +35,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.AppState
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.auth.AuthSessionStore
 import io.github.xinya28.Nh.feature.card.CardController
 import io.github.xinya28.Nh.feature.card.CardStore
@@ -77,6 +79,7 @@ fun AccountScreen(
     onReplayOnboarding: () -> Unit,
 ) {
     val context = LocalContext.current
+    val boundLabel = stringResource(R.string.stg_bound)
     val appContext = context.applicationContext
     val cardStore = remember { CardStore(context) }
     val authStore = remember { AuthSessionStore(context) }
@@ -117,13 +120,13 @@ fun AccountScreen(
                 BlurredBar(backdrop, blurActive) {
                     MilletTopAppBar(
                         color = barColor,
-                        title = "账号信息",
+                        title = stringResource(R.string.stg_account_info),
                         scrollBehavior = scrollBehavior,
 contentScrolledSignal = { scrollState.value > 0 },
                                                 navigationIcon = {
                             BarIconButton(
                                 icon = AppSymbol.Back,
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.stg_back),
                                 onClick = onBack,
                             )
                         },
@@ -168,7 +171,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 val avatarChar = when {
                                     displayNickname.isNotBlank() -> displayNickname.take(1)
                                     displayStudentId.isNotBlank() -> displayStudentId.take(1)
-                                    else -> "账"
+                                    else -> stringResource(R.string.stg_avatar_fallback)
                                 }
                                 Text(
                                     text = avatarChar,
@@ -179,13 +182,13 @@ contentScrolledSignal = { scrollState.value > 0 },
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = displayNickname.ifBlank { "未设置昵称" },
+                                    text = if (displayNickname.isBlank()) stringResource(R.string.stg_no_nickname) else displayNickname,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MiuixTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = displayStudentId.ifBlank { "未绑定账号" },
+                                    text = if (displayStudentId.isBlank()) stringResource(R.string.stg_account_unbound_short) else displayStudentId,
                                     fontSize = 13.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
@@ -196,7 +199,7 @@ contentScrolledSignal = { scrollState.value > 0 },
 
                 // ---------- 账号编辑 ----------
                 AnimatedItem(index = 1) {
-                    MiuixSettingsGroup(title = "编辑账号信息") {
+                    MiuixSettingsGroup(title = stringResource(R.string.stg_edit_account_info)) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -205,12 +208,12 @@ contentScrolledSignal = { scrollState.value > 0 },
                         ) {
                             TextField(
                                 state = studentIdField,
-                                label = "账号",
+                                label = stringResource(R.string.stg_account),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             TextField(
                                 state = nicknameField,
-                                label = "昵称",
+                                label = stringResource(R.string.stg_nickname),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Button(
@@ -219,11 +222,11 @@ contentScrolledSignal = { scrollState.value > 0 },
                                         studentId = studentIdField.text.toString().trim(),
                                         nickname = nicknameField.text.toString().trim(),
                                     )
-                                    saveFeedback = "已保存账号信息"
+                                    saveFeedback = context.getString(R.string.stg_saved_account_info)
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(text = "保存")
+                                Text(text = stringResource(R.string.stg_save))
                             }
                             AnimatedNotice(visible = saveFeedback != null) {
                                 Text(
@@ -239,9 +242,9 @@ contentScrolledSignal = { scrollState.value > 0 },
 
                 // ---------- 登录状态 ----------
                 AnimatedItem(index = 2) {
-                    MiuixSettingsGroup(title = "登录状态") {
+                    MiuixSettingsGroup(title = stringResource(R.string.stg_login_status)) {
                         ArrowPreference(
-                            title = "校园卡会话",
+                            title = stringResource(R.string.stg_card_session),
                             startAction = {
                                 Icon(
                                     imageVector = AppSymbol.CampusCard,
@@ -251,14 +254,14 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 )
                             },
                             summary = if (cardLoggedIn) {
-                                "已登录 · 账号 ${cardAccNum.ifBlank { "已绑定" }}"
+                                stringResource(R.string.stg_card_logged_in, cardAccNum.ifBlank { boundLabel })
                             } else {
-                                "未登录 · 在校园卡页使用统一身份认证登录"
+                                stringResource(R.string.stg_card_not_logged_in)
                             },
                             onClick = {},
                         )
                         ArrowPreference(
-                            title = "课表 / 统一认证会话",
+                            title = stringResource(R.string.stg_schedule_auth_session),
                             startAction = {
                                 Icon(
                                     imageVector = AppSymbol.AuthCheck,
@@ -268,9 +271,9 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 )
                             },
                             summary = when {
-                                scheduleExpired -> "已过期 · 请重新登录统一身份认证"
-                                scheduleLoggedIn -> "已登录 · 统一认证会话有效"
-                                else -> "未登录 · 在课表页使用统一身份认证登录"
+                                scheduleExpired -> stringResource(R.string.stg_schedule_expired)
+                                scheduleLoggedIn -> stringResource(R.string.stg_schedule_logged_in)
+                                else -> stringResource(R.string.stg_schedule_not_logged_in)
                             },
                             onClick = {},
                         )
@@ -279,9 +282,9 @@ contentScrolledSignal = { scrollState.value > 0 },
 
                 // ---------- 其它操作 ----------
                 AnimatedItem(index = 3) {
-                    MiuixSettingsGroup(title = "其它操作") {
+                    MiuixSettingsGroup(title = stringResource(R.string.stg_other_actions)) {
                         ArrowPreference(
-                            title = "重新体验启动引导",
+                            title = stringResource(R.string.stg_replay_onboarding),
                             startAction = {
                                 Icon(
                                     imageVector = AppSymbol.Refresh,
@@ -290,12 +293,12 @@ contentScrolledSignal = { scrollState.value > 0 },
                                     tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             },
-                            summary = "再次查看欢迎页、外观、隐私与权限引导",
+                            summary = stringResource(R.string.stg_replay_onboarding_summary),
                             onClick = onReplayOnboarding,
                         )
                         if (cardLoggedIn || scheduleLoggedIn) {
                             ArrowPreference(
-                                title = "退出登录",
+                                title = stringResource(R.string.stg_sign_out),
                                 startAction = {
                                     Icon(
                                         imageVector = AppSymbol.AuthCheck,
@@ -304,7 +307,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                         tint = MiuixTheme.colorScheme.onBackground,
                                     )
                                 },
-                                summary = "清除本机保存的校园卡与统一认证会话",
+                                summary = stringResource(R.string.stg_sign_out_summary),
                                 onClick = { showLogoutConfirm = true },
                             )
                         }
@@ -323,10 +326,10 @@ contentScrolledSignal = { scrollState.value > 0 },
 
         MiuixConfirmDialog(
         show = showLogoutConfirm,
-        title = "退出登录？",
-        message = "将清除本机保存的校园卡会话（Token / 账号）与统一认证会话，账号与其它设置不受影响，下次使用对应功能时需重新登录。",
-        confirmText = "确认退出",
-        dismissText = "取消",
+        title = stringResource(R.string.stg_sign_out_confirm_title),
+        message = stringResource(R.string.stg_sign_out_confirm_message),
+        confirmText = stringResource(R.string.stg_sign_out_confirm_action),
+        dismissText = stringResource(R.string.stg_cancel),
         onConfirm = {
             showLogoutConfirm = false
             CardController.shared(appContext).logout()
@@ -335,7 +338,7 @@ contentScrolledSignal = { scrollState.value > 0 },
             authStore.clearScheduleSession()
             cardLoggedIn = false
             cardAccNum = ""
-            actionFeedback = "已退出登录，本机会话已清除"
+            actionFeedback = context.getString(R.string.stg_signed_out_feedback)
         },
         onDismiss = { showLogoutConfirm = false },
         )

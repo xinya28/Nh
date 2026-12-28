@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.SecureScreenWhenSettled
 import io.github.xinya28.Nh.ui.util.rememberSettledOnPage
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.ui.component.ListLoadingIndicator
 import io.github.xinya28.Nh.ui.component.MiuixSettingsCard
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.RotatingRefreshIcon
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
@@ -120,7 +123,7 @@ fun CampusCardScreen(
                 .padding(bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            MiuixSettingsGroup(title = "校园卡接口") {
+            MiuixSettingsGroup(title = stringResource(R.string.card_api_title)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -128,13 +131,13 @@ fun CampusCardScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "校园卡接口未配置",
+                        text = stringResource(R.string.card_api_not_configured),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "未找到南师大校园卡接口配置，请重新安装应用或清除应用数据后重试。",
+                        text = stringResource(R.string.card_api_not_configured_desc),
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -156,7 +159,7 @@ fun CampusCardScreen(
     ) {
         if (state.loggedIn) {
             item(key = "qr") {
-                MiuixSettingsGroup(title = "校园码") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_campus_code)) {
                     CampusQrSection(controller = controller)
                 }
             }
@@ -164,19 +167,19 @@ fun CampusCardScreen(
                 item(key = "loading") {
                     Column {
                         MiuixSettingsCard {
-                            ListLoadingIndicator(label = "正在加载校园卡信息…")
+                            ListLoadingIndicator(label = stringResource(R.string.card_loading_info))
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
             }
             item(key = "balance") {
-                MiuixSettingsGroup(title = "主钱包余额") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_main_wallet_balance)) {
                     BalanceCard(controller = controller, scope = scope)
                 }
             }
             item(key = "card_info") {
-                MiuixSettingsGroup(title = "卡片信息") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_card_info)) {
                     CardInfoCard(
                         accName = state.accName,
                         studentId = state.studentId,
@@ -186,7 +189,7 @@ fun CampusCardScreen(
                 }
             }
             item(key = "deals") {
-                MiuixSettingsGroup(title = "最近交易") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_recent_transactions)) {
                     DealsCard(deals = state.deals, refreshing = state.refreshing)
                 }
             }
@@ -214,7 +217,7 @@ fun CampusCardScreen(
                 }
             }
             item(key = "session") {
-                MiuixSettingsGroup(title = "登录会话") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_login_session)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -222,10 +225,14 @@ fun CampusCardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val lastUpdatedText = remember(state.lastUpdatedMs) {
+                        val notUpdatedText = stringResource(R.string.card_not_updated)
+                        val lastUpdatedText = remember(state.lastUpdatedMs, notUpdatedText) {
                             state.lastUpdatedMs?.let { ts ->
-                                "最近更新：${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ts))}"
-                            } ?: "尚未更新"
+                                AppStrings.get(
+                                    R.string.card_last_updated,
+                                    SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ts)),
+                                )
+                            } ?: notUpdatedText
                         }
                         Text(
                             text = lastUpdatedText,
@@ -234,7 +241,7 @@ fun CampusCardScreen(
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            text = "退出登录",
+                            text = stringResource(R.string.card_sign_out),
                             onClick = { controller.logout() },
                         )
                     }
@@ -242,7 +249,7 @@ fun CampusCardScreen(
             }
         } else {
             item(key = "auth") {
-                MiuixSettingsGroup(title = "统一身份认证") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_unified_auth)) {
                     UnifiedAuthLoginCard(
                         loading = state.loading,
                         error = state.error,
@@ -252,27 +259,34 @@ fun CampusCardScreen(
                 }
             }
             item(key = "balance_disabled") {
-                MiuixSettingsGroup(title = "主钱包余额") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_main_wallet_balance)) {
                     DisabledSection(
-                        lines = listOf("¥ --.--", "余额与流水来自校园卡服务"),
+                        lines = listOf(
+                            stringResource(R.string.card_amount_placeholder),
+                            stringResource(R.string.card_balance_source),
+                        ),
                     )
                 }
             }
             item(key = "card_disabled") {
-                MiuixSettingsGroup(title = "卡片信息") {
+                MiuixSettingsGroup(title = stringResource(R.string.card_card_info)) {
                     DisabledSection(
-                        lines = listOf("姓名  --", "账号  --", "卡号  --"),
+                        lines = listOf(
+                            stringResource(R.string.card_disabled_name),
+                            stringResource(R.string.card_disabled_account),
+                            stringResource(R.string.card_disabled_card_no),
+                        ),
                     )
                 }
             }
             item(key = "deals_disabled") {
-                MiuixSettingsGroup(title = "最近交易") {
-                    DisabledSection(lines = listOf("暂无交易记录"))
+                MiuixSettingsGroup(title = stringResource(R.string.card_recent_transactions)) {
+                    DisabledSection(lines = listOf(stringResource(R.string.card_no_transactions)))
                 }
             }
             item(key = "tip") {
                 Text(
-                    text = "登录后可查看余额、卡片信息与交易记录；电费查询无需登录，可直接使用。",
+                    text = stringResource(R.string.card_login_tip),
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier
@@ -357,13 +371,13 @@ private fun UnifiedAuthLoginCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "统一身份认证登录",
+            text = stringResource(R.string.card_unified_auth_login_title),
             fontSize = 17.sp,
             fontWeight = FontWeight.Medium,
             color = MiuixTheme.colorScheme.onSurface,
         )
         Text(
-            text = "通过学校统一身份认证登录校园卡服务，本应用不保存统一认证密码。点击后在内嵌页面完成登录，检测到会话（etToken）后自动返回。",
+            text = stringResource(R.string.card_unified_auth_desc),
             fontSize = 13.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -386,10 +400,16 @@ private fun UnifiedAuthLoginCard(
             enabled = !loading,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(text = if (loading) "正在获取校园卡信息…" else "统一认证登录")
+            Text(
+                text = if (loading) {
+                    stringResource(R.string.card_fetching_card_info)
+                } else {
+                    stringResource(R.string.card_unified_auth_sign_in)
+                },
+            )
         }
         Text(
-            text = "登录接口走校园网直连（非 VPN）；若未连接校园网会提示无法直连。",
+            text = stringResource(R.string.card_unified_auth_network_hint),
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -416,7 +436,7 @@ private fun DisabledSection(
             )
         }
         Text(
-            text = "登录后可用",
+            text = stringResource(R.string.card_available_after_sign_in),
             fontSize = 12.sp,
             color = mutedBody,
         )
@@ -442,7 +462,7 @@ private fun BalanceCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "主钱包余额",
+                    text = stringResource(R.string.card_main_wallet_balance),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -470,18 +490,32 @@ private fun BalanceCard(
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
                     label = "refreshLabel",
                 ) { refreshing ->
-                    Text(text = if (refreshing) "刷新中" else "刷新")
+                    Text(
+                        text = if (refreshing) {
+                            stringResource(R.string.card_refreshing)
+                        } else {
+                            stringResource(R.string.card_refresh)
+                        },
+                    )
                 }
             }
         }
         Text(
-            text = if (state.hasWallet) formatMoney(animatedBalance.toDouble()) else "¥ --.--",
+            text = if (state.hasWallet) {
+                formatMoney(animatedBalance.toDouble())
+            } else {
+                stringResource(R.string.card_amount_placeholder)
+            },
             fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
             color = MiuixTheme.colorScheme.onSurface,
         )
         Text(
-            text = if (state.refreshing) "刷新中…" else "余额与流水来自校园卡服务",
+            text = if (state.refreshing) {
+                stringResource(R.string.card_refreshing_status)
+            } else {
+                stringResource(R.string.card_balance_source)
+            },
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -496,11 +530,14 @@ private fun CardInfoCard(
     accNum: String,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        val rows = remember(accName, studentId, cardNum, accNum) {
+        val nameLabel = stringResource(R.string.card_name)
+        val accountLabel = stringResource(R.string.card_account)
+        val cardNoLabel = stringResource(R.string.card_card_no)
+        val rows = remember(accName, studentId, cardNum, accNum, nameLabel, accountLabel, cardNoLabel) {
             listOf(
-                "姓名" to accName.ifBlank { "--" },
-                "账号" to maskStudent(studentId.ifBlank { accNum }),
-                "卡号" to maskCard(cardNum),
+                nameLabel to accName.ifBlank { "--" },
+                accountLabel to maskStudent(studentId.ifBlank { accNum }),
+                cardNoLabel to maskCard(cardNum),
             )
         }
         rows.forEach { (label, value) ->
@@ -519,7 +556,7 @@ private fun DealsCard(deals: List<DealRecord>, refreshing: Boolean) {
     Column(modifier = Modifier.fillMaxWidth()) {
         if (deals.isEmpty()) {
             if (refreshing) {
-                ListLoadingIndicator(label = "正在加载交易记录…")
+                ListLoadingIndicator(label = stringResource(R.string.card_loading_deals))
             } else {
                 AnimatedContent(
                     targetState = refreshing,
@@ -527,7 +564,11 @@ private fun DealsCard(deals: List<DealRecord>, refreshing: Boolean) {
                     label = "dealEmpty",
                 ) { loading ->
                     Text(
-                        text = if (loading) "加载中…" else "暂无交易记录",
+                        text = if (loading) {
+                            stringResource(R.string.card_loading_short)
+                        } else {
+                            stringResource(R.string.card_no_transactions)
+                        },
                         fontSize = 14.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier

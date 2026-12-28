@@ -1,6 +1,8 @@
 package io.github.xinya28.Nh.feature.schedule
 
 import android.content.Context
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -121,31 +123,34 @@ data class ScheduleChange(
 
     /** 官方 App 风格的中文说明文案。 */
     fun noticeText(): String {
-        val name = courseName.ifBlank { "课程" }
+        val name = courseName.ifBlank { AppStrings.get(R.string.sched_course_default_name) }
         return when {
             isSwap -> {
                 val o = origText()
                 val n = newText()
                 when {
-                    o.isNotBlank() && n.isNotBlank() -> "$o 的${name}换到 $n"
-                    o.isNotBlank() -> "$o 的${name}已调整"
-                    n.isNotBlank() -> "${name}调整到 $n"
-                    else -> "${name}有换课安排"
+                    o.isNotBlank() && n.isNotBlank() ->
+                        AppStrings.get(R.string.sched_notice_swap_both, o, name, n)
+                    o.isNotBlank() -> AppStrings.get(R.string.sched_notice_swap_orig_adjusted, o, name)
+                    n.isNotBlank() -> AppStrings.get(R.string.sched_notice_swap_new_only, name, n)
+                    else -> AppStrings.get(R.string.sched_notice_swap_generic, name)
                 }
             }
             isCancel -> {
                 val o = origText()
-                if (o.isNotBlank()) "$o 的${name}停课" else "${name}停课"
+                if (o.isNotBlank()) AppStrings.get(R.string.sched_notice_cancel_with_orig, o, name)
+                else AppStrings.get(R.string.sched_notice_cancel, name)
             }
             isAdd -> {
                 val n = newText()
-                if (n.isNotBlank()) "$n 增加${name}（补课）" else "${name}有补课安排"
+                if (n.isNotBlank()) AppStrings.get(R.string.sched_notice_add_with_new, n, name)
+                else AppStrings.get(R.string.sched_notice_add_generic, name)
             }
             else -> {
                 val o = origText()
                 val n = newText()
-                if (o.isNotBlank() && n.isNotBlank()) "$o 的${name}调整到 $n"
-                else "${name}有课程调整"
+                if (o.isNotBlank() && n.isNotBlank()) AppStrings.get(R.string.sched_notice_change_both, o, name, n)
+                else AppStrings.get(R.string.sched_notice_change_generic, name)
             }
         }
     }
@@ -230,7 +235,16 @@ data class ScheduleUnscheduled(
     }
 }
 
-private val WEEKDAY_NAMES = arrayOf("", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+private val WEEKDAY_NAME_RES = intArrayOf(
+    0,
+    R.string.sched_weekday_full_mon,
+    R.string.sched_weekday_full_tue,
+    R.string.sched_weekday_full_wed,
+    R.string.sched_weekday_full_thu,
+    R.string.sched_weekday_full_fri,
+    R.string.sched_weekday_full_sat,
+    R.string.sched_weekday_full_sun,
+)
 
 /** 周次列表 → 中文文本，如 [16] → "16周"、[4..18] → "4-18周"。 */
 internal fun formatWeeksText(weeks: List<Int>): String {
@@ -250,7 +264,13 @@ internal fun formatWeeksText(weeks: List<Int>): String {
         }
     }
     parts.add(if (start == prev) "$start" else "$start-$prev")
-    return parts.joinToString(",") + "周"
+    if (parts.size == 1 && !parts[0].contains('-')) {
+        return AppStrings.get(R.string.sched_weeks_text_single, sorted.first())
+    }
+    return AppStrings.get(
+        R.string.sched_weeks_text_format,
+        parts.joinToString(AppStrings.get(R.string.sched_weeks_parts_separator)),
+    )
 }
 
 private fun formatSlot(
@@ -263,10 +283,13 @@ private fun formatSlot(
     val parts = ArrayList<String>()
     val w = formatWeeksText(weeks)
     if (w.isNotBlank()) parts.add(w)
-    if (day in 1..7) parts.add(WEEKDAY_NAMES[day])
+    if (day in 1..7) parts.add(AppStrings.get(WEEKDAY_NAME_RES[day]))
     if (start > 0) {
         val e = if (end > start) end else start
-        parts.add(if (e > start) "${start}-${e}节" else "${start}节")
+        parts.add(
+            if (e > start) AppStrings.get(R.string.sched_period_text_range, start, e)
+            else AppStrings.get(R.string.sched_period_text_single, start),
+        )
     }
     if (parts.isEmpty()) return ""
     val base = parts.joinToString(" ")
@@ -302,24 +325,24 @@ const val SCHEDULE_PERIODS = 12
 
 /** 课表数据源文案。 */
 object ScheduleSource {
-    const val STATUS_UNCONFIGURED: String = "课表接口未配置"
-    const val STATUS_CONFIGURED: String = "课表接口已配置"
-    const val STATUS_LOGGED_OUT: String = "登录后可用"
-    const val STATUS_EMPTY: String = "暂无课程数据"
+    val STATUS_UNCONFIGURED: String get() = AppStrings.get(R.string.sched_status_unconfigured)
+    val STATUS_CONFIGURED: String get() = AppStrings.get(R.string.sched_status_configured)
+    val STATUS_LOGGED_OUT: String get() = AppStrings.get(R.string.sched_status_logged_out)
+    val STATUS_EMPTY: String get() = AppStrings.get(R.string.sched_status_empty)
 
-    const val DETAIL_UNCONFIGURED: String =
-        "请先在「设置 → 接口设置」中应用本校接口预设或填写课表接口，再登录统一身份认证。"
+    val DETAIL_UNCONFIGURED: String
+        get() = AppStrings.get(R.string.sched_detail_unconfigured)
 
-    const val DETAIL_LOGGED_OUT: String =
-        "登录后即可在此展示课程；本应用只保存登录会话，不保存账号密码。"
+    val DETAIL_LOGGED_OUT: String
+        get() = AppStrings.get(R.string.sched_detail_logged_out)
 
-    const val DETAIL_EMPTY: String =
-        "当前学期暂无课程数据，可点击右上角刷新重试。"
+    val DETAIL_EMPTY: String
+        get() = AppStrings.get(R.string.sched_detail_empty)
 
-    const val MSG_SESSION_EXPIRED: String =
-        "登录会话已过期，请重新登录统一身份认证"
+    val MSG_SESSION_EXPIRED: String
+        get() = AppStrings.get(R.string.sched_msg_session_expired)
 
-    const val MSG_CONFIRM_LOGIN: String = "统一身份认证会话已保存"
+    val MSG_CONFIRM_LOGIN: String get() = AppStrings.get(R.string.sched_msg_confirm_login)
 }
 
 /**
@@ -475,7 +498,7 @@ object ScheduleParser {
             if (dm <= 0) return@mapNotNull null
             val start = r.optString("KSSJ", "").take(5)
             val end = r.optString("JSSJ", "").take(5)
-            val mc = r.optString("MC", "").ifBlank { "第%02d节".format(dm) }
+            val mc = r.optString("MC", "").ifBlank { AppStrings.get(R.string.sched_period_single, dm) }
             SchedulePeriod(dm, start, end, mc)
         }.sortedBy { it.index }
     }

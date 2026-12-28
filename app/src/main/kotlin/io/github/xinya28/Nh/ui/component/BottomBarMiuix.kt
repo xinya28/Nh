@@ -31,10 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.milletMiuixBlurEffect
 import io.github.xinya28.Nh.ui.theme.LocalFloatingBottomBarStyle
 import kotlinx.coroutines.CoroutineScope
@@ -150,30 +153,35 @@ fun rememberMainPagerState(
 }
 
 enum class BottomBarDestination(
-    val label: String,
     val iconOutline: ImageVector,
     val iconFill: ImageVector,
 ) {
     Home(
-        "主页",
         MiuixIcons.Symbol.Desktop.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.HomeScreen.toImageVector(weight = SymbolWeights.Max),
     ),
     Schedule(
-        "课表",
         MiuixIcons.Symbol.BookCourseSchedule.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.BookCourseSchedule.toImageVector(weight = SymbolWeights.Max),
     ),
     CampusCard(
-        "校园卡",
         MiuixIcons.Symbol.BankCard.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.Wallet.toImageVector(weight = SymbolWeights.Max),
     ),
     Electricity(
-        "电费",
         MiuixIcons.Symbol.Power.toImageVector(weight = SymbolWeights.Regular),
         MiuixIcons.Symbol.Power.toImageVector(weight = SymbolWeights.Max),
     );
+
+    val label: String
+        get() = AppStrings.get(
+            when (this) {
+                Home -> R.string.stg_tab_home
+                Schedule -> R.string.stg_tab_schedule
+                CampusCard -> R.string.stg_tab_campus_card
+                Electricity -> R.string.stg_tab_electricity
+            }
+        )
 
     fun icon(selected: Boolean): ImageVector = if (selected) iconFill else iconOutline
 
@@ -365,8 +373,8 @@ fun MiuixBasicNavigationRail(
         },
         state = state,
         // 上游内置展开/收起按钮的无障碍文案是英文，这里按界面语言覆盖。
-        expandContentDescription = "展开侧栏",
-        collapseContentDescription = "收起侧栏",
+        expandContentDescription = stringResource(R.string.stg_expand_sidebar),
+        collapseContentDescription = stringResource(R.string.stg_collapse_sidebar),
         color = if (blurBackdrop != null) {
             Color.Transparent
         } else if (containerColor == Color.Unspecified) {

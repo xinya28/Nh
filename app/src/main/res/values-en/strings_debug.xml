@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dbg_level_verbose">Verbose</string>
+    <string name="dbg_level_debug">Debug</string>
+    <string name="dbg_level_info">Info</string>
+    <string name="dbg_level_warn">Warning</string>
+    <string name="dbg_level_error">Error</string>
+    <string name="dbg_level_off">Off</string>
+
+    <string name="dbg_title_debug">Debug</string>
+    <string name="dbg_title_diagnostic_logs">Diagnostic logs</string>
+    <string name="dbg_back">Back</string>
+    <string name="dbg_export_failed">Export failed: %1$s</string>
+    <string name="dbg_exported_to">Logs exported to %1$s</string>
+    <string name="dbg_share_subject">NNU Helper diagnostic logs</string>
+    <string name="dbg_share_logs">Share logs</string>
+    <string name="dbg_share_failed">Share failed: %1$s</string>
+    <string name="dbg_warning_sensitive">Logs may contain sensitive information such as your account, device, and network details. Sensitive data is redacted automatically, but please review the content before exporting or sharing. Never post it publicly or send it to untrusted parties.</string>
+    <string name="dbg_section_logs">Logs</string>
+    <string name="dbg_log_level_title">Log level</string>
+    <string name="dbg_log_level_summary">Controls how much detail is written to in-app and file logs (current: %1$s)</string>
+    <string name="dbg_log_level_set">Log level set to “%1$s”</string>
+    <string name="dbg_exporting">Exporting…</string>
+    <string name="dbg_export_logs">Export logs</string>
+    <string name="dbg_export_share_hint">You will be asked to confirm before exporting or sharing. Logs are redacted automatically, but please review them and share with care.</string>
+    <string name="dbg_clear_logs">Clear logs</string>
+    <string name="dbg_logs_cleared">App logs cleared</string>
+    <string name="dbg_refresh_list">Refresh list</string>
+    <string name="dbg_log_count">Total: %1$d log entries</string>
+    <string name="dbg_section_system_info">System info</string>
+    <string name="dbg_info_app_version">App version</string>
+    <string name="dbg_info_device">Device</string>
+    <string name="dbg_info_system">System</string>
+    <string name="dbg_info_log_file">Log file</string>
+    <string name="dbg_info_appearance">Appearance</string>
+    <string name="dbg_appearance_dark">Dark</string>
+    <string name="dbg_appearance_light">Light</string>
+    <string name="dbg_section_recent_logs">Recent logs (%1$d)</string>
+    <string name="dbg_logs_empty">No logs yet. Entries will appear here after you change the log level or use the app.</string>
+    <string name="dbg_confirm_export_title">Export logs?</string>
+    <string name="dbg_confirm_share_title">Share logs?</string>
+    <string name="dbg_confirm_sensitive">Logs may contain sensitive information such as your account, device, and network details (sensitive data is redacted automatically). Make sure the content does not include personal information you do not want to share, and do not post it publicly or send it to untrusted parties.</string>
+    <string name="dbg_cancel">Cancel</string>
+    <string name="dbg_continue_export">Export anyway</string>
+    <string name="dbg_continue_share">Share anyway</string>
+
+    <string name="dbg_export_header">NNU Helper diagnostic logs</string>
+    <string name="dbg_export_generated_at">Generated: %1$s</string>
+    <string name="dbg_export_version">Version: %1$s(%2$d) buildType=%3$s</string>
+    <string name="dbg_export_device">Device: %1$s</string>
+    <string name="dbg_export_appearance">Appearance: %1$s</string>
+    <string name="dbg_export_log_level">Log level: %1$s</string>
+    <string name="dbg_export_log_file">Log file: %1$s</string>
+    <string name="dbg_export_memory_logs">---- Memory logs (last %1$d) ----</string>
+    <string name="dbg_export_file_logs">---- File logs (last 400 lines) ----</string>
+    <string name="dbg_export_location">Downloads/NNUHelper/%1$s</string>
+</resources>

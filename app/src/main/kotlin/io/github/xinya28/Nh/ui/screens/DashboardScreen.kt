@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.BuildConfig
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.electric.ElectricRepository
 import io.github.xinya28.Nh.electric.ElectricStore
 import io.github.xinya28.Nh.feature.auth.AuthConfig
@@ -177,25 +179,28 @@ private fun TodayCourseCard(
 ) {
     val scheduleState = scheduleController.state
     val periodRanges = remember(scheduleState.periods) { parsePeriodRanges(scheduleState.periods) }
+    val scheduleReady = scheduleConfigured && scheduleState.loggedIn && scheduleState.periods.isNotEmpty()
     val currentCourseName by remember(scheduleConfigured, scheduleState, periodRanges) {
         derivedStateOf {
-            when {
-                !scheduleConfigured || !scheduleState.loggedIn -> "--"
-                scheduleState.periods.isEmpty() -> "--"
-                else -> {
-                    val now = Instant.ofEpochMilli(ticker.value)
-                        .atZone(ZoneId.systemDefault())
-                        .toLocalDateTime()
-                    currentCourseAt(scheduleState, periodRanges, now)
-                        ?.let { scheduleState.displayName(it) }
-                        ?: "当前无课"
-                }
+            if (!scheduleConfigured || !scheduleState.loggedIn || scheduleState.periods.isEmpty()) {
+                null
+            } else {
+                val now = Instant.ofEpochMilli(ticker.value)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDateTime()
+                currentCourseAt(scheduleState, periodRanges, now)
+                    ?.let { scheduleState.displayName(it) }
             }
         }
     }
+    val currentCourseText = if (!scheduleReady) {
+        "--"
+    } else {
+        currentCourseName ?: stringResource(R.string.home_no_current_course)
+    }
     DataSummaryCard(
-        title = "今日课程",
-        value = currentCourseName,
+        title = stringResource(R.string.home_today_course),
+        value = currentCourseText,
         onClick = onClick,
         modifier = modifier,
         valueFontSize = 20.sp,
@@ -224,30 +229,50 @@ private fun WaterCodeCard(
     val waterValue = when {
         !waterState.configured -> "--"
         waterCode != null -> formatWaterCode(waterCode)
-        waterState.loading -> "查询中"
-        waterState.needsCardLogin -> "需登录"
-        waterState.needAcquire || waterState.remainTimes == 0 -> "无码"
+        waterState.loading -> stringResource(R.string.home_water_checking)
+        waterState.needsCardLogin -> stringResource(R.string.home_water_need_login)
+        waterState.needAcquire || waterState.remainTimes == 0 -> stringResource(R.string.home_water_no_code)
         else -> "--"
     }
     val waterCardSummary = when {
-        !waterState.configured -> "用水码接口未配置"
-        waterCode != null -> buildString {
-            waterState.usableTimes?.takeIf { it > 0 }?.let { append("可用 $it 次") }
-            val expireText = if (waterExpired) "已过期" else "有效至 ${ElectricStore.formatTime(waterExpireAt ?: 0L)}"
-            if (isNotEmpty()) append(" · ")
-            append(expireText)
+        !waterState.configured -> stringResource(R.string.home_water_not_configured)
+        waterCode != null -> {
+            val expireText = if (waterExpired) {
+                stringResource(R.string.home_water_expired)
+            } else {
+                stringResource(R.string.home_water_valid_until, ElectricStore.formatTime(waterExpireAt ?: 0L))
+            }
+            val usableTimes = waterState.usableTimes?.takeIf { it > 0 }
+            if (usableTimes != null) {
+                stringResource(R.string.home_water_summary_usable, usableTimes, expireText)
+            } else {
+                expireText
+            }
         }
-        waterState.loading -> "正在查询…"
-        waterState.needsCardLogin -> shortErrorText(waterState.error, "请先登录校园卡")
+        waterState.loading -> stringResource(R.string.home_water_querying)
+        waterState.needsCardLogin -> shortErrorText(
+            waterState.error,
+            stringResource(R.string.home_water_sign_in_card),
+        )
         waterState.needAcquire -> shortErrorText(
             waterState.error,
-            if (waterState.remainTimes == 0) "今日获取次数已用完" else "当前没有有效用水码",
+            if (waterState.remainTimes == 0) {
+                stringResource(R.string.home_water_daily_limit)
+            } else {
+                stringResource(R.string.home_water_no_valid_code)
+            },
         )
-        waterState.remainTimes == 0 -> shortErrorText(waterState.error, "今日获取次数已用完")
-        else -> shortErrorText(waterState.error, "尚未获取到用水码")
+        waterState.remainTimes == 0 -> shortErrorText(
+            waterState.error,
+            stringResource(R.string.home_water_daily_limit),
+        )
+        else -> shortErrorText(
+            waterState.error,
+            stringResource(R.string.home_water_not_fetched),
+        )
     }
     DataSummaryCard(
-        title = "用水码",
+        title = stringResource(R.string.home_water_code),
         value = waterValue,
         summary = waterCardSummary,
         onClick = onClick,
@@ -366,31 +391,31 @@ fun DashboardScreen(
         else -> HeroStatus.LoggedOut
     }
     val heroTitle = when (hero) {
-        HeroStatus.NotConfigured -> "未配置"
-        HeroStatus.Expired -> "会话已过期"
-        HeroStatus.LoggedIn -> "已登录"
-        HeroStatus.LoggedOut -> "未登录"
+        HeroStatus.NotConfigured -> stringResource(R.string.home_status_not_configured)
+        HeroStatus.Expired -> stringResource(R.string.home_status_session_expired)
+        HeroStatus.LoggedIn -> stringResource(R.string.home_status_signed_in)
+        HeroStatus.LoggedOut -> stringResource(R.string.home_status_signed_out)
     }
     val heroBadge = when (hero) {
         HeroStatus.LoggedIn -> "NNU"
-        HeroStatus.Expired -> "已过期"
-        HeroStatus.NotConfigured -> "未配置"
-        HeroStatus.LoggedOut -> "未绑定"
+        HeroStatus.Expired -> stringResource(R.string.home_badge_expired)
+        HeroStatus.NotConfigured -> stringResource(R.string.home_status_not_configured)
+        HeroStatus.LoggedOut -> stringResource(R.string.home_badge_unbound)
     }
     val heroSubtitle = when (hero) {
-        HeroStatus.NotConfigured -> "南师大 (NNU) 接口配置缺失"
+        HeroStatus.NotConfigured -> stringResource(R.string.home_subtitle_not_configured)
         HeroStatus.Expired -> if (cardState.loggedIn) {
-            "校园卡会话正常 · 统一身份认证已过期，点击重新登录"
+            stringResource(R.string.home_subtitle_expired_card_ok)
         } else {
-            "统一身份认证已过期 · 点击重新登录"
+            stringResource(R.string.home_subtitle_expired)
         }
-        HeroStatus.LoggedIn -> "统一身份认证 · 会话有效"
-        HeroStatus.LoggedOut -> "点击登录 · 统一身份认证"
+        HeroStatus.LoggedIn -> stringResource(R.string.home_subtitle_logged_in)
+        HeroStatus.LoggedOut -> stringResource(R.string.home_subtitle_logged_out)
     }
     val heroAccount = when {
-        casUser.isNotBlank() -> "账号 $casUser"
-        configured && loggedIn -> "校园服务已连接"
-        else -> "尚未绑定账号"
+        casUser.isNotBlank() -> stringResource(R.string.home_account, casUser)
+        configured && loggedIn -> stringResource(R.string.home_services_connected)
+        else -> stringResource(R.string.home_account_unbound)
     }
 
     val balanceValue = when {
@@ -398,16 +423,22 @@ fun DashboardScreen(
         cardState.hasWallet -> "¥%.2f".format(cardState.balance)
         else -> "--"
     }
+    val selectedRoomLabel = stringResource(R.string.home_electric_selected_room)
     val electricSummary = when {
-        !electricConfigured -> "电费接口未配置"
-        room == null -> "未添加宿舍 · 点击选择"
-        room.kwh == null -> room.displayName.ifBlank { "已选宿舍" } + " · 暂无数据"
-        else -> buildString {
-            append(room.displayName.ifBlank { "已选宿舍" })
-            append(" · 剩余 ")
-            append(ElectricStore.formatKwh(room.kwh))
-            append(" 度")
-            room.updatedAt?.let { append(" · ").append(ElectricStore.formatTime(it)) }
+        !electricConfigured -> stringResource(R.string.home_electric_not_configured)
+        room == null -> stringResource(R.string.home_electric_no_room)
+        room.kwh == null -> stringResource(
+            R.string.home_electric_no_data,
+            room.displayName.ifBlank { selectedRoomLabel },
+        )
+        else -> {
+            val displayName = room.displayName.ifBlank { selectedRoomLabel }
+            val summary = stringResource(
+                R.string.home_electric_remaining,
+                displayName,
+                ElectricStore.formatKwh(room.kwh),
+            )
+            room.updatedAt?.let { summary + " · " + ElectricStore.formatTime(it) } ?: summary
         }
     }
     // 稳定回调引用：避免携带不稳定 lambda 导致卡片无法跳过重组。
@@ -471,7 +502,7 @@ fun DashboardScreen(
             if (!configured) {
                 item(key = "warning") {
                     WarningCard(
-                        message = "南师大 (NNU) 接口尚未配置，点击前往「接口设置」应用南师大预设。",
+                        message = stringResource(R.string.home_warning_not_configured),
                         level = WarningLevel.Notice,
                         onClick = openApi,
                     )
@@ -506,7 +537,7 @@ fun DashboardScreen(
             item(key = "electricity") {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     BasicComponent(
-                        title = "宿舍电费",
+                        title = stringResource(R.string.home_dorm_electricity),
                         summary = electricSummary,
                         startAction = {
                             Icon(
@@ -519,7 +550,7 @@ fun DashboardScreen(
                         onClick = openElectricity,
                     )
                     BasicComponent(
-                        title = "校园卡余额",
+                        title = stringResource(R.string.home_campus_card_balance),
                         summary = balanceValue,
                         startAction = {
                             Icon(
@@ -538,8 +569,12 @@ fun DashboardScreen(
             item(key = "info") {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     BasicComponent(
-                        title = "接口配置",
-                        summary = if (configured) "已配置（NNU）" else "未配置",
+                        title = stringResource(R.string.home_api_config),
+                        summary = if (configured) {
+                            stringResource(R.string.home_api_configured_nnu)
+                        } else {
+                            stringResource(R.string.home_status_not_configured)
+                        },
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Info,
@@ -550,7 +585,7 @@ fun DashboardScreen(
                         },
                     )
                     BasicComponent(
-                        title = "版本",
+                        title = stringResource(R.string.home_version),
                         summary = "NNU Helper ${BuildConfig.VERSION_NAME}",
                         startAction = {
                             Icon(

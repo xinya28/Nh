@@ -1,12 +1,14 @@
 package io.github.xinya28.Nh.feature.auth
 
 import android.content.Context
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.net.DirectHttpClient
 import io.github.xinya28.Nh.net.DirectNetwork
 import io.github.xinya28.Nh.security.WebSessionCleaner
 import io.github.xinya28.Nh.security.getSecretString
 import io.github.xinya28.Nh.security.migrateSecrets
 import io.github.xinya28.Nh.security.putSecretString
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -26,7 +28,7 @@ data class CasIdentity(
  * 本应用不保存统一认证密码，仅保存登录会话（ticket / 账号 / 域 Cookie）。
  */
 object UnifiedAuth {
-    const val MSG_NOT_CONFIGURED = "未找到南师大统一身份认证地址"
+    val MSG_NOT_CONFIGURED: String get() = AppStrings.get(R.string.auth_msg_not_configured)
 
     fun endpoints(context: Context): AuthEndpoints = AuthConfig.resolve(context)
 
@@ -97,7 +99,7 @@ object UnifiedAuth {
             ?: Regex("<user>([^<]+)</user>").find(body)?.groupValues?.getOrNull(1)
         if (!userXml.isNullOrBlank()) return CasIdentity(userXml.trim())
         val failXml = Regex("authenticationFailure[^>]*>([^<]+)<").find(body)?.groupValues?.getOrNull(1)
-        error(failXml?.takeIf { it.isNotBlank() } ?: "票据校验失败，响应无法识别")
+        error(failXml?.takeIf { it.isNotBlank() } ?: AppStrings.get(R.string.auth_error_ticket_invalid))
     }
 }
 

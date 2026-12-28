@@ -1,6 +1,8 @@
 package io.github.xinya28.Nh.feature.water
 
 import io.github.xinya28.Nh.BuildConfig
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 
 import android.util.Base64
 import org.json.JSONObject
@@ -93,20 +95,20 @@ object UwcClient {
      */
     fun parseEnvelope(body: String): JSONObject {
         val outer = runCatching { JSONObject(body) }.getOrElse {
-            throw WaterCodeException.Network("UWC 响应不是合法 JSON")
+            throw WaterCodeException.Network(AppStrings.get(R.string.water_uwc_invalid_json))
         }
         val resultMap = outer.optString("resultMap", "")
         if (resultMap.isBlank()) {
             if (outer.has("code") || outer.has("data")) return outer
-            throw WaterCodeException.Api(-1, "UWC 响应缺少 resultMap")
+            throw WaterCodeException.Api(-1, AppStrings.get(R.string.water_uwc_missing_resultmap))
         }
         val json = try {
             decryptFromBase64(resultMap)
         } catch (e: Exception) {
-            throw WaterCodeException.Network("UWC 响应解密失败", e)
+            throw WaterCodeException.Network(AppStrings.get(R.string.water_uwc_decrypt_failed), e)
         }
         return runCatching { JSONObject(json) }.getOrElse {
-            throw WaterCodeException.Network("UWC 解密结果不是合法 JSON")
+            throw WaterCodeException.Network(AppStrings.get(R.string.water_uwc_decrypted_invalid_json))
         }
     }
 
@@ -118,7 +120,7 @@ object UwcClient {
         val text = d?.toString()?.trim().orEmpty()
         if (text.isEmpty() || text == "null") return JSONObject()
         return runCatching { JSONObject(text) }.getOrElse {
-            throw WaterCodeException.Network("UWC data 不是合法 JSON")
+            throw WaterCodeException.Network(AppStrings.get(R.string.water_uwc_data_invalid_json))
         }
     }
 

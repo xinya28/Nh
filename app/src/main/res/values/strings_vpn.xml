@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- VpnScreen -->
+    <string name="vpn_title">校园 VPN</string>
+    <string name="vpn_back">返回</string>
+    <string name="vpn_authorized_connecting">已获得系统 VPN 授权，正在连接…</string>
+    <string name="vpn_start_service_failed">启动 VPN 服务失败：%1$s</string>
+    <string name="vpn_permission_denied_cancelled">未授予系统 VPN 授权，连接取消</string>
+    <string name="vpn_fetching_captcha">获取图形验证码…</string>
+    <string name="vpn_captcha_decode_failed">图形验证码解码失败，请点击换一张</string>
+    <string name="vpn_enter_captcha_to_login">请输入图形验证码后登录</string>
+    <string name="vpn_fetch_captcha_failed">获取验证码失败：%1$s</string>
+    <string name="vpn_enter_account_password">请输入账号和密码</string>
+    <string name="vpn_enter_captcha">请输入图形验证码</string>
+    <string name="vpn_signing_in_portal">正在登录门户…</string>
+    <string name="vpn_portal_login_success">门户登录成功，可以连接校园 VPN 了</string>
+    <string name="vpn_radius_required">需要二次认证，请输入二次认证密码</string>
+    <string name="vpn_sms_not_supported_suffix">%1$s（短信认证暂未实现）</string>
+    <string name="vpn_login_request_failed">登录请求失败：%1$s</string>
+    <string name="vpn_enter_radius_password">请输入二次认证密码</string>
+    <string name="vpn_submitting_radius">提交二次认证…</string>
+    <string name="vpn_radius_success">二次认证成功，可以连接校园 VPN 了</string>
+    <string name="vpn_radius_failed">二次认证失败：%1$s</string>
+    <string name="vpn_portal_login_required">请先完成门户登录</string>
+    <string name="vpn_fetching_ecagent_token">获取 ECAgent token…</string>
+    <string name="vpn_vpn_permission_prompt">需要系统 VPN 授权，请在弹窗中允许…</string>
+    <string name="vpn_cannot_open_permission_page">无法打开系统授权页：%1$s</string>
+    <string name="vpn_connecting_campus">正在连接校园 VPN…</string>
+    <string name="vpn_fetch_ecagent_failed">获取 ECAgent token 失败：%1$s</string>
+    <string name="vpn_disconnect_requested">已请求断开</string>
+    <string name="vpn_phase_disconnected">未连接</string>
+    <string name="vpn_phase_connecting">连接中…</string>
+    <string name="vpn_phase_connected">已连接</string>
+    <string name="vpn_phase_stopping">断开中…</string>
+    <string name="vpn_phase_error">出错</string>
+    <string name="vpn_section_portal_login">门户登录</string>
+    <string name="vpn_label_account">账号</string>
+    <string name="vpn_label_password_not_saved">密码（不保存）</string>
+    <string name="vpn_label_captcha">图形验证码</string>
+    <string name="vpn_captcha_desc_refresh">图形验证码，点击刷新</string>
+    <string name="vpn_loading">加载中…</string>
+    <string name="vpn_not_loaded">未加载</string>
+    <string name="vpn_captcha_new_code">换一张</string>
+    <string name="vpn_processing">处理中…</string>
+    <string name="vpn_login_portal">登录门户</string>
+    <string name="vpn_section_radius">二次认证</string>
+    <string name="vpn_label_radius_password">二次认证密码（留空沿用登录密码）</string>
+    <string name="vpn_submit_radius">提交二次认证</string>
+    <string name="vpn_section_connection_status">连接状态</string>
+    <string name="vpn_internal_ip_suffix">\" · 内网 IP %1$s\"</string>
+    <string name="vpn_logged_in">已登录</string>
+    <string name="vpn_not_logged_in">未登录</string>
+    <string name="vpn_vpn_warning">连接校园 VPN 会调用系统 VPN 授权，并断开当前正在使用的其它 VPN。</string>
+    <string name="vpn_connection_error">连接错误：%1$s</string>
+    <string name="vpn_disconnect">断开</string>
+    <string name="vpn_connect">连接</string>
+    <string name="vpn_section_server_cert">服务器证书</string>
+    <string name="vpn_cert_fingerprint">证书指纹（SHA-256）</string>
+    <string name="vpn_cert_pinned_on_first">首次连接时自动固定</string>
+    <string name="vpn_reset_cert_trust">重置证书信任</string>
+    <string name="vpn_reset_cert_trust_summary">学校更换服务器证书后重新固定指纹</string>
+    <string name="vpn_section_logs">运行日志</string>
+
+    <!-- CampusVpnService -->
+    <string name="vpn_session_name">NNU Helper 校园 VPN</string>
+    <string name="vpn_notif_channel_desc">校园 VPN 连接状态</string>
+    <string name="vpn_missing_params">参数缺失：token 必须 48 字节且 TWFID 非空（请先登录门户获取）</string>
+    <string name="vpn_connected_ip">已连接 · %1$s</string>
+    <string name="vpn_connect_failed">连接失败：%1$s</string>
+    <string name="vpn_rx_retry_limit">rx 流重试次数超限</string>
+    <string name="vpn_tx_retry_limit">tx 流重试次数超限</string>
+    <string name="vpn_query_ip_bad_reply">query-ip 返回异常: %1$s</string>
+    <string name="vpn_query_ip_reply_too_short">query-ip 回复过短: %1$d</string>
+    <string name="vpn_rx_handshake_bad_reply">rx 握手回复异常: %1$s</string>
+    <string name="vpn_tx_handshake_bad_reply">tx 握手回复异常: %1$s</string>
+    <string name="vpn_establish_null">VpnService.Builder.establish() 返回 null（未获授权或被其它 VPN 占用）</string>
+
+    <!-- L3ipTlsClient -->
+    <string name="vpn_tls_alert_during_handshake">握手阶段收到 Alert: %1$s</string>
+    <string name="vpn_tls_unsupported_cipher_selected">服务器选择的密码套件 0x%1$04x 不是 ECDHE-RSA-AES128-GCM-SHA256</string>
+    <string name="vpn_tls_cert_msg_too_short">Certificate 消息过短</string>
+    <string name="vpn_tls_no_server_cert">服务器未提供证书</string>
+    <string name="vpn_tls_ske_curve_not_supported">SKE curve=0x%1$04x 非 secp256r1</string>
+    <string name="vpn_tls_ske_bad_point">SKE 点格式异常 len=%1$d</string>
+    <string name="vpn_tls_ske_missing_signature">SKE 缺少签名</string>
+    <string name="vpn_tls_ske_bad_sig_length">SKE 签名长度异常</string>
+    <string name="vpn_tls_missing_handshake">握手消息缺失</string>
+    <string name="vpn_tls_ske_missing_params">SKE 参数缺失</string>
+    <string name="vpn_tls_ske_missing_sig">SKE 签名缺失</string>
+    <string name="vpn_tls_ecdh_bad_length">ECDH shared secret 长度=%1$d</string>
+    <string name="vpn_tls_server_finished_failed">服务器 Finished 校验失败</string>
+    <string name="vpn_tls_alert_received">收到 Alert: %1$s</string>
+    <string name="vpn_tls_not_handshaken">TLS 尚未握完</string>
+    <string name="vpn_tls_peer_alert">对端 Alert: %1$s</string>
+    <string name="vpn_cert_fingerprint_mismatch">服务器证书指纹与已信任的不一致（可能存在中间人攻击）；如学校确实更换了 VPN 证书，请到校园 VPN 页重置证书信任</string>
+    <string name="vpn_tls_untrusted_cert">服务器证书不可信</string>
+    <string name="vpn_tls_hostname_mismatch">服务器证书主机名不匹配：%1$s</string>
+    <string name="vpn_tls_ske_unsupported_hash">SKE 不支持的哈希算法 0x%1$02x</string>
+    <string name="vpn_tls_ske_unsupported_scheme">SKE 不支持的签名方案 0x%1$04x</string>
+    <string name="vpn_tls_ske_verify_error">SKE 签名校验异常：%1$s</string>
+    <string name="vpn_tls_ske_verify_failed">SKE 签名校验失败（服务器身份不可信）</string>
+    <string name="vpn_tls_peer_closed">TLS 连接被对端关闭</string>
+
+    <!-- VpnLoginClient -->
+    <string name="vpn_login_fetch_captcha_http">获取图形验证码失败 HTTP %1$d</string>
+    <string name="vpn_login_captcha_empty">图形验证码内容为空</string>
+    <string name="vpn_login_no_twfid_cookie">响应未下发 TWFID cookie</string>
+    <string name="vpn_login_fetch_config_failed">获取登录配置失败 HTTP %1$d: %2$s</string>
+    <string name="vpn_login_psw_config_missing_key">psw_config 缺少 RSA_ENCRYPT_KEY（ErrorCode=%1$s）：%2$s</string>
+    <string name="vpn_login_success_radius">二次认证成功</string>
+    <string name="vpn_login_success">登录成功</string>
+    <string name="vpn_login_need_sms">需要短信验证码（NextService=%1$s）</string>
+    <string name="vpn_login_need_radius">需要二次认证（NextService=%1$s）</string>
+    <string name="vpn_login_failed_with_code">登录失败：%1$s（%2$s）%3$s</string>
+    <string name="vpn_login_failed_http">登录失败 HTTP %1$d：%2$s</string>
+    <string name="vpn_login_not_signed_in">尚未登录（TWFID 为空）</string>
+    <string name="vpn_login_ecagent_no_session">ServerHello SessionId 为空，无法构造 ECAgent token</string>
+    <string name="vpn_err_session_timeout">会话超时</string>
+    <string name="vpn_err_missing_params">缺少参数</string>
+    <string name="vpn_err_bad_credentials">用户名或密码错误</string>
+    <string name="vpn_err_bad_captcha">验证码错误</string>
+    <string name="vpn_err_account_disabled">用户已被禁用/受限</string>
+    <string name="vpn_err_server">服务端错误</string>
+
+    <!-- CampusVpnService 运行日志 -->
+    <string name="vpn_log_disconnect_requested">收到断开请求</string>
+    <string name="vpn_log_duplicate_start">已有连接在运行，忽略重复启动</string>
+    <string name="vpn_log_permission_revoked">系统撤销 VPN 授权，断开连接</string>
+    <string name="vpn_log_protect_failed">protect 失败: %1$s</string>
+    <string name="vpn_log_connecting_query_ip">连接 %1$s:%2$d（query-ip）…</string>
+    <string name="vpn_log_got_internal_ip">获得 VPN 内网 IP：%1$s</string>
+    <string name="vpn_log_tun_up">tun 已建立（MTU=%1$d, DNS=%2$s, 路由=%3$s）</string>
+    <string name="vpn_log_route_all">0.0.0.0/0</string>
+    <string name="vpn_log_route_campus">校内网段</string>
+    <string name="vpn_log_rx_up">rx 流已建立</string>
+    <string name="vpn_log_rx_non_ipv4">rx 收到非 IPv4 数据（%1$dB），忽略</string>
+    <string name="vpn_log_rx_closed">rx 流断开（第 %1$d 次）：%2$s</string>
+    <string name="vpn_log_tx_up">tx 流已建立</string>
+    <string name="vpn_log_tx_closed">tx 流断开（第 %1$d 次）：%2$s</string>
+    <string name="vpn_log_disconnected">已断开</string>
+</resources>

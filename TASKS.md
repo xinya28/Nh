@@ -33,4 +33,5 @@
 - [x] 发布：`.github/workflows/release.yml` + `release-notes.sh`，资产命名 `Nh-<versionName>-<commit短号7>-{release,debug}.apk`，正式含 release+debug，开发分支走 prerelease；发布签名（本地/CI 可选，缺失回退 debug）、版本号 0.3.1（versionCode 3）、release 保留诊断日志导出收尾完成。
 - [x] UI/交互整体移植 XMillet（主题系统与 `ui_*` 迁移、三档底栏与液态玻璃、模糊/菜单材质、取色定制、返回动画与预测性返回、玻璃顶栏与 `TopLayerHost`、OOBE/关于页光效、设置页重写、主题设置页）；删除旧 `ui/components/` 与 `Style*` 薄封装。
 - [x] 仓库脱敏：签名盐值与 UWC 口令移出源码，改由本地 `secrets.properties` 注入 `BuildConfig`；提交信息统一中文。
-- [x] 其他：校园 VPN 页、调试页、启动动画（Nh → NNU Helper）、首页卡片与自动刷新、关于页及子页、GPL-3.0 开源许可与 README。
+- [x] 其他：校园 VPN 页、调试页、首页卡片与自动刷新、关于页及子页、GPL-3.0 开源许可与 README。
+- [x] 多语言：应用内语言切换（跟随系统 \/ 简体中文 \/ English），全应用用户可见文案迁移字符串资源并完成英文翻译（`strings_*.xml`、`raw-en\/api_prompt.txt`）。

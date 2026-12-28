@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +57,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.icons.AppSymbol
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -209,7 +212,7 @@ private fun UnifiedAuthWebViewDialogImpl(
     var status by remember {
         mutableStateOf(
             if (!configured) UnifiedAuth.MSG_NOT_CONFIGURED
-            else "正在加载学校统一身份认证页面…"
+            else AppStrings.get(R.string.auth_status_loading_unified)
         )
     }
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -385,7 +388,7 @@ private fun UnifiedAuthWebViewDialogImpl(
         val cookie = merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
         Log.i(TAG, "schedule cookies ready count=${merged.size}")
         completed = true
-        status = "已获取课表登录会话"
+        status = AppStrings.get(R.string.auth_status_schedule_session_ok)
         onResult(AuthWebResult(cookies = cookie))
     }
 
@@ -405,7 +408,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                 val ep = ls?.optString("Epid").orEmpty()
                 val result = makeWebViewResult(href, token, acc, ep) ?: return@runCatching
                 completed = true
-                status = "已获取校园卡会话"
+                status = AppStrings.get(R.string.auth_status_card_session_ok)
                 onResult(result)
             }
         }
@@ -470,12 +473,12 @@ private fun UnifiedAuthWebViewDialogImpl(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = AppSymbol.Back,
-                            contentDescription = "关闭",
+                            contentDescription = stringResource(R.string.auth_action_close),
                             modifier = Modifier.size(24.dp),
                         )
                     }
                     Text(
-                        text = if (pageTitle.isNotBlank() && pageTitle != "about:blank") pageTitle else "统一身份认证",
+                        text = if (pageTitle.isNotBlank() && pageTitle != "about:blank") pageTitle else stringResource(R.string.auth_title_unified),
                         fontSize = 17.sp,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onSurface,
@@ -491,12 +494,12 @@ private fun UnifiedAuthWebViewDialogImpl(
                     }) {
                         Icon(
                             imageVector = AppSymbol.Refresh,
-                            contentDescription = "刷新",
+                            contentDescription = stringResource(R.string.auth_action_refresh),
                             modifier = Modifier.size(22.dp),
                         )
                     }
                     TextButton(
-                        text = "浏览器",
+                        text = stringResource(R.string.auth_action_browser),
                         onClick = {
                             val u = currentUrl.ifBlank { initialUrl }
                             if (u.isNotBlank()) openInBrowser(context, u)
@@ -592,8 +595,8 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             loading = true
                                             loadError = null
                                             status = when {
-                                                url?.contains("authserver") == true -> "请在页面中完成学校统一身份认证"
-                                                else -> "正在加载…"
+                                                url?.contains("authserver") == true -> AppStrings.get(R.string.auth_status_complete_unified)
+                                                else -> AppStrings.get(R.string.auth_status_loading)
                                             }
                                             Log.i(TAG, "onPageStarted ${sanitizeUrl(url)}")
                                             applyLayoutFix(v)
@@ -634,7 +637,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             if (request.isForMainFrame) {
                                                 val desc = error.description?.toString().orEmpty()
                                                 Log.w(TAG, "onReceivedError ${request.url} $desc")
-                                                showError("页面加载失败：${desc.ifBlank { "网络错误" }}")
+                                                showError(AppStrings.get(R.string.auth_error_load_failed, desc.ifBlank { AppStrings.get(R.string.auth_error_network) }))
                                             }
                                         }
 
@@ -645,7 +648,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                                         ) {
                                             Log.w(TAG, "onReceivedSslError ${error.url} ${error.primaryError}")
                                             handler.cancel()
-                                            showError("证书校验失败，已阻止加载")
+                                            showError(AppStrings.get(R.string.auth_error_ssl))
                                         }
                                     }
 
@@ -737,7 +740,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = status.ifBlank { "正在加载…" },
+                                    text = status.ifBlank { stringResource(R.string.auth_status_loading) },
                                     fontSize = 14.sp,
                                     color = Color(0xFF333333),
                                 )
@@ -762,11 +765,11 @@ private fun UnifiedAuthWebViewDialogImpl(
                                         color = MiuixTheme.colorScheme.onSurface,
                                     )
                                     TextButton(
-                                        text = "重试",
+                                        text = stringResource(R.string.auth_action_retry),
                                         onClick = {
                                             loadError = null
                                             loading = true
-                                            status = "正在重新加载…"
+                                            status = AppStrings.get(R.string.auth_status_reloading)
                                             val wv = webView
                                             if (wv == null) {
                                                 // WebView 尚未创建完成，交给后续重试
@@ -790,7 +793,7 @@ private fun UnifiedAuthWebViewDialogImpl(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = if (mode == AuthWebMode.Card) "已获取校园卡会话，正在登录…" else "已获取课表登录会话…",
+                                text = if (mode == AuthWebMode.Card) stringResource(R.string.auth_status_card_logging_in) else stringResource(R.string.auth_status_schedule_session_ok_dots),
                                 fontSize = 13.sp,
                                 color = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier

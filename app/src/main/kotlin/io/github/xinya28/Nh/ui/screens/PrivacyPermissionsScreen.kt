@@ -37,12 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AnimatedItem
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -75,11 +78,11 @@ private fun grantedPermissionsLocal(context: Context): List<Pair<String, Boolean
             else -> context.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
         }
         val label = when (perm) {
-            Manifest.permission.INTERNET -> "网络访问（INTERNET）"
-            Manifest.permission.ACCESS_NETWORK_STATE -> "读取网络状态（ACCESS_NETWORK_STATE）"
-            Manifest.permission.POST_NOTIFICATIONS -> "发送通知（POST_NOTIFICATIONS）"
-            ShortcutPermission.PERMISSION_INSTALL_SHORTCUT -> "桌面快捷方式（MIUI/HyperOS）"
-            "com.miui.home.launcher.permission.INSTALL_WIDGET" -> "桌面小组件安装（MIUI/HyperOS）"
+            Manifest.permission.INTERNET -> AppStrings.get(R.string.stg_perm_internet)
+            Manifest.permission.ACCESS_NETWORK_STATE -> AppStrings.get(R.string.stg_perm_network_state)
+            Manifest.permission.POST_NOTIFICATIONS -> AppStrings.get(R.string.stg_perm_notifications)
+            ShortcutPermission.PERMISSION_INSTALL_SHORTCUT -> AppStrings.get(R.string.stg_perm_shortcut)
+            "com.miui.home.launcher.permission.INSTALL_WIDGET" -> AppStrings.get(R.string.stg_perm_widget)
             else -> perm.substringAfterLast('.')
         }
         label to granted
@@ -160,13 +163,13 @@ fun PrivacyPermissionsScreen(onBack: () -> Unit) {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "隐私与权限",
+                    title = stringResource(R.string.stg_privacy_permissions),
                     scrollBehavior = scrollBehavior,
 contentScrolledSignal = { scrollState.value > 0 },
                                         navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -186,10 +189,10 @@ contentScrolledSignal = { scrollState.value > 0 },
                 .padding(top = 4.dp, bottom = bottomInset + 28.dp),
         ) {
             AnimatedItem(index = 0) {
-                MiuixSettingsGroup(title = "已声明权限") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_declared_permissions)) {
                     if (permissions.isEmpty()) {
                         Text(
-                            text = "未声明额外权限",
+                            text = stringResource(R.string.stg_no_extra_permissions),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                             modifier = Modifier.padding(16.dp),
@@ -198,7 +201,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                     permissions.forEach { (label, granted) ->
                         BasicComponent(
                             title = label,
-                            summary = if (granted) "已授权" else "未授权",
+                            summary = if (granted) stringResource(R.string.stg_granted) else stringResource(R.string.stg_not_granted),
                             startAction = {
                                 Icon(
                                     imageVector = if (granted) AppSymbol.Check else AppSymbol.Privacy,
@@ -213,7 +216,7 @@ contentScrolledSignal = { scrollState.value > 0 },
             }
 
             AnimatedItem(index = 1) {
-                MiuixSettingsGroup(title = "隐私说明") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_privacy_statement)) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -221,11 +224,11 @@ contentScrolledSignal = { scrollState.value > 0 },
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val lines = listOf(
-                            "• 个人数据仅保存在本机：账号、昵称、课表、校园卡与电费数据均存储在本机应用私有目录，不会上传到任何第三方服务器。",
-                            "• 敏感信息使用 Android Keystore 加密：校园卡 Token、统一认证会话 Cookie 等通过 Keystore AES/GCM 加密后保存，不明文落盘。",
-                            "• 权限仅用于对应功能：网络访问用于查询课表、校园卡与电费；通知权限用于上课、余额与低电量提醒；桌面快捷方式权限用于在桌面显示电费小组件。",
-                            "• 可随时关闭：可在「通知」中关闭通知提醒，或在本页进入系统应用设置撤销已授权限。",
-                            "• 退出登录会清除本机保存的会话与密码，账号与设置不受影响。",
+                            stringResource(R.string.stg_privacy_line_data),
+                            stringResource(R.string.stg_privacy_line_keystore),
+                            stringResource(R.string.stg_privacy_line_permissions),
+                            stringResource(R.string.stg_privacy_line_revoke),
+                            stringResource(R.string.stg_privacy_line_signout),
                         )
                         lines.forEach { line ->
                             Text(
@@ -239,9 +242,9 @@ contentScrolledSignal = { scrollState.value > 0 },
             }
 
             AnimatedItem(index = 2) {
-                MiuixSettingsGroup(title = "系统设置") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_system_settings)) {
                     ArrowPreference(
-                        title = "申请未授予的权限",
+                        title = stringResource(R.string.stg_request_pending_permissions),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Privacy,
@@ -250,11 +253,11 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "向系统申请尚未授予的权限（如通知）",
+                        summary = stringResource(R.string.stg_request_pending_summary),
                         onClick = requestPendingPermissions,
                     )
                     ArrowPreference(
-                        title = "系统应用设置",
+                        title = stringResource(R.string.stg_system_app_settings),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Settings,
@@ -263,7 +266,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "在系统设置中管理本应用的权限",
+                        summary = stringResource(R.string.stg_system_app_settings_summary),
                         onClick = {
                             permissions = grantedPermissionsLocal(context)
                             openAppDetailsSettings()

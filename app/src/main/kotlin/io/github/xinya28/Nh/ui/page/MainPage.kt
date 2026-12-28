@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.xinya28.Nh.AppState
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.component.BottomBarDestination
 import io.github.xinya28.Nh.ui.component.BottomBarMiuix
 import io.github.xinya28.Nh.ui.component.MainPagerState
@@ -239,7 +241,8 @@ fun MainPage(
     }
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     // 设置页宽屏 master-detail：与 XMillet SettingsDualPaneMinWidth 同口径（settings 页为全屏 route，不扣侧栏宽度）。
-    val isSettingsDualPane = themeState.enableWideScreenRail && screenWidth >= SettingsDualPaneMinWidth
+    @Suppress("UNUSED_VARIABLE")
+    val isSettingsDualPane = false
     val settingsMasterWidth = calculateDualPaneMasterWidth(screenWidth)
 
     fun push(route: HomeRoute) {
@@ -386,7 +389,6 @@ fun MainPage(
                                     onOpenPrivacy = { pushSettings(HomeRoute.Privacy) },
                                     onOpenOther = { pushSettings(HomeRoute.Other) },
                                     onOpenAbout = { pushSettings(HomeRoute.About) },
-                                    onOpenDebug = { pushSettings(HomeRoute.Debug) },
                                     onReplayOnboarding = replayFromSettings,
                                 )
                             }
@@ -408,7 +410,7 @@ fun MainPage(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = "从左侧选择设置项",
+                                            text = stringResource(R.string.main_choose_settings_item),
                                             fontSize = 15.sp,
                                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         )
@@ -447,6 +449,7 @@ fun MainPage(
                                                     onOpenApi = { pushSettings(HomeRoute.Api) },
                                                     onOpenVpn = { pushSettings(HomeRoute.Vpn) },
                                                     onReplayOnboarding = replayFromSettings,
+                                                    onOpenDebug = { pushSettings(HomeRoute.Debug) },
                                                 )
                                             }
                                             entry<HomeRoute.About>(swipeDismiss = swipeDismiss) {
@@ -502,7 +505,6 @@ fun MainPage(
                             onOpenPrivacy = { push(HomeRoute.Privacy) },
                             onOpenOther = { push(HomeRoute.Other) },
                             onOpenAbout = { push(HomeRoute.About) },
-                            onOpenDebug = { push(HomeRoute.Debug) },
                             onReplayOnboarding = replayFromSettings,
                         )
                     }
@@ -536,6 +538,7 @@ fun MainPage(
                             popToHome()
                             onReplayOnboarding()
                         },
+                        onOpenDebug = { push(HomeRoute.Debug) },
                     )
                 }
 
@@ -684,7 +687,8 @@ private fun HomeShell(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val boxMaxWidth = maxWidth
-        val showRail = themeState.enableWideScreenRail && boxMaxWidth >= 600.dp
+        @Suppress("UNUSED_VARIABLE")
+        val showRail = false
         val glassRail = themeState.blurMode == BlurMode.Progressive
         val glassRailState = rememberGlassNavigationRailState(initialExpanded = !themeState.glassRailCollapsed)
         val basicRailExpanded = !themeState.basicRailCollapsed
@@ -937,7 +941,7 @@ private fun BoxScope.TopBarOverlay(
         // 顶栏覆盖层与页面共用 liveRailInsetModifier：侧栏展开时整体右让，
         // 标题由 MilletTopAppBar 消费 LocalRailTitleAlpha 淡出，收起态胶囊遮挡由 GlassBars 处理。
         MiuixTabTopBarSlot(
-            page = 2, pagerState = pagerState, title = "校园卡",
+            page = 2, pagerState = pagerState, title = stringResource(R.string.main_top_bar_campus_card),
             pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
             barColor = barColor, scrollBehavior = cardScrollBehavior,
             visiblePagesState = topBarVisiblePages,
@@ -945,7 +949,7 @@ private fun BoxScope.TopBarOverlay(
             onOpenSettings = onOpenSettings, onExpandedHeight = onExpandedHeight,
         )
         MiuixTabTopBarSlot(
-            page = 3, pagerState = pagerState, title = "电费",
+            page = 3, pagerState = pagerState, title = stringResource(R.string.main_top_bar_electricity),
             pageWidthPx = widthPx, backdrop = backdrop, blurActive = blurActive,
             barColor = barColor, scrollBehavior = electricScrollBehavior,
             visiblePagesState = topBarVisiblePages,
@@ -1003,7 +1007,7 @@ private fun MiuixTabTopBarSlot(
                 actions = {
                     BarIconButton(
                         icon = AppSymbol.Settings,
-                        contentDescription = "设置",
+                        contentDescription = stringResource(R.string.main_settings),
                         onClick = onOpenSettings,
                     )
                 },

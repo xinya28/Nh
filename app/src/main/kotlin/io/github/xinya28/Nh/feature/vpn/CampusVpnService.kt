@@ -11,6 +11,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import io.github.xinya28.Nh.MainActivity
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.net.DirectNetwork
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,12 +75,12 @@ class CampusVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                VpnRuntime.log("收到断开请求")
+                VpnRuntime.log(getString(R.string.vpn_log_disconnect_requested))
                 stopTunnel()
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                startForeground(NOTIF_ID, buildNotification("正在连接校园 VPN…"))
+                startForeground(NOTIF_ID, buildNotification(getString(R.string.vpn_connecting_campus)))
                 val host = intent.getStringExtra(EXTRA_HOST) ?: "vpn.nnu.edu.cn"
                 val port = intent.getIntExtra(EXTRA_PORT, 443)
                 val twfid = intent.getStringExtra(EXTRA_TWFID).orEmpty()
@@ -88,11 +89,11 @@ class CampusVpnService : VpnService() {
                 val dns = intent.getStringExtra(EXTRA_DNS) ?: "114.114.114.114"
                 val routeAll = intent.getBooleanExtra(EXTRA_ROUTE_ALL, true)
                 if (token == null || token.size != 48 || twfid.isEmpty()) {
-                    fail("参数缺失：token 必须 48 字节且 TWFID 非空（请先登录门户获取）")
+                    fail(getString(R.string.vpn_missing_params))
                     return START_NOT_STICKY
                 }
                 if (running) {
-                    VpnRuntime.log("已有连接在运行，忽略重复启动")
+                    VpnRuntime.log(getString(R.string.vpn_log_duplicate_start))
                     return START_STICKY
                 }
                 running = true
@@ -108,7 +109,7 @@ class CampusVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        VpnRuntime.log("系统撤销 VPN 授权，断开连接")
+        VpnRuntime.log(getString(R.string.vpn_log_permission_revoked))
         stopTunnel()
         super.onRevoke()
     }
@@ -131,14 +132,14 @@ class CampusVpnService : VpnService() {
     private fun makePreConnect(): (Socket) -> Unit {
         val net = underlyingNetwork()
         return { socket ->
-            runCatching { protect(socket) }.onFailure { VpnRuntime.log("protect 失败: ${it.message}") }
+            runCatching { protect(socket) }.onFailure { VpnRuntime.log(getString(R.string.vpn_log_protect_failed, it.message)) }
             if (net != null) runCatching { net.bindSocket(socket) }
         }
     }
 
     private fun startTunnel(host: String, port: Int, token: ByteArray, mtu: Int, dns: String, routeAll: Boolean) {
         try {
-            VpnRuntime.log("连接 $host:$port（query-ip）…")
+            VpnRuntime.log(getString(R.string.vpn_log_connecting_query_ip, host, port))
             val pre = makePreConnect()
             val q = L3ipTlsClient(host, port, connectTimeoutMs = 10000, readTimeoutMs = 12000, preConnect = pre)
             queryTls = q
@@ -148,16 +149,16 @@ class CampusVpnService : VpnService() {
             q.write(qMsg)
             val reply = q.read()
             if (reply.isEmpty() || reply[0].toInt() != 0x00) {
-                throw IOException("query-ip 返回异常: ${reply.take(16).joinToString("") { "%02x".format(it) }}")
+                throw IOException(getString(R.string.vpn_query_ip_bad_reply, reply.take(16).joinToString("") { "%02x".format(it) }))
             }
-            if (reply.size < 8) throw IOException("query-ip 回复过短: ${reply.size}")
+            if (reply.size < 8) throw IOException(getString(R.string.vpn_query_ip_reply_too_short, reply.size))
             val ip = reply.copyOfRange(4, 8)
             val ipStr = "${ip[0].toInt() and 0xFF}.${ip[1].toInt() and 0xFF}.${ip[2].toInt() and 0xFF}.${ip[3].toInt() and 0xFF}"
             val ipRev = byteArrayOf(ip[3], ip[2], ip[1], ip[0])
-            VpnRuntime.log("获得 VPN 内网 IP：$ipStr")
+            VpnRuntime.log(getString(R.string.vpn_log_got_internal_ip, ipStr))
 
             val builder = Builder()
-                .setSession("NNU Helper 校园 VPN")
+                .setSession(getString(R.string.vpn_session_name))
                 .setMtu(mtu)
                 .addAddress(ipStr, 32)
                 .addDnsServer(dns)
@@ -171,12 +172,19 @@ class CampusVpnService : VpnService() {
                 builder.addRoute("210.29.0.0", 16)
             }
             builder.setBlocking(true)
-            val pfd = builder.establish() ?: throw IOException("VpnService.Builder.establish() 返回 null（未获授权或被其它 VPN 占用）")
+            val pfd = builder.establish() ?: throw IOException(getString(R.string.vpn_establish_null))
             tun = pfd
             VpnRuntime.clientIp.value = ipStr
             VpnRuntime.phase.value = VpnPhase.CONNECTED
-            VpnRuntime.log("tun 已建立（MTU=$mtu, DNS=$dns, 路由=${if (routeAll) "0.0.0.0/0" else "校内网段"}）")
-            updateNotification("已连接 · $ipStr")
+            VpnRuntime.log(
+                getString(
+                    R.string.vpn_log_tun_up,
+                    mtu,
+                    dns,
+                    getString(if (routeAll) R.string.vpn_log_route_all else R.string.vpn_log_route_campus),
+                ),
+            )
+            updateNotification(getString(R.string.vpn_connected_ip, ipStr))
 
             val tunIn = FileInputStream(pfd.fileDescriptor)
             val tunOut = FileOutputStream(pfd.fileDescriptor)
@@ -184,7 +192,7 @@ class CampusVpnService : VpnService() {
             Thread({ txLoop(host, port, token, ipRev, tunIn) }, "campus-vpn-tx").start()
             Thread({ rxLoop(host, port, token, ipRev, tunOut) }, "campus-vpn-rx").start()
         } catch (e: Exception) {
-            fail("连接失败：${e.message}")
+            fail(getString(R.string.vpn_connect_failed, e.message ?: ""))
         }
     }
 
@@ -206,14 +214,14 @@ class CampusVpnService : VpnService() {
                 tls.write(frame(0x06, token, ipRev))
                 val reply = tls.read()
                 if (reply.isEmpty() || reply[0].toInt() != 0x01) {
-                    throw IOException("rx 握手回复异常: ${reply.take(16).joinToString("") { "%02x".format(it) }}")
+                    throw IOException(getString(R.string.vpn_rx_handshake_bad_reply, reply.take(16).joinToString("") { "%02x".format(it) }))
                 }
-                VpnRuntime.log("rx 流已建立")
+                VpnRuntime.log(getString(R.string.vpn_log_rx_up))
                 while (running) {
                     val packet = tls.read()
                     if (packet.isEmpty()) continue
                     if (packet[0].toInt() shr 4 != 4) {
-                        VpnRuntime.log("rx 收到非 IPv4 数据（${packet.size}B），忽略")
+                        VpnRuntime.log(getString(R.string.vpn_log_rx_non_ipv4, packet.size))
                         continue
                     }
                     tunOut.write(packet)
@@ -221,10 +229,10 @@ class CampusVpnService : VpnService() {
             } catch (e: Exception) {
                 if (!running) break
                 attempts++
-                VpnRuntime.log("rx 流断开（第 $attempts 次）：${e.message}")
+                VpnRuntime.log(getString(R.string.vpn_log_rx_closed, attempts, e.message))
                 runCatching { rxTls?.close() }
                 rxTls = null
-                if (attempts >= 5) fail("rx 流重试次数超限")
+                if (attempts >= 5) fail(getString(R.string.vpn_rx_retry_limit))
                 else runCatching { Thread.sleep(1000) }
             }
         }
@@ -240,9 +248,9 @@ class CampusVpnService : VpnService() {
                 tls.write(frame(0x05, token, ipRev))
                 val reply = tls.read()
                 if (reply.isEmpty() || reply[0].toInt() != 0x02) {
-                    throw IOException("tx 握手回复异常: ${reply.take(16).joinToString("") { "%02x".format(it) }}")
+                    throw IOException(getString(R.string.vpn_tx_handshake_bad_reply, reply.take(16).joinToString("") { "%02x".format(it) }))
                 }
-                VpnRuntime.log("tx 流已建立")
+                VpnRuntime.log(getString(R.string.vpn_log_tx_up))
                 val buf = ByteArray(32768)
                 while (running) {
                     val n = tunIn.read(buf)
@@ -251,10 +259,10 @@ class CampusVpnService : VpnService() {
             } catch (e: Exception) {
                 if (!running) break
                 attempts++
-                VpnRuntime.log("tx 流断开（第 $attempts 次）：${e.message}")
+                VpnRuntime.log(getString(R.string.vpn_log_tx_closed, attempts, e.message))
                 runCatching { txTls?.close() }
                 txTls = null
-                if (attempts >= 5) fail("tx 流重试次数超限")
+                if (attempts >= 5) fail(getString(R.string.vpn_tx_retry_limit))
                 else runCatching { Thread.sleep(1000) }
             }
         }
@@ -278,7 +286,7 @@ class CampusVpnService : VpnService() {
         if (!keepError) {
             if (VpnRuntime.phase.value != VpnPhase.ERROR) VpnRuntime.phase.value = VpnPhase.DISCONNECTED
             VpnRuntime.clientIp.value = null
-            if (wasRunning) VpnRuntime.log("已断开")
+            if (wasRunning) VpnRuntime.log(getString(R.string.vpn_log_disconnected))
         }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
@@ -292,8 +300,8 @@ class CampusVpnService : VpnService() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
-            val ch = NotificationChannel(NOTIF_CHANNEL, "校园 VPN", NotificationManager.IMPORTANCE_LOW)
-            ch.description = "校园 VPN 连接状态"
+            val ch = NotificationChannel(NOTIF_CHANNEL, getString(R.string.vpn_title), NotificationManager.IMPORTANCE_LOW)
+            ch.description = getString(R.string.vpn_notif_channel_desc)
             nm.createNotificationChannel(ch)
         }
     }
@@ -305,7 +313,7 @@ class CampusVpnService : VpnService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, NOTIF_CHANNEL)
-            .setContentTitle("校园 VPN")
+            .setContentTitle(getString(R.string.vpn_title))
             .setContentText(text)
             .setSmallIcon(applicationInfo.icon)
             .setContentIntent(pi)

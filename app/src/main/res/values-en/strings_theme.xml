@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Theme settings -->
+    <string name="theme_title">Theme settings</string>
+    <string name="theme_back">Back</string>
+    <string name="theme_nav_and_appearance">Navigation bar &amp; appearance</string>
+    <string name="theme_floating_bar_style_title">Floating bottom bar style</string>
+    <string name="theme_floating_bar_style_summary">Classic / Miuix glass / iOS liquid glass</string>
+    <string name="theme_floating_bar_style_off">Off</string>
+    <string name="theme_floating_bar_style_miuix">Miuix glass</string>
+    <string name="theme_floating_bar_style_ios">iOS liquid glass</string>
+    <string name="theme_blur_title">Background blur</string>
+    <string name="theme_blur_summary">Off / Gaussian blur / Progressive blur</string>
+    <string name="theme_blur_off">Off</string>
+    <string name="theme_blur_gaussian">Gaussian blur</string>
+    <string name="theme_blur_progressive">Progressive blur</string>
+    <string name="theme_popup_material_title">Pop-up menu material</string>
+    <string name="theme_popup_material_summary">Glass menus morph out from the button; solid menus use the classic panel</string>
+    <string name="theme_popup_material_glass">Glass</string>
+    <string name="theme_popup_material_solid">Solid</string>
+    <string name="theme_section_color_dark">Color &amp; dark mode</string>
+    <string name="theme_dark_mode_title">Dark mode</string>
+    <string name="theme_dark_mode_summary">Follow system / Always light / Always dark</string>
+    <string name="theme_dark_mode_follow_system">Follow system</string>
+    <string name="theme_dark_mode_light">Light</string>
+    <string name="theme_dark_mode_dark">Dark</string>
+    <string name="theme_color_customization_title">Color customization</string>
+    <string name="theme_color_customization_summary">Enable wallpaper colors, preset or custom accent colors, and AMOLED black</string>
+    <string name="theme_amoled_title">AMOLED black</string>
+    <string name="theme_amoled_summary">Force page backgrounds to pure black in dark mode</string>
+    <string name="theme_dynamic_color_title">Dynamic color</string>
+    <string name="theme_dynamic_color_summary">Sample colors from the system wallpaper; when off, uses the last manually selected accent color</string>
+    <string name="theme_palette_style_title">Palette style</string>
+    <string name="theme_color_spec_title">Color spec</string>
+    <string name="theme_accent_color_title">Accent color</string>
+    <string name="theme_accent_color_summary">Choose from 16 presets or the HSV color wheel</string>
+    <string name="theme_section_back_gestures">Back &amp; gestures</string>
+    <string name="theme_predictive_back_title">Predictive back</string>
+    <string name="theme_predictive_back_summary">Live back gesture preview on Android 14+</string>
+    <string name="theme_swipe_back_title">Swipe back gesture</string>
+    <string name="theme_swipe_back_summary">Swipe from the left edge to go back on secondary pages</string>
+    <string name="theme_back_animation_title">Back animation</string>
+    <string name="theme_back_animation_summary">Miuix default / None / Scale</string>
+    <string name="theme_back_animation_miuix">Miuix default</string>
+    <string name="theme_back_animation_none">None</string>
+    <string name="theme_back_animation_scale">Scale</string>
+    <string name="theme_back_exit_direction_title">Exit direction</string>
+    <string name="theme_back_exit_direction_summary">Exit direction for the scale back animation</string>
+    <string name="theme_back_exit_direction_follow_gesture">Follow gesture</string>
+    <string name="theme_back_exit_direction_right">Exit right</string>
+    <string name="theme_back_exit_direction_left">Exit left</string>
+
+    <!-- Main shell -->
+    <string name="main_choose_settings_item">Select an item on the left</string>
+    <string name="main_top_bar_campus_card">Campus card</string>
+    <string name="main_top_bar_electricity">Electricity</string>
+    <string name="main_settings">Settings</string>
+
+    <!-- Preset color names -->
+    <string name="color_red">Red</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_deep_purple">Deep purple</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_xiaomi_blue">Xiaomi blue</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_green">Green</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_brown">Brown</string>
+    <string name="color_blue_grey">Blue grey</string>
+    <string name="color_lime">Lime</string>
+    <string name="color_sakura">Sakura pink</string>
+
+    <!-- Electricity widget -->
+    <string name="widget_electric_label">Remaining (kWh)</string>
+    <string name="widget_electric_tap_to_set">Tap to set up</string>
+    <string name="widget_electric_update_failed">Last update failed</string>
+    <string name="widget_electric_updated_at">Updated %1$s</string>
+    <string name="widget_electric_no_data">No electricity data</string>
+    <string name="widget_electric_preview_time">Updated 10-25 10:30</string>
+    <string name="widget_electric_name">Electricity</string>
+</resources>

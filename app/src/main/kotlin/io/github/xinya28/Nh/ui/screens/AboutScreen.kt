@@ -65,12 +65,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
@@ -126,84 +128,86 @@ private data class LicenseSection(
     val projects: List<LicenseProject>,
 )
 
-private val LICENSE_SECTIONS = listOf(
+private val LICENSE_SECTIONS: List<LicenseSection>
+    get() = listOf(
     LicenseSection(
         id = "ui",
-        title = "界面与基础开发库",
+        title = AppStrings.get(R.string.stg_about_sec_ui),
         projects = listOf(
             LicenseProject(
                 name = "Miuix",
                 license = "Apache-2.0",
                 author = "yukonga (compose-miuix-ui)",
-                description = "小米 HyperOS 风格的 Compose Multiplatform UI 组件库",
+                description = AppStrings.get(R.string.stg_lic_miuix_desc),
                 url = "https://github.com/compose-miuix-ui/miuix",
             ),
             LicenseProject(
                 name = "AndroidX & Jetpack Compose",
                 license = "Apache-2.0",
                 author = "Google LLC",
-                description = "官方声明式 UI 工具包与系统扩展库",
+                description = AppStrings.get(R.string.stg_lic_androidx_desc),
                 url = "https://github.com/androidx/androidx",
             ),
             LicenseProject(
                 name = "Kotlin",
                 license = "Apache-2.0",
                 author = "JetBrains",
-                description = "主体开发语言及协程基础设施",
+                description = AppStrings.get(R.string.stg_lic_kotlin_desc),
                 url = "https://github.com/JetBrains/kotlin",
             ),
             LicenseProject(
                 name = "ZXing Core",
                 license = "Apache-2.0",
                 author = "ZXing",
-                description = "二维码生成（校园码）",
+                description = AppStrings.get(R.string.stg_lic_zxing_desc),
                 url = "https://github.com/zxing/zxing",
             ),
             LicenseProject(
                 name = "Roboto Flex",
                 license = "OFL-1.1",
                 author = "Google",
-                description = "应用图标字形来源",
+                description = AppStrings.get(R.string.stg_lic_roboto_desc),
                 url = "https://github.com/googlefonts/roboto-flex",
             ),
         ),
     ),
     LicenseSection(
         id = "reference",
-        title = "参考项目",
+        title = AppStrings.get(R.string.stg_about_sec_reference),
         projects = listOf(
             LicenseProject(
                 name = "XMillet",
                 license = "GPL-3.0",
                 author = "univers629",
-                description = "界面布局与 Miuix 组件参考",
+                description = AppStrings.get(R.string.stg_lic_xmillet_desc),
                 url = "https://github.com/univers629/XMillet",
             ),
             LicenseProject(
                 name = "njnu-app-api",
                 license = "GPL-3.0",
                 author = "xinya28",
-                description = "南师大 App 接口调研与脱敏接口资料",
+                description = AppStrings.get(R.string.stg_lic_njnu_desc),
                 url = API_REPO_URL,
             ),
             LicenseProject(
-                name = "Nexio 课程表",
+                name = AppStrings.get(R.string.stg_lic_nexio_name),
                 license = "AGPL-3.0",
                 author = "HaoZai000",
-                description = "课表页周视图与课程卡片样式参考",
+                description = AppStrings.get(R.string.stg_lic_nexio_desc),
                 url = "https://github.com/HaoZai000/NexioSchedule",
             ),
         ),
     ),
 )
 
-private val PRIVACY_ITEMS = listOf(
-    "所有个人数据（账号、课表、电费房间等）仅保存在本机应用私有目录。",
-    "登录凭据使用 Android Keystore 加密存储，不保存明文、不上传第三方。",
-    "不保存统一认证密码，登录在系统/学校页面完成。",
-    "网络、网络状态权限仅用于访问学校官方接口；通知权限仅用于提醒。",
-    "权限可随时在系统设置中关闭，不影响其它功能使用。",
-)
+private val PRIVACY_ITEMS: List<String>
+    get() = listOf(
+        AppStrings.get(R.string.stg_privacy_item_data),
+        AppStrings.get(R.string.stg_privacy_item_keystore),
+        AppStrings.get(R.string.stg_privacy_item_password),
+        AppStrings.get(R.string.stg_privacy_item_permissions),
+        AppStrings.get(R.string.stg_privacy_item_revoke),
+    )
 
 /** 关于页入场：按起始比例错峰淡入并轻微上移；只在 graphicsLayer 绘制阶段读取 enter 值。 */
 private fun Modifier.aboutReveal(enter: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, startFraction: Float): Modifier =
@@ -347,7 +351,7 @@ private fun AboutMainPage(
             // 不再额外乘一层「滚动进度」，否则头部收起期间会把实底带乘没，只剩一层很淡的高斯雾。
             BlurredBar(barBackdrop, blurActive = barBackdrop != null && scrollProgress >= 1f) {
                 MilletSmallTopAppBar(
-                    title = "关于",
+                    title = stringResource(R.string.stg_about),
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { lazyListState.canScrollBackward },
                     color = when {
@@ -359,7 +363,7 @@ private fun AboutMainPage(
                     navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -553,7 +557,7 @@ private fun AboutMainPage(
                 // 系统与环境卡片
                 item {
                     Column(modifier = Modifier.fillMaxWidth().aboutReveal(enter, 0.18f)) {
-                    SmallTitle(text = "系统与环境")
+                    SmallTitle(text = stringResource(R.string.stg_system_environment))
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -571,7 +575,7 @@ private fun AboutMainPage(
                                     tint = colorScheme.onSurface,
                                 )
                             },
-                            title = "设备型号",
+                            title = stringResource(R.string.stg_device_model),
                             summary = deviceModel,
                         )
                         BasicComponent(
@@ -585,7 +589,7 @@ private fun AboutMainPage(
                                     tint = colorScheme.onSurface,
                                 )
                             },
-                            title = "Android 版本",
+                            title = stringResource(R.string.stg_android_version),
                             summary = androidVersion,
                         )
                         BasicComponent(
@@ -599,7 +603,7 @@ private fun AboutMainPage(
                                     tint = colorScheme.onSurface,
                                 )
                             },
-                            title = "OS 版本",
+                            title = stringResource(R.string.stg_os_version),
                             summary = osVersion,
                         )
                     }
@@ -609,7 +613,7 @@ private fun AboutMainPage(
                 // 核心功能子页入口
                 item {
                     Column(modifier = Modifier.fillMaxWidth().aboutReveal(enter, 0.32f)) {
-                    SmallTitle(text = "内容与许可")
+                    SmallTitle(text = stringResource(R.string.stg_content_licenses))
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -627,8 +631,8 @@ private fun AboutMainPage(
                                     tint = colorScheme.onSurface,
                                 )
                             },
-                            title = "开源代码许可",
-                            summary = "GPL-3.0-only · 第三方组件许可",
+                            title = stringResource(R.string.stg_open_source_licenses),
+                            summary = stringResource(R.string.stg_licenses_summary),
                             onClick = onOpenLicenses,
                         )
                         ArrowPreference(
@@ -642,7 +646,7 @@ private fun AboutMainPage(
                                     tint = colorScheme.onSurface,
                                 )
                             },
-                            title = "开源地址",
+                            title = stringResource(R.string.stg_open_source_address),
                             summary = REPO_URL,
                             onClick = onOpenRepo,
                         )
@@ -657,8 +661,8 @@ private fun AboutMainPage(
                                     tint = colorScheme.onSurface,
                                 )
                             },
-                            title = "隐私说明",
-                            summary = "数据仅保存在本机 · 不保存统一认证密码",
+                            title = stringResource(R.string.stg_privacy_statement),
+                            summary = stringResource(R.string.stg_about_privacy_summary),
                             onClick = onOpenPrivacy,
                         )
                     }
@@ -706,13 +710,13 @@ internal fun AboutLicensesPage(
         topBar = {
             BlurredBar(backdrop, blurActive = backdrop != null) {
                 MilletSmallTopAppBar(
-                    title = "开源代码许可",
+                    title = stringResource(R.string.stg_open_source_licenses),
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { licensesListState.canScrollBackward },
                     navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -754,8 +758,8 @@ internal fun AboutLicensesPage(
                                 tint = colorScheme.onSurface,
                             )
                         },
-                        title = "开源许可",
-                        summary = "本项目以 GNU General Public License v3.0 only（GPL-3.0-only）开源，完整条款见仓库 LICENSE。下列第三方依赖与参考项目各自保留其许可，点击卡片可跳转项目主页。"
+                        title = stringResource(R.string.stg_license_title),
+                        summary = stringResource(R.string.stg_licenses_intro)
                     )
                 }
             }
@@ -805,7 +809,7 @@ internal fun AboutLicensesPage(
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "维护者：${project.author}",
+                                text = stringResource(R.string.stg_maintainer, project.author),
                                 fontSize = 12.5.sp,
                                 color = colorScheme.onSurfaceVariantSummary
                             )
@@ -850,13 +854,13 @@ internal fun AboutRepoPage(
         topBar = {
             BlurredBar(backdrop, blurActive = backdrop != null) {
                 MilletSmallTopAppBar(
-                    title = "开源地址",
+                    title = stringResource(R.string.stg_open_source_address),
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { repoListState.canScrollBackward },
                     navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -894,7 +898,7 @@ internal fun AboutRepoPage(
                     pressFeedbackType = PressFeedbackType.Sink,
                 ) {
                     ArrowPreference(
-                        title = "NNU Helper 源代码仓库",
+                        title = stringResource(R.string.stg_repo_item_title),
                         summary = repoUrl,
                         startAction = {
                             Icon(
@@ -912,7 +916,7 @@ internal fun AboutRepoPage(
             }
 
             item {
-                SmallTitle(text = "项目概览")
+                SmallTitle(text = stringResource(R.string.stg_project_overview))
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -920,19 +924,19 @@ internal fun AboutRepoPage(
                         .padding(bottom = 12.dp)
                 ) {
                     BasicComponent(
-                        title = "开源协议",
-                        summary = "GNU General Public License v3.0 only（GPL-3.0-only）"
+                        title = stringResource(R.string.stg_open_source_license),
+                        summary = stringResource(R.string.stg_license_value)
                     )
                     BasicComponent(
-                        title = "核心技术栈",
+                        title = stringResource(R.string.stg_core_tech),
                         summary = "Kotlin · Jetpack Compose · Miuix"
                     )
                     BasicComponent(
-                        title = "开发理念",
-                        summary = "面向南京师范大学的校园助手：课表、校园卡与宿舍电费查询，数据仅保存在本机。"
+                        title = stringResource(R.string.stg_dev_philosophy),
+                        summary = stringResource(R.string.stg_dev_philosophy_summary)
                     )
                     BasicComponent(
-                        title = "相关仓库",
+                        title = stringResource(R.string.stg_related_repos),
                         summary = "njnu-app-api · $API_REPO_URL"
                     )
                 }
@@ -957,13 +961,13 @@ internal fun AboutPrivacyPage(
         topBar = {
             BlurredBar(backdrop, blurActive = backdrop != null) {
                 MilletSmallTopAppBar(
-                    title = "隐私说明",
+                    title = stringResource(R.string.stg_privacy_statement),
                     scrollBehavior = topAppBarScrollBehavior,
                     contentScrolledSignal = { privacyListState.canScrollBackward },
                     navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -989,7 +993,7 @@ internal fun AboutPrivacyPage(
             overscrollEffect = null,
         ) {
             item {
-                SmallTitle(text = "数据与权限")
+                SmallTitle(text = stringResource(R.string.stg_data_permissions))
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1032,6 +1036,6 @@ private fun openUrlInBrowser(context: Context, url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         context.startActivity(intent)
     }.onFailure {
-        Toast.makeText(context, "无法打开浏览器：${it.message.orEmpty()}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, AppStrings.get(R.string.stg_cannot_open_browser, it.message.orEmpty()), Toast.LENGTH_SHORT).show()
     }
 }

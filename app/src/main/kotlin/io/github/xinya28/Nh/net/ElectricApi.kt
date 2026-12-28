@@ -1,6 +1,8 @@
 package io.github.xinya28.Nh.net
 
 import android.content.Context
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import io.github.xinya28.Nh.feature.config.ResolvedConfig
@@ -32,7 +34,8 @@ class ElectricApiException(message: String, cause: Throwable? = null) : Exceptio
  */
 object ElectricApi {
 
-    const val NOT_CONFIGURED_MESSAGE = "电费接口未配置"
+    val NOT_CONFIGURED_MESSAGE: String
+        get() = AppStrings.get(R.string.elec_api_not_configured)
 
     fun isConfigured(context: Context): Boolean =
         ApiConfigStore.isFeatureConfigured(context, ApiFeature.ELECTRICITY)
@@ -107,7 +110,7 @@ object ElectricApi {
         )
         val data = postJson(context, cfg, cfg.electric.balancePath, payload)
         val raw = data.optJSONObject("data")?.optString("usedAmp")?.trim().orEmpty()
-        parseKwh(raw) ?: throw ElectricApiException("接口未返回有效电量（usedAmp=$raw）")
+        parseKwh(raw) ?: throw ElectricApiException(context.getString(R.string.elec_api_no_valid_kwh, raw))
     }
 
     fun parseKwh(raw: String): Double? = raw.trim().toDoubleOrNull()
@@ -131,28 +134,31 @@ object ElectricApi {
         } catch (e: DirectNetworkException) {
             throw ElectricApiException(
                 when (e.error) {
-                    DirectNetworkError.NO_DIRECT_NETWORK -> "没有可用的非 VPN 网络（请连接校园网或关闭 VPN 锁定）"
-                    DirectNetworkError.TIMEOUT -> "等待非 VPN 网络超时"
-                    DirectNetworkError.IO -> "网络连接失败：${e.message}"
+                    DirectNetworkError.NO_DIRECT_NETWORK -> context.getString(R.string.elec_net_no_direct)
+                    DirectNetworkError.TIMEOUT -> context.getString(R.string.elec_net_timeout_short)
+                    DirectNetworkError.IO -> context.getString(R.string.elec_net_connect_failed, e.message.orEmpty())
                 }, e
             )
         }
         val resp = try {
             client.postJson(joinUrl(cfg.electric.baseUrl, path), payload)
         } catch (e: DirectNetworkException) {
-            throw ElectricApiException("直连校园网失败：${e.message}", e)
+            throw ElectricApiException(context.getString(R.string.elec_direct_campus_failed, e.message.orEmpty()), e)
         }
         if (resp.code !in 200..299) {
-            throw ElectricApiException("服务器返回 HTTP ${resp.code}")
+            throw ElectricApiException(context.getString(R.string.elec_http_error, resp.code))
         }
         val json = try {
             JSONObject(resp.body)
         } catch (e: Exception) {
-            throw ElectricApiException("响应解析失败", e)
+            throw ElectricApiException(context.getString(R.string.elec_response_parse_failed), e)
         }
         val code = json.optString("code")
         if (code != "1") {
-            throw ElectricApiException(json.optString("msg").takeIf { it.isNotBlank() && it != "null" } ?: "查询失败（code=$code）")
+            throw ElectricApiException(
+                json.optString("msg").takeIf { it.isNotBlank() && it != "null" }
+                    ?: context.getString(R.string.elec_query_failed_code, code)
+            )
         }
         return json
     }

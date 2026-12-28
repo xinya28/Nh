@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 公寓 / 区域名称 -->
+    <string name="elec_campus_xianlin">仙林学生公寓</string>
+    <string name="elec_campus_suiyuan">随园学生公寓</string>
+    <string name="elec_area_east">东区</string>
+    <string name="elec_area_west">西区</string>
+    <string name="elec_area_south">南区</string>
+    <string name="elec_area_north">北区</string>
+    <string name="elec_area_new_north">新北区</string>
+    <string name="elec_area_phd">博士楼区</string>
+    <string name="elec_area_young_faculty">青教公寓</string>
+    <string name="elec_area_jingshi">敬师楼</string>
+    <string name="elec_area_dorm_1">一舍</string>
+    <string name="elec_area_dorm_2">二舍</string>
+    <string name="elec_area_dorm_3">三舍</string>
+    <string name="elec_area_dorm_4">四舍</string>
+    <string name="elec_area_dorm_5">五舍</string>
+    <string name="elec_area_dorm_6">六舍</string>
+    <string name="elec_area_dorm_7">七舍</string>
+    <string name="elec_area_dorm_8">八舍</string>
+    <string name="elec_area_dorm_10">十舍</string>
+    <string name="elec_area_dorm_11">十一舍</string>
+    <string name="elec_area_dorm_12">十二舍</string>
+    <string name="elec_area_dorm_13">十三舍</string>
+    <string name="elec_area_dorm_14">十四舍</string>
+
+    <!-- 接口与网络错误 -->
+    <string name="elec_api_not_configured">电费接口未配置</string>
+    <string name="elec_api_not_configured_desc">未找到南师大电费接口配置，请重新安装应用或清除应用数据后重试。</string>
+    <string name="elec_api_no_valid_kwh">接口未返回有效电量（usedAmp=%1$s）</string>
+    <string name="elec_net_no_direct">没有可用的非 VPN 网络（请连接校园网或关闭 VPN 锁定）</string>
+    <string name="elec_net_timeout_short">等待非 VPN 网络超时</string>
+    <string name="elec_net_connect_failed">网络连接失败：%1$s</string>
+    <string name="elec_direct_campus_failed">直连校园网失败：%1$s</string>
+    <string name="elec_http_error">服务器返回 HTTP %1$d</string>
+    <string name="elec_response_parse_failed">响应解析失败</string>
+    <string name="elec_query_failed_code">查询失败（code=%1$s）</string>
+    <string name="elec_direct_wait_timeout">等待非 VPN 网络超时（%1$dms）</string>
+    <string name="elec_direct_no_network">没有可用的非 VPN 网络（可能处于 VPN 锁定／仅 VPN 可用状态）</string>
+    <string name="elec_request_failed">请求失败 %1$s</string>
+    <string name="elec_too_many_redirects">重定向次数过多（&gt; %1$d）</string>
+
+    <!-- 通用状态 -->
+    <string name="elec_query_failed">查询失败</string>
+    <string name="elec_unknown_error">未知错误</string>
+    <string name="elec_load_failed">加载失败</string>
+    <string name="elec_load_failed_reason">加载失败：%1$s</string>
+    <string name="elec_retry">重试</string>
+    <string name="elec_room_added_querying">已添加 %1$s，正在查询电量…</string>
+    <string name="elec_query_failed_reason">查询失败：%1$s</string>
+    <string name="elec_add_room_first">请先添加宿舍</string>
+    <string name="elec_updated">已更新</string>
+    <string name="elec_partial_refresh_failed">部分宿舍刷新失败，已保留旧数据</string>
+    <string name="elec_l1_node_missing">接口未返回「%1$s」对应节点</string>
+    <string name="elec_api_title">电费接口</string>
+
+    <!-- 主页面 -->
+    <string name="elec_current_room">当前宿舍</string>
+    <string name="elec_remaining_balance">剩余电量</string>
+    <string name="elec_no_room_bound">尚未绑定宿舍房间</string>
+    <string name="elec_add_room">添加宿舍</string>
+    <string name="elec_add_switch">添加 / 切换</string>
+    <string name="elec_unit_kwh">" 度"</string>
+    <string name="elec_select_room_hint">点击「添加宿舍」按公寓→区/宿舍楼→宿舍楼/层→宿舍号选择</string>
+    <string name="elec_updated_at">更新于 %1$s</string>
+    <string name="elec_no_data">暂无数据</string>
+    <string name="elec_last_refresh_failed">上次刷新失败：%1$s（已保留旧数据）</string>
+    <string name="elec_refreshing">刷新中…</string>
+    <string name="elec_refresh">刷新</string>
+    <string name="elec_my_rooms">我的宿舍</string>
+    <string name="elec_remaining_kwh">剩余 %1$s 度</string>
+    <string name="elec_currently_selected">当前选中</string>
+    <string name="elec_delete">删除</string>
+    <string name="elec_widget_group">桌面小组件</string>
+    <string name="elec_widget_desc">在桌面显示当前宿舍剩余电量，支持多尺寸缩放、点击刷新与低电量变色。</string>
+    <string name="elec_add_to_home">添加到桌面</string>
+    <string name="elec_widget_unsupported">当前桌面不支持直接添加，请长按桌面空白处 → 添加小部件 → 搜索「电费」</string>
+    <string name="elec_widget_requested">已请求添加到桌面；如未弹出确认，请长按桌面空白处 → 添加小部件 → 选择「电费」</string>
+    <string name="elec_widget_manual">请在桌面长按空白处 → 添加小部件 → 找到「电费」</string>
+
+    <!-- 选择宿舍页面 -->
+    <string name="elec_picker_title">选择宿舍</string>
+    <string name="elec_back">返回</string>
+    <string name="elec_campus_group">公寓</string>
+    <string name="elec_select_campus">请选择公寓</string>
+    <string name="elec_level_area">区</string>
+    <string name="elec_level_building">宿舍楼</string>
+    <string name="elec_level_unit">单元</string>
+    <string name="elec_level_floor">层</string>
+    <string name="elec_room_number">宿舍号</string>
+    <string name="elec_dorm">宿舍</string>
+    <string name="elec_no_areas">暂无可选区</string>
+    <string name="elec_no_buildings">暂无可选宿舍楼</string>
+    <string name="elec_select_area">请选择区</string>
+    <string name="elec_select_building">请选择宿舍楼</string>
+    <string name="elec_room_selection">宿舍选择</string>
+    <string name="elec_room_chosen_reselect">已选宿舍号，可重新选择</string>
+    <string name="elec_tap_to_reselect">点击可重新选择</string>
+    <string name="elec_select">请选择</string>
+    <string name="elec_loading_options">正在加载选项…</string>
+    <string name="elec_load_failed_retry">加载失败，请重试</string>
+    <string name="elec_no_options">暂无可选项</string>
+    <string name="elec_no_options_hint">这里没有可选项，请重新选择上级</string>
+    <string name="elec_selected_room">已选宿舍</string>
+    <string name="elec_incomplete_selection">尚未选定完整宿舍</string>
+    <string name="elec_select_path_hint">请依次选择公寓、区/宿舍楼并逐级选择到最终宿舍号</string>
+    <string name="elec_current_progress">当前进度：%1$s</string>
+    <string name="elec_room_already_saved">该宿舍已保存，点击下方按钮将切换并重新查询电量</string>
+    <string name="elec_save_and_query_hint">点击下方按钮保存该宿舍并查询电量</string>
+    <string name="elec_add_and_query">添加并查询电量</string>
+</resources>

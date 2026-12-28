@@ -30,9 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AnimatedExpand
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.AnimatedItem
 import io.github.xinya28.Nh.ui.util.AnimatedNotice
 import io.github.xinya28.Nh.ui.util.BlurredBar
@@ -79,15 +82,15 @@ private fun clearDirLocal(dir: java.io.File?) {
 private fun requestPinElectricWidgetLocal(context: Context): String = try {
     val mgr = AppWidgetManager.getInstance(context)
     if (!mgr.isRequestPinAppWidgetSupported) {
-        "当前桌面不支持直接添加，请长按桌面空白处 → 添加小部件 → 搜索「电费」"
+        AppStrings.get(R.string.stg_widget_unsupported)
     } else {
         val provider = ComponentName(context, ElectricWidgetProvider::class.java)
         val ok = mgr.requestPinAppWidget(provider, null, null)
-        if (ok) "已请求添加到桌面；如未弹出确认，请长按桌面空白处 → 添加小部件 → 选择「电费」"
-        else "请在桌面长按空白处 → 添加小部件 → 找到「电费」"
+        if (ok) AppStrings.get(R.string.stg_widget_requested)
+        else AppStrings.get(R.string.stg_widget_manual)
     }
 } catch (e: Exception) {
-    "请在桌面长按空白处 → 添加小部件 → 找到「电费」"
+    AppStrings.get(R.string.stg_widget_manual)
 }
 
 /** 其他设置二级页：接口、校园 VPN、电费小组件、存储与启动引导。 */
@@ -97,6 +100,7 @@ fun OtherSettingsScreen(
     onOpenApi: () -> Unit,
     onOpenVpn: () -> Unit,
     onReplayOnboarding: () -> Unit,
+    onOpenDebug: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var widgetHint by remember { mutableStateOf<String?>(null) }
@@ -126,13 +130,13 @@ fun OtherSettingsScreen(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "其他",
+                    title = stringResource(R.string.stg_others),
                     scrollBehavior = scrollBehavior,
 contentScrolledSignal = { scrollState.value > 0 },
                                         navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -153,9 +157,9 @@ contentScrolledSignal = { scrollState.value > 0 },
         ) {
             // ---------- 接口与网络 ----------
             AnimatedItem(index = 0) {
-                MiuixSettingsGroup(title = "接口与网络") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_api_network)) {
                     ArrowPreference(
-                        title = "接口设置",
+                        title = stringResource(R.string.stg_api_settings),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Settings,
@@ -164,11 +168,11 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "全局 / 电费 / 校园卡 / 课表接口配置与导入导出",
+                        summary = stringResource(R.string.stg_api_settings_summary),
                         onClick = onOpenApi,
                     )
                     ArrowPreference(
-                        title = "校园 VPN",
+                        title = stringResource(R.string.stg_campus_vpn),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Privacy,
@@ -177,7 +181,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "门户登录与加密隧道连接",
+                        summary = stringResource(R.string.stg_campus_vpn_summary),
                         onClick = onOpenVpn,
                     )
                 }
@@ -185,9 +189,9 @@ contentScrolledSignal = { scrollState.value > 0 },
 
             // ---------- 小组件 ----------
             AnimatedItem(index = 1) {
-                MiuixSettingsGroup(title = "小组件") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_widgets_section)) {
                     ArrowPreference(
-                        title = "添加电费小组件到桌面",
+                        title = stringResource(R.string.stg_widget_add),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Electricity,
@@ -196,7 +200,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "在桌面显示宿舍剩余电量，支持点击刷新与低电量变色",
+                        summary = stringResource(R.string.stg_widget_add_summary),
                         onClick = { widgetHint = requestPinElectricWidgetLocal(context) },
                     )
                     AnimatedNotice(visible = widgetHint != null) {
@@ -208,7 +212,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                         )
                     }
                     ArrowPreference(
-                        title = "小组件使用说明",
+                        title = stringResource(R.string.stg_widget_help),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Info,
@@ -217,15 +221,12 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = if (showWidgetHelp) "点击收起" else "点击查看添加方法与说明",
+                        summary = if (showWidgetHelp) stringResource(R.string.stg_widget_help_collapse) else stringResource(R.string.stg_widget_help_expand),
                         onClick = { showWidgetHelp = !showWidgetHelp },
                     )
                     AnimatedExpand(visible = showWidgetHelp) {
                         Text(
-                            text = "• 点击「添加电费小组件到桌面」后，按系统弹窗确认即可钉到桌面。\n" +
-                                "• 若桌面不支持直接添加：长按桌面空白处 → 添加小部件 → 找到「电费」。\n" +
-                                "• 小组件每 30 分钟自动刷新，也可点击右上角刷新图标立即刷新。\n" +
-                                "• 首次使用前请在「电费」页选择宿舍房间。",
+                            text = stringResource(R.string.stg_widget_help_body),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp, top = 4.dp),
@@ -236,9 +237,9 @@ contentScrolledSignal = { scrollState.value > 0 },
 
             // ---------- 存储 ----------
             AnimatedItem(index = 2) {
-                MiuixSettingsGroup(title = "存储") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_storage)) {
                     ArrowPreference(
-                        title = "清除缓存",
+                        title = stringResource(R.string.stg_clear_cache),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Refresh,
@@ -247,7 +248,10 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "当前缓存占用 ${cacheBytes?.let { formatBytesLocal(it) } ?: "计算中…"}",
+                        summary = stringResource(
+                            R.string.stg_cache_current,
+                            cacheBytes?.let { formatBytesLocal(it) } ?: stringResource(R.string.stg_calculating),
+                        ),
                         onClick = {
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
@@ -259,7 +263,11 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 }
                                 val (before, after) = result
                                 cacheBytes = after
-                                cacheFeedback = "已清除 ${formatBytesLocal(before - after)} 缓存（剩余 ${formatBytesLocal(after)}），账号与设置不受影响"
+                                cacheFeedback = context.getString(
+                                    R.string.stg_cache_cleared,
+                                    formatBytesLocal(before - after),
+                                    formatBytesLocal(after),
+                                )
                             }
                         },
                     )
@@ -274,11 +282,30 @@ contentScrolledSignal = { scrollState.value > 0 },
                 }
             }
 
-            // ---------- 启动引导 ----------
+            // ---------- 诊断 ----------
             AnimatedItem(index = 3) {
-                MiuixSettingsGroup(title = "启动引导") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_diagnostics)) {
                     ArrowPreference(
-                        title = "重新体验启动引导",
+                        title = if (io.github.xinya28.Nh.BuildConfig.DEBUG) stringResource(R.string.stg_debug) else stringResource(R.string.stg_diagnostic_logs),
+                        startAction = {
+                            Icon(
+                                imageVector = AppSymbol.Debug,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                tint = MiuixTheme.colorScheme.onBackground,
+                            )
+                        },
+                        summary = if (io.github.xinya28.Nh.BuildConfig.DEBUG) stringResource(R.string.stg_debug_summary) else stringResource(R.string.stg_diagnostic_logs_summary),
+                        onClick = onOpenDebug,
+                    )
+                }
+            }
+
+            // ---------- 启动引导 ----------
+            AnimatedItem(index = 4) {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_onboarding)) {
+                    ArrowPreference(
+                        title = stringResource(R.string.stg_replay_onboarding),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Refresh,
@@ -287,7 +314,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "再次查看欢迎页、外观、隐私与权限引导",
+                        summary = stringResource(R.string.stg_replay_onboarding_summary),
                         onClick = onReplayOnboarding,
                     )
                 }

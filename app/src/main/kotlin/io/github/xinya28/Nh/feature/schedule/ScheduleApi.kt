@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.auth.AuthConfig
 import io.github.xinya28.Nh.feature.auth.AuthSessionStore
@@ -19,6 +20,7 @@ import io.github.xinya28.Nh.feature.config.ScheduleEndpoint
 import io.github.xinya28.Nh.net.DirectHttpClient
 import io.github.xinya28.Nh.net.DirectHttpResponse
 import io.github.xinya28.Nh.net.DirectNetwork
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -215,9 +217,12 @@ class ScheduleApi(context: Context) {
         if (expired) throw ScheduleFetchException(true, ScheduleSource.MSG_SESSION_EXPIRED)
         val apiCode = directApiCode ?: webApiCode
         if (apiCode != null) {
-            throw ScheduleFetchException(false, "课表接口返回异常（code=$apiCode）")
+            throw ScheduleFetchException(
+                false,
+                AppStrings.get(R.string.sched_error_api_code, apiCode),
+            )
         }
-        throw ScheduleFetchException(false, "课表接口请求失败，请检查网络后重试")
+        throw ScheduleFetchException(false, AppStrings.get(R.string.sched_error_api_request))
     }
 
     /**
@@ -229,10 +234,10 @@ class ScheduleApi(context: Context) {
         params: Map<String, String> = emptyMap(),
         timeoutMs: Int = 10000,
     ): List<JSONObject> {
-        if (path.isBlank()) throw ScheduleFetchException(false, "未配置课表接口路径")
+        if (path.isBlank()) throw ScheduleFetchException(false, AppStrings.get(R.string.sched_error_api_path))
         val text = fetchJsonText(ep, path, params, timeoutMs)
         val root = runCatching { JSONObject(text) }.getOrNull()
-            ?: throw ScheduleFetchException(false, "课表接口返回异常（响应无法解析）")
+            ?: throw ScheduleFetchException(false, AppStrings.get(R.string.sched_error_api_unparseable))
         val key = path.substringBefore('?').substringAfterLast('/').removeSuffix(".do")
         val arr = root.optJSONObject("datas")?.optJSONObject(key)?.optJSONArray("rows")
         val out = ArrayList<JSONObject>()
@@ -242,7 +247,7 @@ class ScheduleApi(context: Context) {
         }
         val code = root.optString("code", "")
         if (code.isEmpty() || code == "0" || code == "1") return out
-        throw ScheduleFetchException(false, "课表接口返回异常（code=$code）")
+        throw ScheduleFetchException(false, AppStrings.get(R.string.sched_error_api_code, code))
     }
 
     /** 同时返回原始 JSON 文本（供需要读非 rows 字段的场景）。 */
@@ -252,7 +257,7 @@ class ScheduleApi(context: Context) {
         params: Map<String, String> = emptyMap(),
         timeoutMs: Int = 10000,
     ): String {
-        if (path.isBlank()) throw ScheduleFetchException(false, "未配置课表接口路径")
+        if (path.isBlank()) throw ScheduleFetchException(false, AppStrings.get(R.string.sched_error_api_path))
         return fetchJsonText(ep, path, params, timeoutMs)
     }
 }

@@ -34,10 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import io.github.xinya28.Nh.ui.component.MiuixColorPickerSheet
 import io.github.xinya28.Nh.ui.navigation.BackAnimationMode
@@ -70,7 +71,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Hd
 import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
 import top.yukonga.miuix.kmp.icon.symbol.NoSunProtectionNeeded
 import top.yukonga.miuix.kmp.icon.symbol.Reset
-import top.yukonga.miuix.kmp.icon.symbol.Sidebar
 import top.yukonga.miuix.kmp.icon.symbol.SlowMotion
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.ThemeCategories
@@ -103,9 +103,6 @@ fun ThemeSettingsScreen(
     val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else colorScheme.surface
 
-    val wideRailActive = themeState.enableWideScreenRail &&
-        LocalConfiguration.current.screenWidthDp >= 600
-
     val currentSeedColor = when (themeState.keyColor and 0xFFFFFF) {
         0 -> colorScheme.primary
         else -> Color(themeState.keyColor or 0xFF000000.toInt())
@@ -117,19 +114,31 @@ fun ThemeSettingsScreen(
     val colorSpecs = ThemeColorSpec.entries
     val colorSpecLabels = listOf("Material Spec 2021", "Material Spec 2025")
 
-    val darkModeLabels = listOf("跟随系统", "浅色", "深色")
+    val darkModeLabels = listOf(
+        stringResource(R.string.theme_dark_mode_follow_system),
+        stringResource(R.string.theme_dark_mode_light),
+        stringResource(R.string.theme_dark_mode_dark),
+    )
 
     val backAnimationModes = BackAnimationMode.entries
-    val backAnimationLabels = listOf("Miuix 默认", "无动画", "缩放")
+    val backAnimationLabels = listOf(
+        stringResource(R.string.theme_back_animation_miuix),
+        stringResource(R.string.theme_back_animation_none),
+        stringResource(R.string.theme_back_animation_scale),
+    )
     val backExitDirections = BackExitDirection.entries
-    val backExitDirectionLabels = listOf("跟随手势", "向右退出", "向左退出")
+    val backExitDirectionLabels = listOf(
+        stringResource(R.string.theme_back_exit_direction_follow_gesture),
+        stringResource(R.string.theme_back_exit_direction_right),
+        stringResource(R.string.theme_back_exit_direction_left),
+    )
 
     Scaffold(
         topBar = {
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "主题设置",
+                    title = stringResource(R.string.theme_title),
                     scrollBehavior = scrollBehavior,
                     contentScrolledSignal = { pageListState.canScrollBackward },
                     navigationIcon = {
@@ -142,7 +151,7 @@ fun ThemeSettingsScreen(
                                         if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
                                     },
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.theme_back),
                                 tint = colorScheme.onBackground,
                             )
                         }
@@ -164,7 +173,7 @@ fun ThemeSettingsScreen(
                 overscrollEffect = null,
             ) {
                 item {
-                    SmallTitle(text = "导航栏与外观", modifier = Modifier.padding(top = 6.dp))
+                    SmallTitle(text = stringResource(R.string.theme_nav_and_appearance), modifier = Modifier.padding(top = 6.dp))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -180,27 +189,15 @@ fun ThemeSettingsScreen(
                                     tint = colorScheme.onBackground,
                                 )
                             },
-                            title = "悬浮底栏样式",
-                            summary = if (wideRailActive) "当前为宽屏侧栏模式，底栏不参与渲染" else "经典底栏 / Miuix 玻璃 / iOS 液态玻璃",
-                            items = listOf("关闭", "Miuix 玻璃", "iOS 液态玻璃"),
+                            title = stringResource(R.string.theme_floating_bar_style_title),
+                            summary = stringResource(R.string.theme_floating_bar_style_summary),
+                            items = listOf(
+                                stringResource(R.string.theme_floating_bar_style_off),
+                                stringResource(R.string.theme_floating_bar_style_miuix),
+                                stringResource(R.string.theme_floating_bar_style_ios),
+                            ),
                             selectedIndex = themeState.floatingBottomBarStyle,
                             onSelectedIndexChange = { themeState.updateFloatingBottomBarStyle(it) },
-                            enabled = !wideRailActive,
-                        )
-
-                        SwitchPreference(
-                            startAction = {
-                                Icon(
-                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Sidebar),
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                    tint = colorScheme.onBackground,
-                                )
-                            },
-                            title = "宽屏使用侧栏",
-                            summary = "平板或横屏手机（宽度 ≥ 600dp）用左侧导航栏替代底栏",
-                            checked = themeState.enableWideScreenRail,
-                            onCheckedChange = { themeState.setWideScreenRail(it) },
                         )
 
                         MilletDropdownPreference(
@@ -212,9 +209,13 @@ fun ThemeSettingsScreen(
                                     tint = colorScheme.onBackground,
                                 )
                             },
-                            title = "背景模糊",
-                            summary = "关闭 / 高斯模糊 / 渐进式模糊",
-                            items = listOf("关闭", "高斯模糊", "渐进式模糊"),
+                            title = stringResource(R.string.theme_blur_title),
+                            summary = stringResource(R.string.theme_blur_summary),
+                            items = listOf(
+                                stringResource(R.string.theme_blur_off),
+                                stringResource(R.string.theme_blur_gaussian),
+                                stringResource(R.string.theme_blur_progressive),
+                            ),
                             selectedIndex = themeState.blurMode.preferenceIndex,
                             onSelectedIndexChange = { idx ->
                                 themeState.updateBlurMode(BlurMode.fromPreferenceIndex(idx))
@@ -230,9 +231,12 @@ fun ThemeSettingsScreen(
                                     tint = colorScheme.onBackground,
                                 )
                             },
-                            title = "弹出菜单材质",
-                            summary = "玻璃菜单从按钮变形展开，纯色菜单为经典面板",
-                            items = listOf("玻璃", "纯色"),
+                            title = stringResource(R.string.theme_popup_material_title),
+                            summary = stringResource(R.string.theme_popup_material_summary),
+                            items = listOf(
+                                stringResource(R.string.theme_popup_material_glass),
+                                stringResource(R.string.theme_popup_material_solid),
+                            ),
                             selectedIndex = themeState.popupMaterial.preferenceIndex,
                             onSelectedIndexChange = { idx ->
                                 val pending = PopupMaterial.fromPreferenceIndex(idx)
@@ -244,7 +248,7 @@ fun ThemeSettingsScreen(
                         )
                     }
 
-                    SmallTitle(text = "颜色与深色模式")
+                    SmallTitle(text = stringResource(R.string.theme_section_color_dark))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -252,8 +256,8 @@ fun ThemeSettingsScreen(
                             .padding(bottom = 12.dp),
                     ) {
                         MilletDropdownPreference(
-                            title = "深色模式",
-                            summary = "跟随系统 / 始终浅色 / 始终深色",
+                            title = stringResource(R.string.theme_dark_mode_title),
+                            summary = stringResource(R.string.theme_dark_mode_summary),
                             items = darkModeLabels,
                             selectedIndex = themeState.darkMode.coerceIn(0, 2),
                             onSelectedIndexChange = { themeState.updateDarkMode(it) },
@@ -268,8 +272,8 @@ fun ThemeSettingsScreen(
                                     tint = colorScheme.onBackground,
                                 )
                             },
-                            title = "取色定制",
-                            summary = "开启后可使用壁纸取色、预设强调色 / 自定义强调色与 AMOLED 纯黑",
+                            title = stringResource(R.string.theme_color_customization_title),
+                            summary = stringResource(R.string.theme_color_customization_summary),
                             checked = themeState.colorCustomizationEnabled,
                             onCheckedChange = { themeState.updateColorCustomization(it) },
                         )
@@ -289,8 +293,8 @@ fun ThemeSettingsScreen(
                                             tint = colorScheme.onBackground,
                                         )
                                     },
-                                    title = "AMOLED 纯黑",
-                                    summary = "深色模式下将页面底色压到纯黑",
+                                    title = stringResource(R.string.theme_amoled_title),
+                                    summary = stringResource(R.string.theme_amoled_summary),
                                     checked = themeState.amoledBlack,
                                     onCheckedChange = { themeState.updateAmoledBlack(it) },
                                 )
@@ -304,8 +308,8 @@ fun ThemeSettingsScreen(
                                             tint = colorScheme.onBackground,
                                         )
                                     },
-                                    title = "动态取色",
-                                    summary = "从系统壁纸取色；关闭时使用上次手动选择的强调色",
+                                    title = stringResource(R.string.theme_dynamic_color_title),
+                                    summary = stringResource(R.string.theme_dynamic_color_summary),
                                     checked = themeState.dynamicColor,
                                     onCheckedChange = { themeState.setDynamicColor(it) },
                                 )
@@ -319,7 +323,7 @@ fun ThemeSettingsScreen(
                                             tint = colorScheme.onBackground,
                                         )
                                     },
-                                    title = "调色板风格",
+                                    title = stringResource(R.string.theme_palette_style_title),
                                     items = paletteLabels,
                                     selectedIndex = paletteStyles.indexOf(themeState.paletteStyle).coerceAtLeast(0),
                                     onSelectedIndexChange = { idx ->
@@ -338,7 +342,7 @@ fun ThemeSettingsScreen(
                                             tint = colorScheme.onBackground,
                                         )
                                     },
-                                    title = "色彩规范",
+                                    title = stringResource(R.string.theme_color_spec_title),
                                     items = colorSpecLabels,
                                     selectedIndex = colorSpecs.indexOf(themeState.colorSpec).coerceAtLeast(0),
                                     onSelectedIndexChange = { idx ->
@@ -359,8 +363,8 @@ fun ThemeSettingsScreen(
                                                 tint = colorScheme.onBackground,
                                             )
                                         },
-                                        title = "强调色",
-                                        summary = "从 16 种预设色或 HSV 色盘中选择",
+                                        title = stringResource(R.string.theme_accent_color_title),
+                                        summary = stringResource(R.string.theme_accent_color_summary),
                                         onClick = { showColorPicker = true },
                                     )
                                 }
@@ -368,7 +372,7 @@ fun ThemeSettingsScreen(
                         }
                     }
 
-                    SmallTitle(text = "返回与手势")
+                    SmallTitle(text = stringResource(R.string.theme_section_back_gestures))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -385,8 +389,8 @@ fun ThemeSettingsScreen(
                                         tint = colorScheme.onBackground,
                                     )
                                 },
-                                title = "预测性返回",
-                                summary = "Android 14+ 支持返回手势实时预览",
+                                title = stringResource(R.string.theme_predictive_back_title),
+                                summary = stringResource(R.string.theme_predictive_back_summary),
                                 checked = themeState.enablePredictiveBack,
                                 onCheckedChange = { enabled ->
                                     themeState.updateEnablePredictiveBack(enabled)
@@ -409,8 +413,8 @@ fun ThemeSettingsScreen(
                                     tint = colorScheme.onBackground,
                                 )
                             },
-                            title = "横移返回手势",
-                            summary = "在二级页面从左边缘滑动返回",
+                            title = stringResource(R.string.theme_swipe_back_title),
+                            summary = stringResource(R.string.theme_swipe_back_summary),
                             checked = themeState.enableSwipeBack,
                             onCheckedChange = { themeState.updateEnableSwipeBack(it) },
                         )
@@ -424,8 +428,8 @@ fun ThemeSettingsScreen(
                                     tint = colorScheme.onBackground,
                                 )
                             },
-                            title = "返回动画",
-                            summary = "Miuix 默认 / 无动画 / 缩放",
+                            title = stringResource(R.string.theme_back_animation_title),
+                            summary = stringResource(R.string.theme_back_animation_summary),
                             items = backAnimationLabels,
                             selectedIndex = backAnimationModes.indexOf(themeState.backAnimation).coerceAtLeast(0),
                             onSelectedIndexChange = { idx ->
@@ -445,8 +449,8 @@ fun ThemeSettingsScreen(
                                         tint = colorScheme.onBackground,
                                     )
                                 },
-                                title = "退出方向",
-                                summary = "缩放动画在返回时的退出方向",
+                                title = stringResource(R.string.theme_back_exit_direction_title),
+                                summary = stringResource(R.string.theme_back_exit_direction_summary),
                                 items = backExitDirectionLabels,
                                 selectedIndex = backExitDirections
                                     .indexOf(themeState.backExitDirection)

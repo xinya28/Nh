@@ -1,9 +1,11 @@
 package io.github.xinya28.Nh.feature.water
 
 import android.content.Context
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -198,7 +200,7 @@ object WaterCodeController {
             _state.value = _state.value.copy(
                 configured = false,
                 loading = false,
-                error = "用水码接口未配置",
+                error = AppStrings.get(R.string.water_api_not_configured),
             )
             return
         }
@@ -238,7 +240,7 @@ object WaterCodeController {
             lastErrorAtMs = System.currentTimeMillis()
             _state.value = _state.value.copy(
                 loading = false,
-                error = "登录已过期：${e.message}",
+                error = AppStrings.get(R.string.water_session_expired_detail, e.message.orEmpty()),
                 needsCardLogin = true,
             )
         } catch (e: WaterCodeException.NotLoggedIn) {
@@ -249,7 +251,7 @@ object WaterCodeController {
         } catch (e: Exception) {
             lastErrorAtMs = System.currentTimeMillis()
             val msg = when (e) {
-                is WaterCodeException -> e.message ?: "获取用水码失败"
+                is WaterCodeException -> e.message ?: AppStrings.get(R.string.water_acquire_failed)
                 else -> e.message ?: e.javaClass.simpleName
             }
             _state.value = _state.value.copy(loading = false, error = msg)
@@ -266,12 +268,17 @@ object WaterCodeController {
         val c = client ?: return
         if (_state.value.acquiring || _state.value.loading) return
         if (_state.value.remainTimes == 0) {
-            _state.value = _state.value.copy(acquireError = "今日获取次数已用完，请明天再来")
+            _state.value = _state.value.copy(
+                acquireError = AppStrings.get(R.string.water_quota_exhausted),
+            )
             return
         }
         val cfg = ApiConfigStore.resolve(app, ApiFeature.WATER).water
         if (!cfg.isConfigured()) {
-            _state.value = _state.value.copy(configured = false, acquireError = "用水码接口未配置")
+            _state.value = _state.value.copy(
+                configured = false,
+                acquireError = AppStrings.get(R.string.water_api_not_configured),
+            )
             return
         }
         scope.launch {
@@ -302,25 +309,29 @@ object WaterCodeController {
                     usableTimes = result.usableTimes,
                     needAcquire = result.code.isNullOrBlank(),
                     acquiring = false,
-                    acquireError = if (result.code.isNullOrBlank()) "获取成功但未返回用水码，请稍后再试" else null,
+                    acquireError = if (result.code.isNullOrBlank()) {
+                        AppStrings.get(R.string.water_acquire_no_code)
+                    } else {
+                        null
+                    },
                     needsCardLogin = false,
                 )
                 AppLogger.i("WaterCode", "获取用水码结果: ${if (result.code.isNullOrBlank()) "无码" else "成功(${result.code.length}位)"} remainTimes=${result.remainTimes} usableTimes=${result.usableTimes} validMinutes=${result.validMinutes}")
             } catch (e: WaterCodeException.SessionExpired) {
                 _state.value = _state.value.copy(
                     acquiring = false,
-                    acquireError = "登录已过期：${e.message}",
+                    acquireError = AppStrings.get(R.string.water_session_expired_detail, e.message.orEmpty()),
                     needsCardLogin = true,
                 )
             } catch (e: WaterCodeException.NotLoggedIn) {
                 _state.value = _state.value.copy(
                     acquiring = false,
-                    acquireError = e.message ?: "请先登录校园卡",
+                    acquireError = e.message ?: AppStrings.get(R.string.water_sign_in_card_first),
                     needsCardLogin = true,
                 )
             } catch (e: Exception) {
                 val msg = when (e) {
-                    is WaterCodeException -> e.message ?: "获取用水码失败"
+                    is WaterCodeException -> e.message ?: AppStrings.get(R.string.water_acquire_failed)
                     else -> e.message ?: e.javaClass.simpleName
                 }
                 _state.value = _state.value.copy(acquiring = false, acquireError = msg)

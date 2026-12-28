@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -99,8 +101,8 @@ class DirectNetwork(private val context: Context) {
         if (anyEligibleNow) return selectDirectNetwork()!!
         throw DirectNetworkException(
             if (sawAnyNonVpn) DirectNetworkError.TIMEOUT else DirectNetworkError.NO_DIRECT_NETWORK,
-            if (sawAnyNonVpn) "等待非 VPN 网络超时（${timeoutMs}ms）"
-            else "没有可用的非 VPN 网络（可能处于 VPN 锁定／仅 VPN 可用状态）",
+            if (sawAnyNonVpn) AppStrings.get(R.string.elec_direct_wait_timeout, timeoutMs)
+            else AppStrings.get(R.string.elec_direct_no_network),
         )
     }
 
@@ -108,7 +110,7 @@ class DirectNetwork(private val context: Context) {
     fun requireDirectNetwork(): Network =
         selectDirectNetwork() ?: throw DirectNetworkException(
             DirectNetworkError.NO_DIRECT_NETWORK,
-            "没有可用的非 VPN 网络（可能处于 VPN 锁定／仅 VPN 可用状态）",
+            AppStrings.get(R.string.elec_direct_no_network),
         )
 
     /** 用选中的非 VPN 网络创建 HttpURLConnection（socket 绑定到该网络，不走 VPN 代理）。 */
@@ -126,7 +128,7 @@ class DirectNetwork(private val context: Context) {
             isVpnActive() -> null
             else -> throw DirectNetworkException(
                 DirectNetworkError.NO_DIRECT_NETWORK,
-                "没有可用的非 VPN 网络（可能处于 VPN 锁定／仅 VPN 可用状态）",
+                AppStrings.get(R.string.elec_direct_no_network),
             )
         }
         return DirectHttpClient(network, timeoutMs, timeoutMs)
@@ -208,7 +210,11 @@ class DirectHttpClient(
                 setCookies = setCookies,
             )
         } catch (e: IOException) {
-            throw DirectNetworkException(DirectNetworkError.IO, "请求失败 ${e.message}", e)
+            throw DirectNetworkException(
+                DirectNetworkError.IO,
+                AppStrings.get(R.string.elec_request_failed, e.message.orEmpty()),
+                e,
+            )
         } finally {
             conn.disconnect()
         }
@@ -267,7 +273,7 @@ class DirectHttpClient(
                             if (hops > maxRedirects) {
                                 throw DirectNetworkException(
                                     DirectNetworkError.IO,
-                                    "重定向次数过多（> $maxRedirects）",
+                                    AppStrings.get(R.string.elec_too_many_redirects, maxRedirects),
                                 )
                             }
                             current = URL(current, location)
@@ -291,9 +297,17 @@ class DirectHttpClient(
         } catch (e: DirectNetworkException) {
             throw e
         } catch (e: IOException) {
-            throw DirectNetworkException(DirectNetworkError.IO, "请求失败 ${e.message}", e)
+            throw DirectNetworkException(
+                DirectNetworkError.IO,
+                AppStrings.get(R.string.elec_request_failed, e.message.orEmpty()),
+                e,
+            )
         } catch (e: Exception) {
-            throw DirectNetworkException(DirectNetworkError.IO, "请求失败 ${e.message}", e)
+            throw DirectNetworkException(
+                DirectNetworkError.IO,
+                AppStrings.get(R.string.elec_request_failed, e.message.orEmpty()),
+                e,
+            )
         }
     }
 

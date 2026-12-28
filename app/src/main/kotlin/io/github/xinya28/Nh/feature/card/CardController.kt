@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import kotlinx.coroutines.CancellationException
@@ -169,7 +171,11 @@ class CardController(private val context: Context) {
         } catch (e: Exception) {
             state = state.copy(
                 loading = false,
-                error = if (state.loggedIn) null else "自动登录失败：${friendlyError(e)}",
+                error = if (state.loggedIn) {
+                    null
+                } else {
+                    AppStrings.get(R.string.card_auto_login_failed, friendlyError(e))
+                },
             )
         }
     }
@@ -198,7 +204,11 @@ class CardController(private val context: Context) {
             qrState = CardQrState()
             CardQrBitmapCache.clear()
         }
-        val notice = if (result.isDefaultPwd) "检测到正在使用初始查询密码，建议尽快修改" else null
+        val notice = if (result.isDefaultPwd) {
+            AppStrings.get(R.string.card_default_password_notice)
+        } else {
+            null
+        }
         state = state.copy(
             loggedIn = true,
             studentId = studentId,
@@ -217,7 +227,9 @@ class CardController(private val context: Context) {
         state = state.copy(loading = true, error = null, notice = null)
         try {
             val newToken = etToken.trim()
-            if (newToken.isBlank()) throw EasytongException.LoginFailed("未获取到校园卡会话")
+            if (newToken.isBlank()) {
+                throw EasytongException.LoginFailed(AppStrings.get(R.string.card_no_session_obtained))
+            }
             token = newToken
             accNum = accNumRaw.trim().ifBlank { state.studentId.trim() }
             epid = epidRaw?.trim()?.takeIf { it.isNotBlank() } ?: store.epid()
@@ -248,7 +260,9 @@ class CardController(private val context: Context) {
         state = state.copy(refreshing = true, error = if (silent) state.error else null)
         try {
             val snap = withSessionRetry {
-                if (token.isBlank() || accNum.isBlank()) throw EasytongException.SessionExpired("登录已过期")
+                if (token.isBlank() || accNum.isBlank()) {
+                    throw EasytongException.SessionExpired(AppStrings.get(R.string.card_session_expired))
+                }
                 client.fetchSnapshot(accNum, epid, token, state.cardNum)
             }
             if (!snap.epid.isNullOrBlank() && snap.epid != epid) {
@@ -273,7 +287,7 @@ class CardController(private val context: Context) {
             state = state.copy(refreshing = false)
             throw e
         } catch (e: EasytongException.SessionExpired) {
-            expireSession("登录已过期，请重新登录")
+            expireSession(AppStrings.get(R.string.card_session_expired_relogin))
         } catch (e: Exception) {
             state = state.copy(
                 refreshing = false,
@@ -313,7 +327,7 @@ class CardController(private val context: Context) {
             throw e
         } catch (e: EasytongException.SessionExpired) {
             if (qrState.loading) qrState = qrState.copy(loading = false)
-            expireSession("登录已过期，请重新登录")
+            expireSession(AppStrings.get(R.string.card_session_expired_relogin))
         } catch (e: Exception) {
             val message = friendlyError(e)
             if (qrState.error != message || qrState.loading) {
@@ -397,13 +411,22 @@ class CardController(private val context: Context) {
     }
 
     private fun friendlyError(e: Exception): String = when (e) {
-        is EasytongException.VpnUnavailable -> e.message ?: "无法直连校园网"
-        is EasytongException.Network -> e.message ?: "网络请求失败"
-        is EasytongException.LoginFailed -> e.message ?: "账号或密码错误"
-        is EasytongException.SessionExpired -> e.message ?: "登录已过期，请重新登录"
-        is EasytongException.Api -> e.message ?: "请求失败"
-        is EasytongException.NotConfigured -> e.message ?: "校园卡接口未配置"
-        else -> "操作失败：${e.message ?: e.javaClass.simpleName}"
+        is EasytongException.VpnUnavailable ->
+            e.message ?: AppStrings.get(R.string.card_no_direct_network)
+        is EasytongException.Network ->
+            e.message ?: AppStrings.get(R.string.card_network_failed)
+        is EasytongException.LoginFailed ->
+            e.message ?: AppStrings.get(R.string.card_bad_credentials)
+        is EasytongException.SessionExpired ->
+            e.message ?: AppStrings.get(R.string.card_session_expired_relogin)
+        is EasytongException.Api ->
+            e.message ?: AppStrings.get(R.string.card_request_failed)
+        is EasytongException.NotConfigured ->
+            e.message ?: AppStrings.get(R.string.card_api_not_configured)
+        else -> AppStrings.get(
+            R.string.card_operation_failed,
+            e.message ?: e.javaClass.simpleName,
+        )
     }
 
     companion object {

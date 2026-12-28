@@ -92,6 +92,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -105,6 +106,7 @@ import io.github.xinya28.Nh.feature.auth.AuthLoginNoticeStore
 import io.github.xinya28.Nh.feature.auth.AuthWebMode
 import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.Nh.feature.card.CardController
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.MilletSmallTopAppBar
 import io.github.xinya28.Nh.ui.util.NaturalBlurEdge
@@ -388,7 +390,7 @@ fun OobeScreen(
                                 showAuth = false
                             } else {
                                 loginError = cardController.state.error?.takeIf { it.isNotBlank() }
-                                    ?: "登录失败，请重试"
+                                    ?: AppStrings.get(R.string.oobe_login_failed)
                                 showAuth = false
                             }
                         }
@@ -477,7 +479,7 @@ private fun OobeStartupContent(
                     insideMargin = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 ) {
                     Text(
-                        text = "退出引导",
+                        text = stringResource(R.string.oobe_exit_guide),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -579,7 +581,7 @@ private fun OobeStartupContent(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "你的校园生活助手",
+                        text = stringResource(R.string.oobe_tagline),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -656,7 +658,7 @@ private fun OobeStartupContent(
                             if (!isTransitioning) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_oobe_arrow),
-                                    contentDescription = "下一步",
+                                    contentDescription = stringResource(R.string.oobe_next),
                                     tint = Color.White,
                                     modifier = Modifier.size(width = 30.dp, height = 21.dp),
                                 )
@@ -681,12 +683,13 @@ private data class GuideHeader(
     val subtitle: String,
 )
 
+@Composable
 private fun headerOf(step: OobeStep): GuideHeader = when (step) {
-    OobeStep.Disclaimer -> GuideHeader(AppSymbol.Info, "免责声明", "使用前请仔细阅读以下说明")
-    OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, "隐私与协议", "请仔细阅读以下隐私政策与用户协议")
-    OobeStep.Permissions -> GuideHeader(MiuixIcons.Symbol.SecurityStatus.toImageVector(), "权限获取", "授予必要的系统权限，用于通知提醒与桌面小组件")
-    OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, "统一认证登录", "通过学校统一身份认证页面登录，可稍后在各功能页登录")
-    OobeStep.Done -> GuideHeader(AppSymbol.Check, "设置完成", "已完成全部设置，开始使用 NNU Helper")
+    OobeStep.Disclaimer -> GuideHeader(AppSymbol.Info, stringResource(R.string.oobe_header_disclaimer_title), stringResource(R.string.oobe_header_disclaimer_subtitle))
+    OobeStep.Privacy -> GuideHeader(AppSymbol.Privacy, stringResource(R.string.oobe_header_privacy_title), stringResource(R.string.oobe_header_privacy_subtitle))
+    OobeStep.Permissions -> GuideHeader(MiuixIcons.Symbol.SecurityStatus.toImageVector(), stringResource(R.string.oobe_header_permissions_title), stringResource(R.string.oobe_header_permissions_subtitle))
+    OobeStep.Auth -> GuideHeader(AppSymbol.AuthCheck, stringResource(R.string.oobe_header_auth_title), stringResource(R.string.oobe_header_auth_subtitle))
+    OobeStep.Done -> GuideHeader(AppSymbol.Check, stringResource(R.string.oobe_header_done_title), stringResource(R.string.oobe_header_done_subtitle))
     OobeStep.Startup -> GuideHeader(AppSymbol.Check, "", "")
 }
 
@@ -1060,7 +1063,7 @@ private fun OobeGuidePage(
                         ) {
                             when (step) {
                                 OobeStep.Disclaimer -> OobeBottomRow(onBack = onBack) {
-                                    PrimaryButton("下一步") { onNext(OobeStep.Privacy) }
+                                    PrimaryButton(stringResource(R.string.oobe_next)) { onNext(OobeStep.Privacy) }
                                 }
                                 OobeStep.Permissions -> PermissionsBottom(
                                     notificationGranted = notificationGranted,
@@ -1085,7 +1088,7 @@ private fun OobeGuidePage(
                                     onBack = onBack,
                                 )
                                 OobeStep.Done -> OobeBottomRow(onBack = onBack) {
-                                    PrimaryButton("开始体验") { onFinish() }
+                                    PrimaryButton(stringResource(R.string.oobe_get_started)) { onFinish() }
                                 }
                                 OobeStep.Startup -> Unit
                             }
@@ -1137,44 +1140,33 @@ private fun LazyListScope.agreementItem(
 private fun LazyListScope.disclaimerContent() {
     legalSection(
         key = "disclaimer_intro",
-        title = "免责声明",
-        body = "欢迎使用 NNU Helper（以下简称“本应用”）。本应用是面向南京师范大学校园生活的非官方个人学习与辅助工具，与南京师范大学及其相关部门、院系不存在任何隶属、合作或授权关系。在开始使用前，请你仔细阅读并理解以下声明；继续使用即表示你已知悉并接受本声明的全部内容。",
+        title = AppStrings.get(R.string.oobe_disclaimer_intro_title),
+        body = AppStrings.get(R.string.oobe_disclaimer_intro_body),
     )
     legalSection(
         key = "disclaimer_source",
-        title = "一、数据来源与可用性",
-        body = "• 本应用展示的课表、换课通知、校园卡余额与交易、宿舍电费、生活用水码、校园 VPN 等信息，均来自学校官方服务或公开页面，由本应用在你主动操作时实时请求。\n" +
-            "• 接口协议与页面结构可能随学校系统升级、维护或策略调整而发生变化，导致部分功能暂时不可用、数据延迟或显示错误；本应用不保证服务持续可用，也不保证数据绝对准确。\n" +
-            "• 涉及缴费、余额、电费、用水码等关键信息时，请以学校官方渠道显示为准。",
+        title = AppStrings.get(R.string.oobe_disclaimer_source_title),
+        body = AppStrings.get(R.string.oobe_disclaimer_source_body),
     )
     legalSection(
         key = "disclaimer_usage",
-        title = "二、使用规范",
-        body = "• 请仅将本应用用于个人合法的校园学习与生活辅助，不得用于任何商业用途、营利活动或对外提供服务。\n" +
-            "• 禁止利用本应用进行高频请求、批量抓取、恶意刷取、绕过认证或验证机制、攻击或干扰学校信息系统，以及任何违反法律法规和学校规章制度的行为。\n" +
-            "• 请妥善保管自己的统一身份认证账号与设备。因账号出借、设备丢失、Root/越狱环境或第三方工具导致的账号与信息安全风险，由使用者自行承担。",
+        title = AppStrings.get(R.string.oobe_disclaimer_usage_title),
+        body = AppStrings.get(R.string.oobe_disclaimer_usage_body),
     )
     legalSection(
         key = "disclaimer_account",
-        title = "三、账号与本机数据",
-        body = "• 本应用不保存统一身份认证明文密码，登录会话与相关数据仅保存在本机应用私有目录，其中敏感字段使用 Android Keystore AES/GCM 加密。\n" +
-            "• 本应用不会将你的账号、Cookie、课表等个人数据上传到开发者自建的服务器，也不会用于广告或向第三方出售。\n" +
-            "• 请勿在公共设备或他人设备上保持登录状态；使用完毕后可随时在功能页退出登录并清除本机会话。",
+        title = AppStrings.get(R.string.oobe_disclaimer_account_title),
+        body = AppStrings.get(R.string.oobe_disclaimer_account_body),
     )
     legalSection(
         key = "disclaimer_liability",
-        title = "四、免责条款",
-        body = "• 本应用按“现状”提供，不作任何明示或默示的保证，包括但不限于适销性、特定用途适用性与不侵权保证。\n" +
-            "• 在法律允许的最大范围内，开发者与贡献者不对因使用或无法使用本应用而产生的任何直接或间接损失承担责任，包括但不限于数据丢失、账号异常、错过通知、成绩或缴费延误等。\n" +
-            "• 本应用以 GPL-3.0-only 许可证开源，具体免责与许可条款以仓库根目录 LICENSE 文件为准。\n" +
-            "• 若你不同意本声明的任何内容，请立即停止使用并卸载本应用。",
+        title = AppStrings.get(R.string.oobe_disclaimer_liability_title),
+        body = AppStrings.get(R.string.oobe_disclaimer_liability_body),
     )
     legalSection(
         key = "disclaimer_change",
-        title = "五、变更与停止使用",
-        body = "• 本应用为非商业个人项目，开发者有权随时修改功能、暂停或终止维护，而无需事先通知。\n" +
-            "• 本声明可能随功能变化而更新，更新后的内容将在本页面展示。\n" +
-            "• 你可以随时在系统设置中清除本应用数据或直接卸载本应用以停止使用。",
+        title = AppStrings.get(R.string.oobe_disclaimer_change_title),
+        body = AppStrings.get(R.string.oobe_disclaimer_change_body),
     )
 }
 
@@ -1184,68 +1176,47 @@ private fun LazyListScope.privacyContent(
 ) {
     legalSection(
         key = "privacy_intro",
-        title = "引言与适用范围",
-        body = "本隐私政策与用户协议（以下简称“本协议”）适用于 NNU Helper 应用。我们重视你的隐私与数据安全，本协议说明本应用会处理哪些信息、如何存储与保护这些信息、会向哪些服务发起网络请求，以及你享有的控制权利。请仔细阅读全文，滚动到底部并勾选同意后方可继续。",
+        title = AppStrings.get(R.string.oobe_privacy_intro_title),
+        body = AppStrings.get(R.string.oobe_privacy_intro_body),
     )
     legalSection(
         key = "privacy_data",
-        title = "一、我们处理哪些信息",
-        body = "• 账号与会话信息：统一认证账号标识、昵称、登录票据、校园服务域 Cookie，用于保持登录状态并展示账号信息。\n" +
-            "• 校园业务数据：课表与换课通知、校园卡余额与交易记录、宿舍电费房间与电量、生活用水码状态等，用于在本机展示与提醒。\n" +
-            "• 本机配置信息：接口地址配置、主题与外观偏好、通知开关等设置项，用于提供个性化体验。\n" +
-            "• 本应用不会收集你的通讯录、短信、精确位置、相册、麦克风、广告标识符等与校园辅助功能无关的个人信息，也不会用于广告或用户画像。",
+        title = AppStrings.get(R.string.oobe_privacy_data_title),
+        body = AppStrings.get(R.string.oobe_privacy_data_body),
     )
     legalSection(
         key = "privacy_storage",
-        title = "二、信息存储与安全",
-        body = "• 上述信息仅保存在你的设备本机应用私有目录（SharedPreferences 等），不会上传到开发者自建服务器。\n" +
-            "• 账号、会话、Cookie、接口配置、用水码等敏感配置通过 Android Keystore 中的 AES/GCM 密钥加密后存储（密文前缀 enc1:），应用清单已关闭系统备份（allowBackup=false），避免数据随备份外泄。\n" +
-            "• 校园卡、用水码等敏感页面启用防截屏/录屏保护；应用日志统一经过脱敏处理，不记录明文密码、完整 Cookie 或票据。\n" +
-            "• 你可以在各功能页退出登录以清除会话，也可在系统设置中清除应用数据或卸载应用以删除全部本机数据。",
+        title = AppStrings.get(R.string.oobe_privacy_storage_title),
+        body = AppStrings.get(R.string.oobe_privacy_storage_body),
     )
     legalSection(
         key = "privacy_network",
-        title = "三、网络请求与第三方",
-        body = "• 本应用仅在你主动操作或功能需要时，向你配置的学校官方服务（统一身份认证、课表、校园卡、电费、用水码、校园 VPN 等）发起请求，不会向第三方广告、统计或数据分析平台上传你的个人信息。\n" +
-            "• 应用默认禁止明文 HTTP 流量，仅对校园相关域名放行，并对其它连接执行系统证书校验；WebView 登录遇到证书错误会阻止加载。\n" +
-            "• 统一认证登录在应用内嵌 WebView 中加载学校官方认证页面完成，页面内容由学校服务提供，其信息处理适用学校相关规定。\n" +
-            "• 电费小组件、通知提醒等功能由本机触发，不经过第三方推送服务器。",
+        title = AppStrings.get(R.string.oobe_privacy_network_title),
+        body = AppStrings.get(R.string.oobe_privacy_network_body),
     )
     legalSection(
         key = "privacy_permissions",
-        title = "四、系统权限用途",
-        body = "• 网络访问与网络状态：用于查询课表、校园卡、电费、用水码及校园 VPN 连接。\n" +
-            "• 通知权限（Android 13 及以上）：用于上课提醒、校园卡余额变动与电费不足提醒，仅在你在权限步骤或设置中授权后生效。\n" +
-            "• 桌面快捷方式权限（MIUI / HyperOS）：用于在桌面显示宿舍电费小组件与快捷方式，由你在系统权限页或权限编辑页手动开启。\n" +
-            "• 前台服务（specialUse）：仅用于校园 VPN 连接期间保持隧道运行，并在通知栏显示运行状态。\n" +
-            "• 所有运行时权限均在你主动点击对应权限项后才向系统申请，拒绝授权不影响其它功能使用。",
+        title = AppStrings.get(R.string.oobe_privacy_permissions_title),
+        body = AppStrings.get(R.string.oobe_privacy_permissions_body),
     )
     legalSection(
         key = "privacy_rights",
-        title = "五、你的权利与控制",
-        body = "• 你可以在「设置 → 隐私与权限」查看权限状态并按需授权或前往系统设置调整。\n" +
-            "• 你可以在账号相关页面或各功能页退出登录，退出后会清除保存的登录会话与 WebView 登录数据。\n" +
-            "• 你可以不登录直接跳过统一认证，稍后在课表、校园卡等功能页按需登录。\n" +
-            "• 你可以通过清除应用数据或卸载应用随时删除本机保存的全部信息。",
+        title = AppStrings.get(R.string.oobe_privacy_rights_title),
+        body = AppStrings.get(R.string.oobe_privacy_rights_body),
     )
     legalSection(
         key = "privacy_risk",
-        title = "六、免责与风险提示",
-        body = "• 本应用为非官方个人项目，接口与页面解析来自公开信息与客户端行为分析，可能因学校系统更新而失效；请以学校官方渠道信息为准。\n" +
-            "• 请勿在公共设备保持登录状态，也不要将账号凭据提供给他人或第三方工具。\n" +
-            "• 禁止将本应用用于商业用途、高频抓取、绕过认证或干扰学校系统的行为。\n" +
-            "• 本应用按“现状”提供，除法律另有规定外，开发者不对使用过程中产生的间接损失承担责任。",
+        title = AppStrings.get(R.string.oobe_privacy_risk_title),
+        body = AppStrings.get(R.string.oobe_privacy_risk_body),
     )
     legalSection(
         key = "privacy_license",
-        title = "七、开源许可与协议更新",
-        body = "• 本应用以 GPL-3.0-only 许可证开源，源代码与完整许可条款见项目仓库中的 LICENSE 文件及关于页开源许可说明。\n" +
-            "• 本协议可能随功能与数据处理方式的变化而更新，更新内容将在本页面展示，重大变化会在应用内提示。\n" +
-            "• 若你不同意更新后的协议，请停止使用本应用。",
+        title = AppStrings.get(R.string.oobe_privacy_license_title),
+        body = AppStrings.get(R.string.oobe_privacy_license_body),
     )
     agreementItem(
         key = "privacy_agree",
-        title = "我已阅读并同意上述隐私与协议内容",
+        title = AppStrings.get(R.string.oobe_privacy_agree),
         agreed = agreed,
         onAgreedChange = onAgreedChange,
     )
@@ -1259,7 +1230,7 @@ private fun PrivacyBottom(
 ) {
     OobeBottomRow(onBack = onBack) {
         PrimaryButton(
-            text = "下一步",
+            text = stringResource(R.string.oobe_next),
             enabled = enabled,
             onClick = onNext,
         )
@@ -1274,7 +1245,7 @@ private fun LazyListScope.permissionsContent(
     onRequestShortcut: () -> Unit,
 ) {
     item(key = "permissions_required") {
-        SmallTitle(text = "系统权限", modifier = Modifier.fillMaxWidth())
+        SmallTitle(text = AppStrings.get(R.string.oobe_perm_system_title), modifier = Modifier.fillMaxWidth())
         OobeCard(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1289,14 +1260,14 @@ private fun LazyListScope.permissionsContent(
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
                 },
-                title = "通知权限",
-                summary = "用于上课提醒、校园卡余额变动与电费不足提醒",
+                title = AppStrings.get(R.string.oobe_perm_notification_title),
+                summary = AppStrings.get(R.string.oobe_perm_notification_summary),
                 endActions = {
                     if (notificationGranted) {
                         GrantedCheckIndicator()
                     } else {
                         StatusTagMiuix(
-                            label = if (notificationPermanentlyDenied) "去设置" else "点击授权",
+                            label = AppStrings.get(if (notificationPermanentlyDenied) R.string.oobe_perm_go_settings else R.string.oobe_perm_tap_grant),
                             backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
                             contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
                         )
@@ -1313,11 +1284,11 @@ private fun LazyListScope.permissionsContent(
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
                 },
-                title = "桌面快捷方式",
-                summary = "用于在桌面显示宿舍电费小组件与快捷方式（MIUI / HyperOS）",
+                title = AppStrings.get(R.string.oobe_perm_shortcut_title),
+                summary = AppStrings.get(R.string.oobe_perm_shortcut_summary),
                 endActions = {
                     if (shortcutGranted) GrantedCheckIndicator() else StatusTagMiuix(
-                        label = "点击授权",
+                        label = AppStrings.get(R.string.oobe_perm_tap_grant),
                         backgroundColor = MiuixTheme.colorScheme.secondaryContainerVariant,
                         contentColor = MiuixTheme.colorScheme.onSecondaryContainerVariant,
                     )
@@ -1325,15 +1296,15 @@ private fun LazyListScope.permissionsContent(
                 onClick = onRequestShortcut,
             )
         }
-        SmallTitle(text = "已随安装授予", modifier = Modifier.fillMaxWidth())
+        SmallTitle(text = AppStrings.get(R.string.oobe_perm_granted_on_install), modifier = Modifier.fillMaxWidth())
         OobeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
         ) {
             BasicComponent(
-                title = "网络访问",
-                summary = "用于查询课表、校园卡、电费与用水码",
+                title = AppStrings.get(R.string.oobe_perm_network_title),
+                summary = AppStrings.get(R.string.oobe_perm_network_summary),
                 endActions = { GrantedCheckIndicator() },
             )
         }
@@ -1353,7 +1324,7 @@ private fun PermissionsBottom(
         topAction = if (!notificationGranted) {
             {
                 TextButton(
-                    text = "暂不开启，稍后再说",
+                    text = stringResource(R.string.oobe_perm_not_now),
                     onClick = onNext,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1362,9 +1333,9 @@ private fun PermissionsBottom(
     ) {
         PrimaryButton(
             text = when {
-                notificationGranted -> "下一步"
-                notificationPermanentlyDenied -> "前往系统设置"
-                else -> "允许通知"
+                notificationGranted -> stringResource(R.string.oobe_next)
+                notificationPermanentlyDenied -> stringResource(R.string.oobe_perm_go_system_settings)
+                else -> stringResource(R.string.oobe_perm_allow_notifications)
             },
             onClick = {
                 if (notificationGranted) onNext() else onRequestNotification()
@@ -1386,8 +1357,8 @@ private fun LazyListScope.authContent(
                     .padding(bottom = 16.dp),
             ) {
                 BasicComponent(
-                    title = "已登录",
-                    summary = "账号 ${state.studentId}",
+                    title = AppStrings.get(R.string.oobe_auth_logged_in),
+                    summary = AppStrings.get(R.string.oobe_auth_account, state.studentId),
                     endActions = { GrantedCheckIndicator() },
                 )
             }
@@ -1435,7 +1406,7 @@ private fun AuthBottom(
         onBack = onBack,
         topAction = {
             TextButton(
-                text = "跳过，暂不登录",
+                text = stringResource(R.string.oobe_auth_skip),
                 onClick = onSkip,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -1443,9 +1414,9 @@ private fun AuthBottom(
     ) {
         PrimaryButton(
             text = when {
-                loggedIn -> "下一步"
-                loggingIn -> "登录中…"
-                else -> "登录"
+                loggedIn -> stringResource(R.string.oobe_next)
+                loggingIn -> stringResource(R.string.oobe_auth_logging_in)
+                else -> stringResource(R.string.oobe_auth_sign_in)
             },
             enabled = enabled,
             onClick = { if (loggedIn) onNext() else onLogin() },
@@ -1457,19 +1428,23 @@ private fun LazyListScope.doneContent(state: AppState) {
     item(key = "done_summary") {
         val context = LocalContext.current
         val notificationGranted = isNotificationGranted(context)
-        SmallTitle(text = "设置摘要", modifier = Modifier.fillMaxWidth())
+        SmallTitle(text = AppStrings.get(R.string.oobe_done_summary_title), modifier = Modifier.fillMaxWidth())
         OobeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
         ) {
             BasicComponent(
-                title = "账号",
-                summary = if (state.studentId.isBlank()) "统一认证登录后自动获取" else state.studentId,
+                title = AppStrings.get(R.string.oobe_done_account_title),
+                summary = if (state.studentId.isBlank()) AppStrings.get(R.string.oobe_done_account_auto) else state.studentId,
             )
             BasicComponent(
-                title = "权限",
-                summary = "通知${if (notificationGranted) "已开启" else "未开启"} · 桌面快捷方式${if (ShortcutPermission.isGranted(context)) "已授权" else "未授权"}",
+                title = AppStrings.get(R.string.oobe_done_permissions_title),
+                summary = AppStrings.get(
+                    R.string.oobe_done_permissions_summary,
+                    AppStrings.get(if (notificationGranted) R.string.oobe_done_status_on else R.string.oobe_done_status_off),
+                    AppStrings.get(if (ShortcutPermission.isGranted(context)) R.string.oobe_done_status_granted else R.string.oobe_done_status_not_granted),
+                ),
             )
         }
     }
@@ -1545,7 +1520,7 @@ private fun OobeBottomRow(
         ) {
             if (onBack != null) {
                 SecondaryButton(
-                    text = "上一步",
+                    text = stringResource(R.string.oobe_previous),
                     onClick = onBack,
                     modifier = Modifier.weight(1f),
                 )
@@ -1632,7 +1607,7 @@ private fun GrantedCheckIndicator() {
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
-            contentDescription = "已选择",
+            contentDescription = stringResource(R.string.oobe_selected),
             tint = colorScheme.primary,
             modifier = Modifier.size(20.dp),
         )

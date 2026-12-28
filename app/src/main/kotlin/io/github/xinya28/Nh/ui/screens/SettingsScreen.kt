@@ -23,20 +23,25 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.xinya28.Nh.AppState
-import io.github.xinya28.Nh.BuildConfig
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.card.CardStore
 import io.github.xinya28.Nh.ui.component.FoldablePreferenceSection
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
+import io.github.xinya28.Nh.ui.util.AppLanguage
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -98,7 +103,6 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onOpenOther: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenDebug: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onReplayOnboarding: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -112,8 +116,16 @@ fun SettingsScreen(
     val pendingPermissions = remember { settingsPendingPermissionCount(context) }
 
     val themeState = state.themeState
-    val darkModeLabels = listOf("跟随系统", "浅色", "深色")
-    val barStyleLabels = listOf("关闭", "Miuix 玻璃", "iOS 液态玻璃")
+    val darkModeLabels = listOf(
+        stringResource(R.string.stg_follow_system),
+        stringResource(R.string.stg_dark_mode_light),
+        stringResource(R.string.stg_dark_mode_dark),
+    )
+    val barStyleLabels = listOf(
+        stringResource(R.string.stg_bar_style_off),
+        stringResource(R.string.stg_bar_style_miuix),
+        stringResource(R.string.stg_bar_style_ios),
+    )
     val darkModeLabel = darkModeLabels.getOrElse(themeState.darkMode) { darkModeLabels[0] }
     val barStyleLabel = barStyleLabels.getOrElse(themeState.floatingBottomBarStyle) { barStyleLabels[1] }
 
@@ -130,13 +142,13 @@ fun SettingsScreen(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "设置",
+                    title = stringResource(R.string.stg_settings_title),
                     scrollBehavior = scrollBehavior,
                     contentScrolledSignal = { pageListState.canScrollBackward },
                     navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -158,7 +170,61 @@ fun SettingsScreen(
                 overscrollEffect = null,
             ) {
                 item {
-                    SmallTitle(text = "外观", modifier = Modifier.padding(top = 6.dp))
+                    // 切换「跟随系统」且解析后的语言与当前一致时系统不会重建 Activity，
+                    // 用本地 revision 触发一次重组，让摘要立即更新为最新选择。
+                    var languageRevision by remember { mutableIntStateOf(0) }
+                    val languageIndex = remember(languageRevision) { AppLanguage.currentIndex(context) }
+                    val followSystemLabel = stringResource(R.string.stg_follow_system)
+                    SmallTitle(text = stringResource(R.string.stg_account), modifier = Modifier.padding(top = 6.dp))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        ArrowPreference(
+                            title = stringResource(R.string.stg_account_info),
+                            startAction = { SettingsEntryIcon(AppSymbol.Wallet) },
+                            summary = when {
+                                displayStudentId.isBlank() -> stringResource(R.string.stg_account_unbound)
+                                state.nickname.isBlank() -> displayStudentId
+                                else -> stringResource(R.string.stg_account_id_nickname, displayStudentId, state.nickname)
+                            },
+                            onClick = onOpenAccount,
+                        )
+                    }
+
+                    SmallTitle(text = stringResource(R.string.stg_personalization))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        ArrowPreference(
+                            startAction = { SettingsEntryIcon(AppSymbol.Settings) },
+                            title = stringResource(R.string.stg_appearance_title),
+                            summary = stringResource(R.string.stg_appearance_summary),
+                            onClick = onOpenAppearance,
+                        )
+                        MilletDropdownPreference(
+                            startAction = { SettingsEntryIcon(AppSymbol.Settings) },
+                            title = stringResource(R.string.stg_language_title),
+                            summary = stringResource(
+                                R.string.stg_language_current,
+                                if (languageIndex == 0) followSystemLabel
+                                else AppLanguage.nativeNames.getOrElse(languageIndex) { "" },
+                            ),
+                            items = AppLanguage.nativeNames.mapIndexed { idx, name -> if (idx == 0) followSystemLabel else name },
+                            selectedIndex = languageIndex.coerceIn(0, 2),
+                            onSelectedIndexChange = { idx ->
+                                AppLanguage.apply(context, idx)
+                                languageRevision++
+                            },
+                        )
+                    }
+
+                    SmallTitle(text = stringResource(R.string.stg_general))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -166,29 +232,27 @@ fun SettingsScreen(
                             .padding(bottom = 12.dp),
                     ) {
                         FoldablePreferenceSection(
-                            title = "外观与主题",
-                            summary = "$darkModeLabel · 底栏 $barStyleLabel",
-                            icon = AppSymbol.Theme,
+                            title = stringResource(R.string.stg_general),
+                            summary = stringResource(R.string.stg_general_summary),
+                            icon = AppSymbol.Settings,
                             initiallyExpanded = true,
                         ) {
-                            MilletDropdownPreference(
-                                startAction = { SettingsEntryIcon(AppSymbol.Theme) },
-                                title = "深色模式",
-                                summary = "当前：$darkModeLabel",
-                                items = darkModeLabels,
-                                selectedIndex = themeState.darkMode.coerceIn(0, 2),
-                                onSelectedIndexChange = { themeState.updateDarkMode(it) },
+                            ArrowPreference(
+                                title = stringResource(R.string.stg_notifications),
+                                startAction = { SettingsEntryIcon(AppSymbol.Notifications) },
+                                summary = if (notifEnabled) stringResource(R.string.stg_state_on) else stringResource(R.string.stg_state_off),
+                                onClick = onOpenNotifications,
                             )
                             ArrowPreference(
-                                startAction = { SettingsEntryIcon(AppSymbol.Settings) },
-                                title = "个性化与主题",
-                                summary = "底栏样式 · 模糊 · 取色 · 返回动画",
-                                onClick = onOpenAppearance,
+                                title = stringResource(R.string.stg_privacy_permissions),
+                                startAction = { SettingsEntryIcon(AppSymbol.Privacy) },
+                                summary = stringResource(R.string.stg_privacy_summary, pendingPermissions),
+                                onClick = onOpenPrivacy,
                             )
                         }
                     }
 
-                    SmallTitle(text = "通用")
+                    SmallTitle(text = stringResource(R.string.stg_others))
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -196,61 +260,24 @@ fun SettingsScreen(
                             .padding(bottom = 12.dp),
                     ) {
                         ArrowPreference(
-                            title = "账号信息",
-                            startAction = { SettingsEntryIcon(AppSymbol.Wallet) },
-                            summary = when {
-                                displayStudentId.isBlank() -> "未绑定账号 · 统一认证登录后自动获取"
-                                state.nickname.isBlank() -> displayStudentId
-                                else -> "${displayStudentId}（${state.nickname}）"
-                            },
-                            onClick = onOpenAccount,
-                        )
-                        ArrowPreference(
-                            title = "通知",
-                            startAction = { SettingsEntryIcon(AppSymbol.Notifications) },
-                            summary = if (notifEnabled) "已开启" else "未开启",
-                            onClick = onOpenNotifications,
-                        )
-                        ArrowPreference(
-                            title = "隐私与权限",
-                            startAction = { SettingsEntryIcon(AppSymbol.Privacy) },
-                            summary = "数据仅保存在本机 · 待授权项 $pendingPermissions 项",
-                            onClick = onOpenPrivacy,
-                        )
-                    }
-
-                    SmallTitle(text = "更多")
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(
-                            title = "其他",
+                            title = stringResource(R.string.stg_others),
                             startAction = { SettingsEntryIcon(AppSymbol.Settings) },
-                            summary = "接口设置 · 小组件 · 存储 · 引导",
+                            summary = stringResource(R.string.stg_others_summary),
                             onClick = onOpenOther,
                         )
-                        if (BuildConfig.DEBUG) {
-                            ArrowPreference(
-                                title = "调试",
-                                startAction = { SettingsEntryIcon(AppSymbol.Debug) },
-                                summary = "日志等级 · 导出日志 · 系统信息",
-                                onClick = onOpenDebug,
-                            )
-                        } else {
-                            ArrowPreference(
-                                title = "诊断日志",
-                                startAction = { SettingsEntryIcon(AppSymbol.Debug) },
-                                summary = "导出日志 · 分享日志",
-                                onClick = onOpenDebug,
-                            )
-                        }
+                    }
+
+                    SmallTitle(text = stringResource(R.string.stg_about))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
                         ArrowPreference(
-                            title = "关于",
+                            title = stringResource(R.string.stg_about),
                             startAction = { SettingsEntryIcon(AppSymbol.Info) },
-                            summary = "版本信息 · 开源许可 · 开源地址",
+                            summary = stringResource(R.string.stg_about_summary),
                             onClick = onOpenAbout,
                         )
                     }

@@ -1,6 +1,7 @@
 package io.github.xinya28.Nh.feature.water
 
 import android.content.Context
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.card.CardStore
 import io.github.xinya28.Nh.feature.card.EasytongClient
 import io.github.xinya28.Nh.feature.card.ci
@@ -11,6 +12,7 @@ import io.github.xinya28.Nh.net.DirectHttpClient
 import io.github.xinya28.Nh.net.DirectNetwork
 import io.github.xinya28.Nh.net.DirectNetworkError
 import io.github.xinya28.Nh.net.DirectNetworkException
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -59,13 +61,13 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
     suspend fun fetch(): WaterCodeResult = withContext(Dispatchers.IO) {
         val cfg = cfg()
         if (!cfg.isConfigured()) {
-            throw WaterCodeException.NotConfigured("用水码接口未配置")
+            throw WaterCodeException.NotConfigured(AppStrings.get(R.string.water_api_not_configured))
         }
         val accNum = cardStore.accNum()
         val epid = cardStore.epid().orEmpty()
         val token = if (cfg.useCardSession) cardStore.token() else ""
         if (cfg.useCardSession && token.isBlank()) {
-            throw WaterCodeException.NotLoggedIn("尚未登录校园卡，无法获取用水码")
+            throw WaterCodeException.NotLoggedIn(AppStrings.get(R.string.water_not_logged_in_card))
         }
         if (cfg.path.contains("randomWaterCodeApp")) {
             fetchUwc(cfg, accNum, epid, token)
@@ -78,9 +80,10 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
 
     private suspend fun fetchUwc(cfg: WaterEndpoint, accNum: String, epid: String, token: String): WaterCodeResult {
         if (accNum.isBlank()) {
-            throw WaterCodeException.NotLoggedIn("缺少校园卡账号（AccNum），请先登录校园卡")
+            throw WaterCodeException.NotLoggedIn(AppStrings.get(R.string.water_missing_accnum))
         }
-        val params = parseJsonObject(cfg.paramsJson, "请求参数").let { resolvePlaceholders(it, accNum, epid, token) }
+        val params = parseJsonObject(cfg.paramsJson, AppStrings.get(R.string.water_label_request_params))
+            .let { resolvePlaceholders(it, accNum, epid, token) }
         if (!params.has("accNum") || params.optString("accNum").isBlank()) {
             params.put("accNum", accNum)
         }
@@ -89,7 +92,7 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
         headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
         headers["Accept"] = "application/json"
         headers["User-Agent"] = "Mozilla/5.0 (Linux; Android) NJNU-Helper-UWC/1.0"
-        parseJsonObject(cfg.headersJson, "请求头").let { h ->
+        parseJsonObject(cfg.headersJson, AppStrings.get(R.string.water_label_request_headers)).let { h ->
             val keys = h.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
@@ -109,10 +112,10 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
         } catch (e: DirectNetworkException) {
             throw mapDirectError(e)
         }
-        if (resp.code == 401) throw WaterCodeException.SessionExpired("登录已过期（HTTP 401）")
+        if (resp.code == 401) throw WaterCodeException.SessionExpired(AppStrings.get(R.string.water_session_expired_http))
         if (resp.code !in 200..299) {
             if (resp.body.contains("login", ignoreCase = true)) {
-                throw WaterCodeException.SessionExpired("登录已过期")
+                throw WaterCodeException.SessionExpired(AppStrings.get(R.string.water_session_expired))
             }
             throw WaterCodeException.Network("HTTP ${resp.code}")
         }
@@ -125,9 +128,9 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
      */
     suspend fun createRanCode(): WaterCodeResult = withContext(Dispatchers.IO) {
         val cfg = cfg()
-        if (!cfg.isConfigured()) throw WaterCodeException.NotConfigured("用水码接口未配置")
+        if (!cfg.isConfigured()) throw WaterCodeException.NotConfigured(AppStrings.get(R.string.water_api_not_configured))
         val accNum = cardStore.accNum()
-        if (accNum.isBlank()) throw WaterCodeException.NotLoggedIn("缺少校园卡账号（AccNum），请先登录校园卡")
+        if (accNum.isBlank()) throw WaterCodeException.NotLoggedIn(AppStrings.get(R.string.water_missing_accnum))
         val body = UwcClient.buildRequestBody(JSONObject().put("accNum", accNum))
         val headers = linkedMapOf(
             "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8",
@@ -141,7 +144,7 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
         } catch (e: DirectNetworkException) {
             throw mapDirectError(e)
         }
-        if (resp.code == 401) throw WaterCodeException.SessionExpired("登录已过期（HTTP 401）")
+        if (resp.code == 401) throw WaterCodeException.SessionExpired(AppStrings.get(R.string.water_session_expired_http))
         if (resp.code !in 200..299) throw WaterCodeException.Network("HTTP ${resp.code}")
         val envelope = UwcClient.parseEnvelope(resp.body)
         parseUwcResult(envelope, cfg)
@@ -151,7 +154,8 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
     private fun parseUwcResult(envelope: JSONObject, cfg: WaterEndpoint): WaterCodeResult {
         val codeStr = envelope.optString("code", "").trim()
         if (codeStr != "1") {
-            val msg = envelope.optString("msg", "").trim().ifBlank { "请求失败（code=$codeStr）" }
+            val msg = envelope.optString("msg", "").trim()
+                .ifBlank { AppStrings.get(R.string.water_request_failed_code, codeStr) }
             val expired = codeStr == "-2" || codeStr == "401" || codeStr == "40004" ||
                 msg.contains("登录", true) || msg.contains("token", true) ||
                 msg.contains("过期", true) || msg.contains("会话", true)
@@ -198,7 +202,8 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
     // ---------------- 旧 easytong 兼容实现 ----------------
 
     private suspend fun fetchLegacy(cfg: WaterEndpoint, accNum: String, epid: String, token: String): WaterCodeResult {
-        val params = parseJsonObject(cfg.paramsJson, "请求参数").let { resolvePlaceholders(it, accNum, epid, token) }
+        val params = parseJsonObject(cfg.paramsJson, AppStrings.get(R.string.water_label_request_params))
+            .let { resolvePlaceholders(it, accNum, epid, token) }
         val fields = LinkedHashMap<String, String?>()
         val it = params.keys()
         while (it.hasNext()) {
@@ -216,7 +221,7 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
         headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
         headers["Accept"] = "application/json"
         if (cfg.useCardSession && token.isNotBlank()) headers["Authorization"] = token
-        parseJsonObject(cfg.headersJson, "请求头").let { h ->
+        parseJsonObject(cfg.headersJson, AppStrings.get(R.string.water_label_request_headers)).let { h ->
             val keys = h.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
@@ -237,26 +242,26 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
         } catch (e: DirectNetworkException) {
             throw mapDirectError(e)
         }
-        if (resp.code == 401) throw WaterCodeException.SessionExpired("登录已过期（HTTP 401）")
+        if (resp.code == 401) throw WaterCodeException.SessionExpired(AppStrings.get(R.string.water_session_expired_http))
         if (resp.code !in 200..299) throw WaterCodeException.Network("HTTP ${resp.code}")
         val json = try {
             JSONObject(resp.body)
         } catch (e: Exception) {
             if (resp.body.contains("login", ignoreCase = true)) {
-                throw WaterCodeException.SessionExpired("登录已过期")
+                throw WaterCodeException.SessionExpired(AppStrings.get(R.string.water_session_expired))
             }
-            throw WaterCodeException.Network("响应解析失败", e)
+            throw WaterCodeException.Network(AppStrings.get(R.string.water_response_parse_failed), e)
         }
         val codeNum = json.ci("code")?.toIntOrNull()
         if (codeNum != null && codeNum != 1) {
-            val msg = json.ci("msg") ?: "请求失败（code=$codeNum）"
+            val msg = json.ci("msg") ?: AppStrings.get(R.string.water_request_failed_code, codeNum)
             val expired = codeNum == 401 || codeNum == 40004 || msg.contains("token", true) ||
                 msg.contains("登录") || msg.contains("过期") || msg.contains("会话")
             if (expired) throw WaterCodeException.SessionExpired(msg)
             throw WaterCodeException.Api(codeNum, msg)
         }
         val code = extractCode(json, cfg.codeField)
-            ?: throw WaterCodeException.Api(codeNum ?: -1, "响应中未找到用水码字段")
+            ?: throw WaterCodeException.Api(codeNum ?: -1, AppStrings.get(R.string.water_code_field_missing))
         val now = System.currentTimeMillis()
         val expireAt = extractExpireAt(json, cfg, now)
         return WaterCodeResult(code = code, expireAtMillis = expireAt)
@@ -265,8 +270,9 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
     private fun mapDirectError(e: DirectNetworkException): WaterCodeException =
         when (e.error) {
             DirectNetworkError.NO_DIRECT_NETWORK, DirectNetworkError.TIMEOUT ->
-                WaterCodeException.Network("无法连接校园网：${e.message}")
-            DirectNetworkError.IO -> WaterCodeException.Network("网络请求失败：${e.message}", e)
+                WaterCodeException.Network(AppStrings.get(R.string.water_cannot_connect_campus, e.message.orEmpty()))
+            DirectNetworkError.IO ->
+                WaterCodeException.Network(AppStrings.get(R.string.water_network_request_failed, e.message.orEmpty()), e)
         }
 
     private fun joinUrl(baseUrl: String, path: String): String {
@@ -301,7 +307,7 @@ class WaterCodeClient(context: Context, private val timeoutMs: Int = 10000) {
         val t = raw.trim()
         if (t.isEmpty()) return JSONObject()
         return runCatching { JSONObject(t) }.getOrElse {
-            throw WaterCodeException.Network("${label}不是合法 JSON 对象")
+            throw WaterCodeException.Network(AppStrings.get(R.string.water_invalid_json_object, label))
         }
     }
 

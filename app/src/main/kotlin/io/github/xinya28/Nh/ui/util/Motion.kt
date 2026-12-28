@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalMotion
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
@@ -145,7 +147,7 @@ fun RotatingRefreshIcon(
     }
     Icon(
         imageVector = AppSymbol.Refresh,
-        contentDescription = "刷新",
+        contentDescription = stringResource(R.string.stg_refresh),
         tint = tint,
         modifier = modifier.graphicsLayer { rotationZ = angleState?.value ?: 0f },
     )

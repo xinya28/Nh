@@ -5,7 +5,10 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.annotation.StringRes
 import io.github.xinya28.Nh.BuildConfig
+import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,13 +26,16 @@ import java.util.concurrent.Executors
  * 支持导出/分享/清空。API 与 android.util.Log 保持同名同签名，便于调用点直接切换。
  */
 object AppLogger {
-    enum class Level(val key: String, val label: String, val priority: Int) {
-        VERBOSE("verbose", "详细", 2),
-        DEBUG("debug", "调试", 3),
-        INFO("info", "信息", 4),
-        WARN("warn", "警告", 5),
-        ERROR("error", "错误", 6),
-        OFF("off", "关闭", 7);
+    enum class Level(val key: String, @StringRes private val labelRes: Int, val priority: Int) {
+        VERBOSE("verbose", R.string.dbg_level_verbose, 2),
+        DEBUG("debug", R.string.dbg_level_debug, 3),
+        INFO("info", R.string.dbg_level_info, 4),
+        WARN("warn", R.string.dbg_level_warn, 5),
+        ERROR("error", R.string.dbg_level_error, 6),
+        OFF("off", R.string.dbg_level_off, 7);
+
+        val label: String
+            get() = AppStrings.get(labelRes).ifEmpty { key.replaceFirstChar { it.uppercase(Locale.getDefault()) } }
 
         companion object {
             fun fromKey(key: String?): Level =
@@ -195,21 +201,21 @@ object AppLogger {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences("campus_helper_prefs", Context.MODE_PRIVATE)
         val content = StringBuilder()
-        content.appendLine("NNU Helper 诊断日志")
-        content.appendLine("生成时间: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.getDefault()).format(Date())}")
-        content.appendLine("版本: ${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE}) buildType=${BuildConfig.BUILD_TYPE}")
-        content.appendLine("设备: ${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        content.appendLine(str(app, R.string.dbg_export_header))
+        content.appendLine(str(app, R.string.dbg_export_generated_at, SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.getDefault()).format(Date())))
+        content.appendLine(str(app, R.string.dbg_export_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.BUILD_TYPE))
+        content.appendLine(str(app, R.string.dbg_export_device, "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"))
         content.appendLine("ABI: ${Build.SUPPORTED_ABIS.joinToString(",")}")
-        content.appendLine("外观: ${prefs.getString("appearance", "system")} | UI: ${prefs.getString("ui_style", "miuix")} | onboarded=${prefs.getBoolean("onboarded", false)}")
-        content.appendLine("日志等级: ${level.label}(${level.key})")
-        content.appendLine("日志文件: ${logFile(app).absolutePath}")
+        content.appendLine(str(app, R.string.dbg_export_appearance, "${prefs.getString("appearance", "system")} | UI: ${prefs.getString("ui_style", "miuix")} | onboarded=${prefs.getBoolean("onboarded", false)}"))
+        content.appendLine(str(app, R.string.dbg_export_log_level, "${level.label}(${level.key})"))
+        content.appendLine(str(app, R.string.dbg_export_log_file, logFile(app).absolutePath))
         content.appendLine()
-        content.appendLine("---- 内存日志（最近 $MAX_BUFFER 条）----")
+        content.appendLine(str(app, R.string.dbg_export_memory_logs, MAX_BUFFER))
         content.appendLine(snapshotText(MAX_BUFFER))
         val file = logFile(app)
         if (file.exists()) {
             content.appendLine()
-            content.appendLine("---- 文件日志（尾部 400 行）----")
+            content.appendLine(str(app, R.string.dbg_export_file_logs))
             runCatching { file.readLines().takeLast(400).forEach { content.appendLine(it) } }
         }
         // 兜底再脱敏一次（幂等），确保导出/分享文件不出现明文敏感信息
@@ -231,7 +237,7 @@ object AppLogger {
             val uri = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             if (uri != null) {
                 app.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                return "下载/NNUHelper/$fileName"
+                return str(app, R.string.dbg_export_location, fileName)
             }
         }
         val dir = File(app.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), "NNUHelper").apply { mkdirs() }
@@ -255,4 +261,7 @@ object AppLogger {
         t.printStackTrace(PrintWriter(sw))
         return sw.toString()
     }
+
+    private fun str(context: Context, @StringRes id: Int, vararg args: Any): String =
+        AppStrings.get(id, *args).ifEmpty { context.getString(id, *args) }
 }

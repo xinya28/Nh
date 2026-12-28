@@ -31,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +43,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import io.github.xinya28.Nh.R
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -164,7 +166,7 @@ fun AuthLoginNoticeDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(
-                            text = "取消",
+                            text = stringResource(R.string.auth_action_cancel),
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                         )
@@ -181,7 +183,7 @@ fun AuthLoginNoticeDialog(
                             ),
                         ) {
                             Text(
-                                text = "同意并继续",
+                                text = stringResource(R.string.auth_action_agree_continue),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )

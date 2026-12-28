@@ -33,8 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.xinya28.Nh.AppState
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AnimatedItem
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
@@ -107,13 +109,13 @@ fun NotificationSettingsScreen(
             BlurredBar(backdrop, blurActive) {
                 MilletTopAppBar(
                     color = barColor,
-                    title = "通知",
+                    title = stringResource(R.string.stg_notifications),
                     scrollBehavior = scrollBehavior,
 contentScrolledSignal = { scrollState.value > 0 },
                                         navigationIcon = {
                         BarIconButton(
                             icon = AppSymbol.Back,
-                            contentDescription = "返回",
+                            contentDescription = stringResource(R.string.stg_back),
                             onClick = onBack,
                         )
                     },
@@ -133,9 +135,9 @@ contentScrolledSignal = { scrollState.value > 0 },
                 .padding(top = 4.dp, bottom = bottomInset + 28.dp),
         ) {
             AnimatedItem(index = 0) {
-                MiuixSettingsGroup(title = "通知与提醒") {
+                MiuixSettingsGroup(title = stringResource(R.string.stg_notifications_reminders)) {
                     SwitchPreference(
-                        title = "通知提醒",
+                        title = stringResource(R.string.stg_notification_reminder),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Notifications,
@@ -145,9 +147,9 @@ contentScrolledSignal = { scrollState.value > 0 },
                             )
                         },
                         summary = if (notifGranted) {
-                            "系统通知权限已授予；上课、校园卡余额与电费提醒"
+                            stringResource(R.string.stg_notif_granted_summary)
                         } else {
-                            "系统通知权限未授予，打开开关将请求授权"
+                            stringResource(R.string.stg_notif_denied_summary)
                         },
                         checked = notifGranted && state.notificationsEnabled,
                         onCheckedChange = { want ->
@@ -166,7 +168,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                         },
                     )
                     ArrowPreference(
-                        title = "系统通知设置",
+                        title = stringResource(R.string.stg_system_notification_settings),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Notifications,
@@ -175,7 +177,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "在系统设置中管理通知权限与渠道",
+                        summary = stringResource(R.string.stg_system_notification_summary),
                         onClick = {
                             notifGranted = hasNotificationPermissionLocal(context)
                             val ok = runCatching {
@@ -196,7 +198,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                         },
                     )
                     SwitchPreference(
-                        title = "电量低提醒",
+                        title = stringResource(R.string.stg_low_battery_alert),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Electricity,
@@ -205,7 +207,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        summary = "宿舍电费低于阈值时通知",
+                        summary = stringResource(R.string.stg_low_battery_summary),
                         checked = lowBatteryEnabled,
                         onCheckedChange = {
                             lowBatteryEnabled = it
@@ -213,8 +215,8 @@ contentScrolledSignal = { scrollState.value > 0 },
                         },
                     )
                     MilletDropdownPreference(
-                        title = "电量低提醒阈值",
-                        summary = "当前：剩余 $threshold% 时提醒",
+                        title = stringResource(R.string.stg_low_battery_threshold),
+                        summary = stringResource(R.string.stg_threshold_current, threshold),
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Electricity,
@@ -223,7 +225,7 @@ contentScrolledSignal = { scrollState.value > 0 },
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
                         },
-                        items = NOTIF_THRESHOLD_OPTIONS.map { "剩余 $it% 时提醒" },
+                        items = NOTIF_THRESHOLD_OPTIONS.map { context.getString(R.string.stg_threshold_item, it) },
                         selectedIndex = NOTIF_THRESHOLD_OPTIONS.indexOf(threshold).coerceAtLeast(0),
                         onSelectedIndexChange = { idx ->
                             val next = NOTIF_THRESHOLD_OPTIONS.getOrElse(idx) { threshold }

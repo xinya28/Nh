@@ -67,12 +67,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.auth.AuthWebMode
 import io.github.xinya28.Nh.feature.auth.UnifiedAuthWebViewDialog
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
@@ -86,6 +88,7 @@ import io.github.xinya28.Nh.feature.schedule.ScheduleSource
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.AnimatedExpand
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
@@ -107,7 +110,15 @@ import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.TextField as TextField
 
-private val WEEKDAY_LABELS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+private val WEEKDAY_LABEL_RES = listOf(
+    R.string.sched_weekday_mon,
+    R.string.sched_weekday_tue,
+    R.string.sched_weekday_wed,
+    R.string.sched_weekday_thu,
+    R.string.sched_weekday_fri,
+    R.string.sched_weekday_sat,
+    R.string.sched_weekday_sun,
+)
 
 /** 课程色板（照搬 Nexio 课程的 iOS 系配色：蓝/绿/橙/紫/粉/青/靛/红）。 */
 private val COURSE_PALETTE = listOf(
@@ -163,7 +174,8 @@ private fun computeGridLayout(periods: List<SchedulePeriod>, periodCount: Int): 
             if (endMin != null && nextStart != null) {
                 val gap = nextStart - endMin
                 if (gap >= 60) {
-                    val label = if (nextStart < 17 * 60) "午休" else "晚休"
+                    val label = if (nextStart < 17 * 60) AppStrings.get(R.string.sched_break_lunch)
+                    else AppStrings.get(R.string.sched_break_evening)
                     items.add(GridItem.BreakBand(label, y, BREAK_HEIGHT))
                     y += BREAK_HEIGHT
                 }
@@ -314,9 +326,9 @@ fun ScheduleScreen(
                         level = WarningLevel.Error,
                         action = {
                             if (state.sessionExpired) {
-                                TextButton(text = "重新登录", onClick = { showAuth = true })
+                                TextButton(text = stringResource(R.string.sched_action_relogin), onClick = { showAuth = true })
                             } else {
-                                TextButton(text = "重试", onClick = { controller.refresh() })
+                                TextButton(text = stringResource(R.string.sched_action_retry), onClick = { controller.refresh() })
                             }
                         },
                     )
@@ -358,7 +370,8 @@ fun ScheduleScreen(
                                 color = colorScheme.onSurfaceVariantSummary,
                             )
                             Text(
-                                text = if (state.termName.isNotBlank()) "${state.termName} · 暂无排课" else "当前学期暂无排课",
+                                text = if (state.termName.isNotBlank()) stringResource(R.string.sched_empty_with_term, state.termName)
+                                else stringResource(R.string.sched_empty_current_term),
                                 fontSize = 12.sp,
                                 color = colorScheme.onSurfaceVariantSummary.copy(alpha = 0.8f),
                             )
@@ -374,7 +387,7 @@ fun ScheduleScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "正在加载课表…",
+                    text = stringResource(R.string.sched_loading),
                     fontSize = 14.sp,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
@@ -385,28 +398,32 @@ fun ScheduleScreen(
         if (showMore) {
             SheetOverlay(onDismiss = { showMore = false }) {
                 val updatedText = remember(state.fetchedAt) {
-                    if (state.fetchedAt <= 0L) "尚未拉取"
-                    else "上次更新 " + Instant.ofEpochMilli(state.fetchedAt)
-                        .atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
+                    if (state.fetchedAt <= 0L) AppStrings.get(R.string.sched_not_fetched)
+                    else AppStrings.get(
+                        R.string.sched_last_updated,
+                        Instant.ofEpochMilli(state.fetchedAt)
+                            .atZone(ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("MM-dd HH:mm")),
+                    )
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "课表",
+                        text = stringResource(R.string.sched_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         color = colorScheme.onSurface,
                     )
                     Text(
-                        text = buildString {
-                            append("学期：")
-                            append(state.termName.ifBlank { state.term.ifBlank { "—" } })
-                            append("\n共 ${state.maxWeek} 周 · 当前第 ${state.currentWeek} 周")
-                            append("\n$updatedText")
-                        },
+                        text = stringResource(
+                            R.string.sched_info_summary,
+                            state.termName.ifBlank { state.term.ifBlank { "—" } },
+                            state.maxWeek,
+                            state.currentWeek,
+                            updatedText,
+                        ),
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = colorScheme.onSurfaceVariantSummary,
@@ -416,7 +433,7 @@ fun ScheduleScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         TextButton(
-                            text = "回到本周",
+                            text = stringResource(R.string.sched_action_back_to_current_week),
                             onClick = {
                                 showMore = false
                                 controller.setWeek(state.currentWeek)
@@ -424,7 +441,8 @@ fun ScheduleScreen(
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            text = if (state.refreshing) "刷新中…" else "刷新课表",
+                            text = if (state.refreshing) stringResource(R.string.sched_action_refreshing)
+                            else stringResource(R.string.sched_action_refresh),
                             onClick = {
                                 showMore = false
                                 controller.refresh()
@@ -439,7 +457,7 @@ fun ScheduleScreen(
                     ) {
                         if (onOpenSettings != null) {
                             TextButton(
-                                text = "设置",
+                                text = stringResource(R.string.sched_action_settings),
                                 onClick = {
                                     showMore = false
                                     onOpenSettings()
@@ -449,7 +467,7 @@ fun ScheduleScreen(
                         }
                         if (state.loggedIn) {
                             TextButton(
-                                text = "退出登录",
+                                text = stringResource(R.string.sched_action_sign_out),
                                 onClick = {
                                     showMore = false
                                     controller.logout()
@@ -497,7 +515,7 @@ fun ScheduleScreen(
 /** 周次紧凑格式化：1-8,10,12-16 → "1-8、10、12-16 周"。 */
 private fun formatWeeks(weeks: List<Int>): String {
     val sorted = weeks.distinct().sorted()
-    if (sorted.isEmpty()) return "每周"
+    if (sorted.isEmpty()) return AppStrings.get(R.string.sched_every_week)
     val out = ArrayList<String>()
     var start = sorted.first()
     var prev = start
@@ -511,7 +529,13 @@ private fun formatWeeks(weeks: List<Int>): String {
         }
     }
     out.add(if (start == prev) "$start" else "$start-$prev")
-    return out.joinToString("、") + " 周"
+    if (out.size == 1 && !out[0].contains('-')) {
+        return AppStrings.get(R.string.sched_weeks_single, sorted.first())
+    }
+    return AppStrings.get(
+        R.string.sched_weeks_list,
+        out.joinToString(AppStrings.get(R.string.sched_weeks_separator)),
+    )
 }
 
 @Composable
@@ -535,7 +559,7 @@ private fun ScheduleTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "第 $week 周",
+                text = stringResource(R.string.sched_week_title, week),
                 fontSize = 21.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurface,
@@ -555,7 +579,7 @@ private fun ScheduleTopBar(
                 ) {
                     Icon(
                         imageVector = AppSymbol.Arrow,
-                        contentDescription = "上一周",
+                        contentDescription = stringResource(R.string.sched_cd_previous_week),
                         tint = if (week > 1) colorScheme.onSurfaceVariantSummary
                         else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.25f),
                         modifier = Modifier.size(14.dp).rotate(-90f),
@@ -571,7 +595,7 @@ private fun ScheduleTopBar(
                 ) {
                     Icon(
                         imageVector = AppSymbol.Arrow,
-                        contentDescription = "下一周",
+                        contentDescription = stringResource(R.string.sched_cd_next_week),
                         tint = if (week < maxWeek) colorScheme.onSurfaceVariantSummary
                         else colorScheme.onSurfaceVariantSummary.copy(alpha = 0.25f),
                         modifier = Modifier.size(14.dp).rotate(90f),
@@ -602,7 +626,7 @@ private fun ScheduleTopBar(
                 RoundIconButton(onClick = onRefresh) {
                     Icon(
                         imageVector = AppSymbol.Refresh,
-                        contentDescription = "刷新课表",
+                        contentDescription = stringResource(R.string.sched_action_refresh),
                         tint = colorScheme.onSurface,
                         modifier = Modifier
                             .size(20.dp)
@@ -661,7 +685,7 @@ private fun WeekdayHeader(
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
-                    text = WEEKDAY_LABELS[i],
+                    text = stringResource(WEEKDAY_LABEL_RES[i]),
                     fontSize = 14.sp,
                     fontWeight = if (isToday) FontWeight.Medium else FontWeight.Normal,
                     color = if (isToday) colorScheme.primary else colorScheme.onSurface,
@@ -888,7 +912,7 @@ private fun ScheduleNoticeSection(
     ) {
         if (unscheduled.isNotEmpty()) {
             NoticeCollapseCard(
-                title = "未排节次课程（${unscheduled.size}）",
+                title = stringResource(R.string.sched_unscheduled_title, unscheduled.size),
                 expanded = showUnscheduled,
                 onToggle = { showUnscheduled = !showUnscheduled },
             ) {
@@ -917,7 +941,7 @@ private fun ScheduleNoticeSection(
         }
         if (swapNotices.isNotEmpty()) {
             NoticeCollapseCard(
-                title = "换课通知（${swapNotices.size}）",
+                title = stringResource(R.string.sched_swaps_title, swapNotices.size),
                 expanded = showSwaps,
                 onToggle = { showSwaps = !showSwaps },
             ) {
@@ -973,7 +997,8 @@ private fun NoticeCollapseCard(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = if (expanded) "收起" else "展开",
+                    text = if (expanded) stringResource(R.string.sched_collapse)
+                    else stringResource(R.string.sched_expand),
                     fontSize = 12.sp,
                     color = colorScheme.primary,
                 )
@@ -1077,7 +1102,7 @@ private fun CourseDetailSheetHost(
                         )
                         if (!renaming) {
                             TextButton(
-                                text = "重命名",
+                                text = stringResource(R.string.sched_action_rename),
                                 onClick = {
                                     nameField.setTextAndPlaceCursorAtEnd(shownName)
                                     renaming = true
@@ -1088,7 +1113,7 @@ private fun CourseDetailSheetHost(
                     }
                     if (isRenamed) {
                         Text(
-                            text = "原名：${c.name}",
+                            text = stringResource(R.string.sched_original_name, c.name),
                             fontSize = 12.sp,
                             color = colorScheme.onSurfaceVariantSummary,
                         )
@@ -1099,20 +1124,28 @@ private fun CourseDetailSheetHost(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        DetailField("时间", formatCourseTime(c, periods))
+                        DetailField(stringResource(R.string.sched_field_time), formatCourseTime(c, periods))
                         if (c.location.isNotBlank()) {
-                            DetailField("地点", c.location)
+                            DetailField(stringResource(R.string.sched_field_location), c.location)
                         }
                         if (c.teacher.isNotBlank()) {
-                            DetailField("教师", c.teacher)
+                            DetailField(stringResource(R.string.sched_field_teacher), c.teacher)
                         }
-                        DetailField("周次", formatWeeks(c.weeks))
+                        DetailField(stringResource(R.string.sched_field_weeks), formatWeeks(c.weeks))
                         if (c.courseCode.isNotBlank()) {
+                            val sectionText = if (c.section.isNotBlank()) {
+                                stringResource(R.string.sched_section_suffix, c.section)
+                            } else {
+                                ""
+                            }
                             DetailField(
-                                "课程编号",
+                                stringResource(R.string.sched_field_course_code),
                                 buildString {
                                     append(c.courseCode)
-                                    if (c.section.isNotBlank()) append(" · ${c.section}班")
+                                    if (sectionText.isNotBlank()) {
+                                        append(" · ")
+                                        append(sectionText)
+                                    }
                                 },
                             )
                         }
@@ -1123,7 +1156,7 @@ private fun CourseDetailSheetHost(
                             ) {
                                 TextField(
                                     state = nameField,
-                                    label = "课程名称",
+                                    label = stringResource(R.string.sched_field_course_name),
                                     modifier = Modifier.fillMaxWidth(),
                                     lineLimits = TextFieldLineLimits.SingleLine,
                                 )
@@ -1132,7 +1165,7 @@ private fun CourseDetailSheetHost(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     TextButton(
-                                        text = "保存",
+                                        text = stringResource(R.string.sched_action_save),
                                         onClick = {
                                             onRename(c, nameField.text.toString())
                                             renaming = false
@@ -1141,7 +1174,7 @@ private fun CourseDetailSheetHost(
                                         colors = ButtonDefaults.textButtonColorsPrimary(),
                                     )
                                     TextButton(
-                                        text = "取消",
+                                        text = stringResource(R.string.sched_action_cancel),
                                         onClick = { renaming = false },
                                         modifier = Modifier.weight(1f),
                                     )
@@ -1158,13 +1191,13 @@ private fun CourseDetailSheetHost(
                     ) {
                         if (isRenamed && !renaming) {
                             TextButton(
-                                text = "还原默认名",
+                                text = stringResource(R.string.sched_action_restore_name),
                                 onClick = { onResetName(c) },
                                 modifier = Modifier.weight(1f),
                             )
                         }
                         TextButton(
-                            text = "关闭",
+                            text = stringResource(R.string.sched_action_close),
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -1200,15 +1233,20 @@ private fun DetailField(label: String, value: String) {
 
 private fun formatCourseTime(course: ScheduleCourse, periods: Map<Int, SchedulePeriod>): String {
     val out = StringBuilder()
-    out.append(WEEKDAY_LABELS[course.dayOfWeek.coerceIn(1, 7) - 1])
+    out.append(AppStrings.get(WEEKDAY_LABEL_RES[course.dayOfWeek.coerceIn(1, 7) - 1]))
     out.append(" ")
     out.append(
-        if (course.startPeriod == course.endPeriod) "第 ${course.startPeriod} 节"
-        else "第 ${course.startPeriod}-${course.endPeriod} 节",
+        if (course.startPeriod == course.endPeriod) {
+            AppStrings.get(R.string.sched_period_single, course.startPeriod)
+        } else {
+            AppStrings.get(R.string.sched_period_range, course.startPeriod, course.endPeriod)
+        },
     )
     val s = periods[course.startPeriod]?.start.orEmpty()
     val e = periods[course.endPeriod]?.end.orEmpty()
-    if (s.isNotBlank() && e.isNotBlank()) out.append("（$s-$e）")
+    if (s.isNotBlank() && e.isNotBlank()) {
+        out.append(AppStrings.get(R.string.sched_time_range_suffix, s, e))
+    }
     return out.toString()
 }
 
@@ -1263,14 +1301,14 @@ private fun ScheduleLoginView(
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "统一身份认证",
+            text = stringResource(R.string.sched_auth_title),
             fontSize = 17.sp,
             fontWeight = FontWeight.Medium,
             color = colorScheme.onSurface,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "登录统一身份认证后，这里会显示本学期课表。本应用只保存登录会话，不保存账号密码。",
+            text = stringResource(R.string.sched_login_detail),
             fontSize = 13.sp,
             lineHeight = 18.sp,
             color = colorScheme.onSurfaceVariantSummary,
@@ -1287,7 +1325,7 @@ private fun ScheduleLoginView(
         }
         Spacer(modifier = Modifier.height(16.dp))
         TextButton(
-            text = "统一认证登录",
+            text = stringResource(R.string.sched_action_login),
             onClick = onLogin,
             colors = ButtonDefaults.textButtonColorsPrimary(),
             modifier = Modifier.fillMaxWidth(),

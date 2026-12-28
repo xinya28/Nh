@@ -41,13 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.water.UwcClient
 import io.github.xinya28.Nh.feature.water.WaterCodeController
+import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -80,7 +83,11 @@ internal fun formatWaterRemain(remainSec: Long): String {
     val m = (total % 3600L) / 60L
     val s = total % 60L
     return if (days > 0L) {
-        "${days}天 %02d:%02d:%02d".format(h, m, s)
+        if (days == 1L) {
+            AppStrings.get(R.string.water_remain_one_day, h, m, s)
+        } else {
+            AppStrings.get(R.string.water_remain_days, days, h, m, s)
+        }
     } else {
         "%02d:%02d:%02d".format(h, m, s)
     }
@@ -88,9 +95,18 @@ internal fun formatWaterRemain(remainSec: Long): String {
 
 /** 有效时间文案：`10080 分钟（7 天）` / `120 分钟（2 小时）` / `90 分钟`。 */
 internal fun formatWaterValidMinutes(minutes: Int): String = when {
-    minutes > 0 && minutes % 1440 == 0 -> "$minutes 分钟（${minutes / 1440} 天）"
-    minutes > 0 && minutes % 60 == 0 -> "$minutes 分钟（${minutes / 60} 小时）"
-    else -> "$minutes 分钟"
+    minutes > 0 && minutes % 1440 == 0 -> {
+        val days = minutes / 1440
+        if (days == 1) AppStrings.get(R.string.water_valid_min_one_day, minutes)
+        else AppStrings.get(R.string.water_valid_min_days, minutes, days)
+    }
+    minutes > 0 && minutes % 60 == 0 -> {
+        val hours = minutes / 60
+        if (hours == 1) AppStrings.get(R.string.water_valid_min_one_hour, minutes)
+        else AppStrings.get(R.string.water_valid_min_hours, minutes, hours)
+    }
+    minutes == 1 -> AppStrings.get(R.string.water_valid_min_one, minutes)
+    else -> AppStrings.get(R.string.water_valid_min, minutes)
 }
 
 /**
@@ -137,6 +153,9 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
     val busy = state.loading || state.acquiring
     val needAcquire = code == null && !busy && state.needAcquire && state.error == null
 
+    val listPrefix = stringResource(R.string.water_list_prefix)
+    val listSep = stringResource(R.string.water_list_sep)
+    val waterLinkLabel = stringResource(R.string.water_clip_label)
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
     Box(modifier = Modifier.fillMaxSize()) {
@@ -147,13 +166,13 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                 BlurredBar(backdrop, blurActive) {
                     MilletTopAppBar(
                         color = barColor,
-                        title = "我的用水码",
+                        title = stringResource(R.string.water_title),
                         scrollBehavior = scrollBehavior,
                         contentScrolledSignal = { listState.canScrollBackward },
                         navigationIcon = {
                             BarIconButton(
                                 icon = AppSymbol.Back,
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.water_back),
                                 onClick = onBack,
                             )
                         },
@@ -186,12 +205,12 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 WarningCard(
-                                    message = "用水码接口未配置",
+                                    message = stringResource(R.string.water_api_not_configured),
                                     level = WarningLevel.Error,
                                 )
                                 Card(modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        text = "未找到南师大生活用水接口配置，请到「接口设置 → 用水码」重新应用南师大预设。",
+                                        text = stringResource(R.string.water_not_configured_hint),
                                         fontSize = 14.sp,
                                         lineHeight = 21.sp,
                                         color = colorScheme.onSurfaceContainerVariant,
@@ -228,7 +247,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Text(
-                                        text = "当前用水码",
+                                        text = stringResource(R.string.water_current_code),
                                         fontSize = 13.sp,
                                         color = colorScheme.onSurfaceVariantSummary,
                                     )
@@ -248,17 +267,22 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     if (code != null) {
+                                        val usableTimes = state.usableTimes?.takeIf { it > 0 }
                                         Text(
-                                            text = "有效期内可重复使用" + (state.usableTimes?.takeIf { it > 0 }?.let { " · 可用 $it 次" } ?: ""),
+                                            text = if (usableTimes != null) {
+                                                stringResource(R.string.water_valid_period_uses, usableTimes)
+                                            } else {
+                                                stringResource(R.string.water_valid_period_reusable)
+                                            },
                                             fontSize = 13.sp,
                                             color = colorScheme.onSurfaceVariantSummary,
                                         )
                                         if (expired) {
                                             Text(
                                                 text = when {
-                                                    state.acquiring -> "正在获取新用水码…"
-                                                    state.loading -> "正在查询…"
-                                                    else -> "已过期"
+                                                    state.acquiring -> stringResource(R.string.water_acquiring_new)
+                                                    state.loading -> stringResource(R.string.water_querying)
+                                                    else -> stringResource(R.string.water_expired)
                                                 },
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.Medium,
@@ -276,11 +300,11 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     } else {
                                         Text(
                                             text = when {
-                                                state.acquiring -> "正在获取用水码…"
-                                                state.loading -> "正在查询当前用水码…"
-                                                needAcquire -> "当前没有有效用水码"
-                                                state.error != null -> "查询失败"
-                                                else -> "尚未获取到用水码"
+                                                state.acquiring -> stringResource(R.string.water_acquiring_code)
+                                                state.loading -> stringResource(R.string.water_querying_current)
+                                                needAcquire -> stringResource(R.string.water_no_valid_code)
+                                                state.error != null -> stringResource(R.string.water_query_failed)
+                                                else -> stringResource(R.string.water_no_code_yet)
                                             },
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Medium,
@@ -289,13 +313,18 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     }
                                     val meta = buildList {
                                         state.validMinutes?.takeIf { it > 0 }?.let {
-                                            add("有效期 ${formatWaterValidMinutes(it)}")
+                                            add(stringResource(R.string.water_meta_valid, formatWaterValidMinutes(it)))
                                         }
                                         state.usableTimes?.takeIf { it > 0 }?.let {
-                                            add(if (code != null) "可用 $it 次" else "每个用水码可用 $it 次")
+                                            add(
+                                                if (code != null) stringResource(R.string.water_meta_usable, it)
+                                                else stringResource(R.string.water_usable_per_code, it),
+                                            )
                                         }
-                                        state.remainTimes?.let { add("今日还可获取 $it 次") }
-                                        state.intervalSeconds?.takeIf { it > 0 }?.let { add("两次获取间隔 $it 秒") }
+                                        state.remainTimes?.let { add(stringResource(R.string.water_remain_times, it)) }
+                                        state.intervalSeconds?.takeIf { it > 0 }?.let {
+                                            add(stringResource(R.string.water_interval, it))
+                                        }
                                     }
                                     if (meta.isNotEmpty()) {
                                         Text(
@@ -323,7 +352,10 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     enabled = !busy,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(if (code == null) "查询用水码" else "刷新用水码")
+                                    Text(
+                                        if (code == null) stringResource(R.string.water_action_query)
+                                        else stringResource(R.string.water_action_refresh),
+                                    )
                                 }
                                 if (code == null || expired) {
                                     Button(
@@ -339,7 +371,10 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                         enabled = !busy,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text(if (state.acquiring) "正在获取…" else "获取用水码")
+                                        Text(
+                                            if (state.acquiring) stringResource(R.string.water_action_getting)
+                                            else stringResource(R.string.water_action_acquire),
+                                        )
                                     }
                                 }
                                 if (state.needsCardLogin && onOpenCampusCard != null) {
@@ -347,7 +382,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                         onClick = onOpenCampusCard,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("去登录校园卡")
+                                        Text(stringResource(R.string.water_action_campus_card_login))
                                     }
                                 }
                                 Row(
@@ -356,13 +391,13 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     TextButton(
-                                        text = "打开官方生活用水页面",
+                                        text = stringResource(R.string.water_action_open_official),
                                         onClick = { openUrl(context, UwcClient.WEBAPP_URL) },
                                     )
                                     Spacer(Modifier.padding(horizontal = 2.dp))
                                     TextButton(
-                                        text = "复制链接",
-                                        onClick = { copyText(context, "生活用水链接", UwcClient.WEBAPP_URL) },
+                                        text = stringResource(R.string.water_action_copy_link),
+                                        onClick = { copyText(context, waterLinkLabel, UwcClient.WEBAPP_URL) },
                                     )
                                 }
                             }
@@ -406,19 +441,24 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         Text(
-                                            text = "还没有有效用水码",
+                                            text = stringResource(R.string.water_empty_title),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = colorScheme.onSurface,
                                         )
+                                        val remainSuffix = state.remainTimes?.let {
+                                            stringResource(R.string.water_empty_remain_suffix, it)
+                                        } ?: ""
+                                        val emptyLimits = buildList {
+                                            state.usableTimes?.takeIf { it > 0 }?.let {
+                                                add(stringResource(R.string.water_usable_per_code, it))
+                                            }
+                                            state.validMinutes?.takeIf { it > 0 }?.let {
+                                                add(stringResource(R.string.water_meta_valid, formatWaterValidMinutes(it)))
+                                            }
+                                        }.joinToString(listSep, prefix = listPrefix) { it }
                                         Text(
-                                            text = "「查询」只读取当前有效的用水码，不消耗次数；点上方「获取用水码」才会申请新码并消耗 1 次今日获取次数"
-                                                + (state.remainTimes?.let { "（今日剩余 $it 次）" } ?: "")
-                                                + buildList {
-                                                    state.usableTimes?.takeIf { it > 0 }?.let { add("每个用水码可用 $it 次") }
-                                                    state.validMinutes?.takeIf { it > 0 }?.let { add("有效期 ${formatWaterValidMinutes(it)}") }
-                                                }.joinToString("，", prefix = "，") { it }
-                                                + "。也可以打开官方生活用水页面点击「点击获取」后再回来刷新。",
+                                            text = stringResource(R.string.water_empty_desc, remainSuffix, emptyLimits),
                                             fontSize = 13.sp,
                                             lineHeight = 19.sp,
                                             color = colorScheme.onSurfaceVariantSummary,
@@ -430,7 +470,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
 
                         item(key = "footnote") {
                             Text(
-                                text = "用水码来自学校生活用水系统，有效期内可重复使用（可在多台设备上使用）；每个用水码有可用次数和有效期限制（以官方系统为准）。",
+                                text = stringResource(R.string.water_footnote),
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp,
                                 color = colorScheme.onSurfaceVariantSummary,
@@ -449,18 +489,23 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
             val remain = state.remainTimes
             val validMin = state.validMinutes
             val usable = state.usableTimes
-            val summary = buildString {
-                append("将向生活用水系统申请一个新的用水码")
-                if (remain != null) append("，会消耗 1 次今日获取次数（今日剩余 $remain 次）")
-                else append("，会消耗 1 次今日获取次数")
-                val limits = buildList {
-                    usable?.takeIf { it > 0 }?.let { add("每个用水码可用 $it 次") }
-                    validMin?.takeIf { it > 0 }?.let { add("有效期 ${formatWaterValidMinutes(it)}") }
+            val cost = if (remain != null) {
+                stringResource(R.string.water_confirm_cost_remain, remain)
+            } else {
+                stringResource(R.string.water_confirm_cost)
+            }
+            val limits = buildList {
+                usable?.takeIf { it > 0 }?.let {
+                    add(stringResource(R.string.water_usable_per_code, it))
                 }
-                if (limits.isNotEmpty()) append("，").append(limits.joinToString("，"))
-                append("。此操作由你主动确认后才会执行。")
+                validMin?.takeIf { it > 0 }?.let {
+                    add(stringResource(R.string.water_meta_valid, formatWaterValidMinutes(it)))
+                }
+            }.joinToString(listSep, prefix = listPrefix) { it }
+            val summary = buildString {
+                append(stringResource(R.string.water_confirm_desc, cost, limits))
                 if (remain != null && remain in 1..3) {
-                    append("\n\n提醒：今日获取次数仅剩 $remain 次，请按需获取。")
+                    append(stringResource(R.string.water_confirm_remain_warning, remain))
                 }
             }
             Box(
@@ -487,7 +532,7 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "获取新的用水码？",
+                            text = stringResource(R.string.water_confirm_title),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = colorScheme.onSurface,
@@ -502,12 +547,12 @@ fun WaterCodeScreen(onBack: () -> Unit, onOpenCampusCard: (() -> Unit)? = null) 
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             TextButton(
-                                text = "取消",
+                                text = stringResource(R.string.water_cancel),
                                 onClick = { showAcquireConfirm = false },
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(
-                                text = "确认获取",
+                                text = stringResource(R.string.water_confirm_acquire),
                                 onClick = {
                                     showAcquireConfirm = false
                                     WaterCodeController.acquire()
@@ -533,7 +578,7 @@ private fun WaterRemainLine(
 ) {
     if (acquiring) {
         Text(
-            text = "正在获取新用水码…",
+            text = stringResource(R.string.water_acquiring_new),
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
             color = colorScheme.onSurface,
@@ -542,7 +587,7 @@ private fun WaterRemainLine(
     }
     if (loading) {
         Text(
-            text = "正在查询…",
+            text = stringResource(R.string.water_querying),
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
             color = colorScheme.onSurface,
@@ -551,7 +596,7 @@ private fun WaterRemainLine(
     }
     val remainSec = if (expireAt != null) ((expireAt - ticker.value) / 1000L).coerceAtLeast(0L) else 0L
     Text(
-        text = "剩余 ${formatWaterRemain(remainSec)}",
+        text = stringResource(R.string.water_remain_prefix, formatWaterRemain(remainSec)),
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
         color = colorScheme.onSurface,
