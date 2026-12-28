@@ -585,7 +585,11 @@ private fun HomeShell(
                     containerColor = MiuixTheme.colorScheme.surface,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { _ ->
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    PagerScrollSemanticsGate(
+                        pagerState = pagerState,
+                        mainState = mainState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
@@ -598,11 +602,12 @@ private fun HomeShell(
                                 snapAnimationSpec = PagerNavigationSpringSpec,
                             ),
                         ) { page ->
-                            // 粗粒度可见性：仅当前/停稳页保留语义与活跃副作用，其余预热页清空语义，
-                            // 避免无障碍服务每帧遍历 4 页整棵语义树（3–8ms/帧 + 偶发 30ms 变更检查）。
+                            // 粗粒度可见性：只有停稳页（动画结束后停靠的页）保留语义与活跃副作用。
+                            // 滚动/切页动画期间停在出发页或清空整棵语义树，避免每帧遍历语义树
+                            // 与中途切换页面语义导致的 5–20ms 主线程阻塞。
                             val pageActiveState = remember(pagerState, page) {
                                 derivedStateOf {
-                                    page == pagerState.currentPage || page == pagerState.settledPage
+                                    page == pagerState.settledPage
                                 }
                             }
                             val pageActive = pageActiveState.value
@@ -725,6 +730,30 @@ private fun HomeShell(
                 }
             }
         }
+    }
+}
+
+/**
+ * 切页动画（Pager 滑动 / 程序化跳页过渡）期间临时清空 Pager 子树语义：
+ * 无障碍服务开启时，Compose 会在每次布局变化时重建整棵语义节点映射并按滚动轴发送事件
+ * （每次 1.7–20ms），是滚动动画掉帧的主要来源。停稳后恢复完整语义，不影响平常的无障碍读取。
+ */
+@Composable
+private fun PagerScrollSemanticsGate(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    mainState: MainPagerState,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val scrolling by remember(pagerState, mainState) {
+        derivedStateOf { pagerState.isScrollInProgress || mainState.isNavigating }
+    }
+    Box(
+        modifier = modifier.then(
+            if (scrolling) Modifier.clearAndSetSemantics {} else Modifier,
+        ),
+    ) {
+        content()
     }
 }
 
