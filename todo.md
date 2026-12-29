@@ -103,12 +103,12 @@
 - [x] **校园 VPN 下域名完全不解析（校外网站也打不开），改用校内 DNS 解析**
   - 根因：`CampusVpnService` 默认只给 tun 配置公网 DNS `114.114.114.114`，VPN 下经隧道无法完成解析；同时 `routeAll=false` 时校内 DNS 没有对应路由。真机日志确认 query-ip / tun / tx / rx 建立与保持均正常，问题在 DNS 解析。
   - 修复：默认 DNS 改为校内 `202.119.104.10`、`202.119.104.12`、`210.29.128.2`（nnu.edu.cn 权威递归 DNS 及校内备用 DNS）；`startIntent` / `onStartCommand` 支持 `dnsServers` 列表并兼容旧 `EXTRA_DNS` 单值（逗号拆分）；建 tun 时逐个 `addDnsServer`；`routeAll=false` 时为每个合法 IPv4 DNS 添加 `/32` 路由；日志展示全部 DNS 地址。未新增 VPN 页自定义 DNS 项，默认列表即可满足校内外域名解析。
-  - 验证：按用户要求改由用户真机验证（本代理不做设备验证、不开启 VPN）。
+  - 验证：按用户要求改由用户真机验证（本代理不做设备验证、不开启 VPN）。已推送 dev `efa102a`，CI run `52571390881` 成功，预发布 `v0.5.3-pre-dev` 已更新 `Nh_android_arm64_9_{release,debug}.apk`。
 
 - [x] **主页右滑校园码预览：卡片图标裁切 + 拖动时主页消失，需改真模糊**
   - 根因：`HomeSwipeQrPreview` 在模糊层之上叠了一层随进度淡出的不透明 `scheme.surface` 遮罩（暗色下为黑色），把主页内容与模糊层整体盖黑；卡片 `width(300.dp)` 配固定 `-332dp` 位移与左原点缩放，progress 较小时大半滑出屏幕左侧被裁切。
   - 修复：`BlurExt.milletMiuixBlurEffect` 新增 `blendAlpha` 参数（默认 0.8 保持其它调用点不变）；`DashboardScreen` 新增 `SwipePreviewBackdropBlur`，直接采样 `rootBackdrop` 的当前主页内容，按拖动进度插值 `blurRadius = 30f * p`、`blendAlpha = 0.32f * p`，移除不透明 surface 遮罩（`backdrop == null` 时降级为轻量暗化、不遮黑主页）；预览卡片改用 `BoxWithConstraints` 计算滑动距离，宽度 `minOf(300.dp, maxWidth)`，起始左缘贴屏、随进度滑至居中，全程不裁切，图标与提示文案完整可见。
-  - 验证：待用户真机验证。
+  - 验证：待用户真机验证；同上包含在 `v0.5.3-pre-dev` 构建中。
 
 ## 已完成（2026-12-29 固定 debug 签名）
 
