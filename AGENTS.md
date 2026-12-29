@@ -15,7 +15,7 @@
   - GitHub CLI：`gh workflow run release.yml --ref dev -f tag=v0.4.0`
   - 或 GitHub API：`POST /repos/xinya28/Nh/actions/workflows/release.yml/dispatches`，body `{"ref":"dev","inputs":{"tag":"v0.4.0"}}`
   - 或网页 Actions → `Build Release APK` → Run workflow，分支选 `dev`，tag 填当前版本号。
-  - 非 `main` 分支会自动生成 prerelease：`vX.Y.Z-pre-dev`，不要手工建正式 Release。
+  - 非 `main` 分支会自动生成 prerelease：`vX.Y.Z-pre-dev`，不要手工建正式 Release；同一 tag 的 prerelease 每次构建会先删除旧 release 再上传，只保留本次的 release+debug 两个 APK（不累积历史文件）。
 - 同一任务涉及多个 Agent 时，在 `todo.md` 条目下注明负责范围/文件，避免同时改共享文件；完成后注明验证结果。
 
 ## 硬性约定

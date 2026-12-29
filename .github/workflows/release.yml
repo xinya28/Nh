@@ -140,6 +140,18 @@ jobs:
 
           ls -lR dist
 
+      - name: Replace existing prerelease for same tag
+        # 预发布每次只保留本次构建的 release+debug 两个 APK：同一 tag 已有 prerelease 时先删除旧 release 与旧 tag，
+        # 避免每次 dev 构建都把新 APK 追加进同一个 release 里越堆越多。
+        if: steps.prepare.outputs.is_prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.prepare.outputs.tag }}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release delete "$TAG" --repo "${{ github.repository }}" --yes --cleanup-tag
+          fi
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

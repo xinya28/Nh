@@ -12,6 +12,10 @@
 
 ## 本轮反馈（已完成）
 
+- [x] **预发布 Release 不累积历史文件**
+  - 问题：`-pre-dev` 预发布每次构建追加新 APK，`v0.3.1-pre-dev` 累积 12 个资产。
+  - 修复：workflow 发布前的 prerelease 步骤先删除同 tag 旧 release 与旧 tag 再上传，只保留本次 release+debug 两个 APK；清理旧的 `v0.3.1-pre-dev` prerelease；文档同步说明。
+
 - [x] **版本号推进并发布 pre**：版本号按功能更新升次版本：`0.3.1` → `0.4.0`（versionCode 5，误发 0.3.2 已撤销），更新 AGENTS/HANDOFF/TASKS/BUILD/工作流示例与 RELEASE_NOTES，推送 `dev` 并触发 `v0.4.0-pre-dev` prerelease 构建。
 
 - [x] **组件二级页不能触发外层主 Tab 切换**
