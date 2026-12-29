@@ -100,7 +100,21 @@ class CampusVpnService : VpnService() {
                 val twfid = intent.getStringExtra(EXTRA_TWFID).orEmpty()
                 val token = intent.getByteArrayExtra(EXTRA_TOKEN)
                 val mtu = intent.getIntExtra(EXTRA_MTU, 1400)
-                val dns = intent.getStringExtra(EXTRA_DNS) ?: "114.114.114.114"
+                val dnsServers = run {
+                    val list = intent.getStringArrayListExtra(EXTRA_DNS_SERVERS)
+                        ?.map { it.trim() }
+                        ?.filter { it.isNotEmpty() }
+                    if (!list.isNullOrEmpty()) {
+                        list
+                    } else {
+                        intent.getStringExtra(EXTRA_DNS)
+                            ?.split(',')
+                            ?.map { it.trim() }
+                            ?.filter { it.isNotEmpty() }
+                            ?.takeIf { it.isNotEmpty() }
+                            ?: DEFAULT_DNS_SERVERS
+                    }
+                }
                 val routeAll = intent.getBooleanExtra(EXTRA_ROUTE_ALL, true)
                 if (token == null || token.size != 48 || twfid.isEmpty()) {
                     fail(getString(R.string.vpn_missing_params))
@@ -112,7 +126,7 @@ class CampusVpnService : VpnService() {
                 }
                 running = true
                 VpnRuntime.reset()
-                tunnelThread = Thread({ startTunnel(host, port, token, mtu, dns, routeAll) }, "campus-vpn-start").apply { start() }
+                tunnelThread = Thread({ startTunnel(host, port, token, mtu, dnsServers, routeAll) }, "campus-vpn-start").apply { start() }
                 return START_STICKY
             }
             else -> {
@@ -179,7 +193,16 @@ class CampusVpnService : VpnService() {
             ?: throw IOException(getString(R.string.vpn_resolve_failed, host, "no address"))
     }
 
-    private fun startTunnel(host: String, port: Int, token: ByteArray, mtu: Int, dns: String, routeAll: Boolean) {
+    private fun isValidIpv4(value: String): Boolean {
+        val parts = value.split('.')
+        if (parts.size != 4) return false
+        return parts.all { part ->
+            part.isNotEmpty() && part.length <= 3 && part.all { it.isDigit() } &&
+                part.toIntOrNull()?.let { it in 0..255 } == true
+        }
+    }
+
+    private fun startTunnel(host: String, port: Int, token: ByteArray, mtu: Int, dnsServers: List<String>, routeAll: Boolean) {
         try {
             val serverAddr = resolveServerAddress(host)
             VpnRuntime.log(getString(R.string.vpn_log_resolved, host, serverAddr.hostAddress ?: "?"))
@@ -211,7 +234,7 @@ class CampusVpnService : VpnService() {
                 .setSession(getString(R.string.vpn_session_name))
                 .setMtu(mtu)
                 .addAddress(ipStr, 32)
-                .addDnsServer(dns)
+                dnsServers.forEach { server -> builder.addDnsServer(server) }
             if (routeAll) {
                 builder.addRoute("0.0.0.0", 0)
             } else {
@@ -220,6 +243,10 @@ class CampusVpnService : VpnService() {
                 builder.addRoute("172.16.0.0", 12)
                 builder.addRoute("192.168.0.0", 16)
                 builder.addRoute("210.29.0.0", 16)
+                // 校内 DNS 服务器逐个 /32 走隧道，确保 DNS 包不会落到物理网卡
+                dnsServers.filter { isValidIpv4(it) }.forEach { server ->
+                    builder.addRoute(server, 32)
+                }
             }
             builder.setBlocking(true)
             val pfd = builder.establish() ?: throw IOException(getString(R.string.vpn_establish_null))
@@ -230,7 +257,7 @@ class CampusVpnService : VpnService() {
                 getString(
                     R.string.vpn_log_tun_up,
                     mtu,
-                    dns,
+                    dnsServers.joinToString(", "),
                     getString(if (routeAll) R.string.vpn_log_route_all else R.string.vpn_log_route_campus),
                 ),
             )
@@ -416,6 +443,8 @@ class CampusVpnService : VpnService() {
         const val EXTRA_PORT = "port"
         const val EXTRA_MTU = "mtu"
         const val EXTRA_DNS = "dns"
+        const val EXTRA_DNS_SERVERS = "dns_servers"
+        val DEFAULT_DNS_SERVERS = listOf("202.119.104.10", "202.119.104.12", "210.29.128.2")
         const val EXTRA_ROUTE_ALL = "route_all"
         private const val NOTIF_CHANNEL = "campus_vpn"
         private const val NOTIF_ID = 0x5650
@@ -428,7 +457,7 @@ class CampusVpnService : VpnService() {
             host: String = "vpn.nnu.edu.cn",
             port: Int = 443,
             mtu: Int = 1400,
-            dns: String = "114.114.114.114",
+            dnsServers: List<String> = DEFAULT_DNS_SERVERS,
             routeAll: Boolean = true,
         ): Intent = Intent(context, CampusVpnService::class.java).apply {
             action = ACTION_START
@@ -437,7 +466,8 @@ class CampusVpnService : VpnService() {
             putExtra(EXTRA_HOST, host)
             putExtra(EXTRA_PORT, port)
             putExtra(EXTRA_MTU, mtu)
-            putExtra(EXTRA_DNS, dns)
+            putStringArrayListExtra(EXTRA_DNS_SERVERS, ArrayList(dnsServers))
+            putExtra(EXTRA_DNS, dnsServers.joinToString(","))
             putExtra(EXTRA_ROUTE_ALL, routeAll)
         }
 

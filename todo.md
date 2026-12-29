@@ -96,16 +96,19 @@
 
 ## 进行中
 
-- [ ] **校园 VPN 下域名完全不解析（校外网站也打不开），需修复 DNS 解析与校内 DNS**
-  - 现象（用户更正）：不是个别校内资源无法访问，而是 VPN 下完全不解析域名——连校外网站走该 VPN 也打不开（内网 IP 直连可达，说明隧道本身连通，问题在 DNS 解析）。
-  - 根因线索：`CampusVpnService.startIntent` 的 `dns` 默认值为 `114.114.114.114`，`VpnScreen.connect()` 调用时未传 `dns` 参数，`startTunnel` 直接 `builder.addDnsServer(dns)`；tun 只配置了公网 DNS，DNS 请求经 tun/tx 转发后无响应或不可达。需排查：tun 建立后 53 端口 UDP/TCP DNS 包是否能经 tx 流正确往返（源地址过滤是否误过滤 DNS 包、rx 回包是否正常写回 tun）、`addDnsServer(\"114.114.114.114\")` 是否需改为校内 DNS（学校下发的 DNS）、或系统解析器未接受 VPN DNS；确认后修复 DNS 解析。
-  - 需求：VPN 连接后域名解析正常（校外+校内域名均可解析），并优先/正确使用校内 DNS（确定学校下发 DNS 地址，可考虑 VPN 页提供 DNS 设置项并同步中英文文案），验证浏览器/校内资源与校外网站均可正常打开。
+暂无。
 
-- [ ] **主页右划校园码预览：卡片图标显示不全 + 拖动时主页内容消失需改真模糊**
-  - 现象（截图）：暗色模式下右划时整页内容几乎全黑消失（只剩顶栏标题与底栏），预览卡片从左侧露出一半、标题与内部图标被屏幕左边裁掉显示不全。
-  - 根因线索：`DashboardScreen.HomeSwipeQrPreview` 在模糊层之上叠了一层随进度淡出的不透明 `scheme.surface` 覆盖层（`alpha = 1f - p`），暗色下即黑色，把主页与模糊层整体盖掉——所以看起来主页消失而不是模糊；这层实色遮罩应移除/改为真正的实时背景模糊（采样 `rootBackdrop` 的主页内容，模糊层本身 alpha 随进度渐显）。
-  - 预览卡片问题：卡片 `width(300.dp)` 配 `translationX = -(1-progress) * 332dp` + `transformOrigin(0f, 0.5f)`，progress 较小时卡片整体滑出屏幕左侧被裁切，图标与文案只露出一部分；需保证拖动过程中卡片完整在屏内可见（或位移起点/宽度/裁切修正），占位图标 `AppSymbol.CampusCard` 完整显示。
-  - 需求：右划时背景应是「当前主页内容的模糊效果」（随进度渐显的毛玻璃，不透明覆盖层不能盖住主页），预览卡片从左侧滑入且内容（图标+提示文案）始终完整可见。
+## 已完成（2026-12-30 第四轮修复，待用户验证）
+
+- [x] **校园 VPN 下域名完全不解析（校外网站也打不开），改用校内 DNS 解析**
+  - 根因：`CampusVpnService` 默认只给 tun 配置公网 DNS `114.114.114.114`，VPN 下经隧道无法完成解析；同时 `routeAll=false` 时校内 DNS 没有对应路由。真机日志确认 query-ip / tun / tx / rx 建立与保持均正常，问题在 DNS 解析。
+  - 修复：默认 DNS 改为校内 `202.119.104.10`、`202.119.104.12`、`210.29.128.2`（nnu.edu.cn 权威递归 DNS 及校内备用 DNS）；`startIntent` / `onStartCommand` 支持 `dnsServers` 列表并兼容旧 `EXTRA_DNS` 单值（逗号拆分）；建 tun 时逐个 `addDnsServer`；`routeAll=false` 时为每个合法 IPv4 DNS 添加 `/32` 路由；日志展示全部 DNS 地址。未新增 VPN 页自定义 DNS 项，默认列表即可满足校内外域名解析。
+  - 验证：按用户要求改由用户真机验证（本代理不做设备验证、不开启 VPN）。
+
+- [x] **主页右滑校园码预览：卡片图标裁切 + 拖动时主页消失，需改真模糊**
+  - 根因：`HomeSwipeQrPreview` 在模糊层之上叠了一层随进度淡出的不透明 `scheme.surface` 遮罩（暗色下为黑色），把主页内容与模糊层整体盖黑；卡片 `width(300.dp)` 配固定 `-332dp` 位移与左原点缩放，progress 较小时大半滑出屏幕左侧被裁切。
+  - 修复：`BlurExt.milletMiuixBlurEffect` 新增 `blendAlpha` 参数（默认 0.8 保持其它调用点不变）；`DashboardScreen` 新增 `SwipePreviewBackdropBlur`，直接采样 `rootBackdrop` 的当前主页内容，按拖动进度插值 `blurRadius = 30f * p`、`blendAlpha = 0.32f * p`，移除不透明 surface 遮罩（`backdrop == null` 时降级为轻量暗化、不遮黑主页）；预览卡片改用 `BoxWithConstraints` 计算滑动距离，宽度 `minOf(300.dp, maxWidth)`，起始左缘贴屏、随进度滑至居中，全程不裁切，图标与提示文案完整可见。
+  - 验证：待用户真机验证。
 
 ## 已完成（2026-12-29 固定 debug 签名）
 

@@ -44,11 +44,12 @@ fun Modifier.milletMiuixBlurEffect(
     enabled: Boolean = true,
     blurRadius: Float = 25f,
     shape: Shape = RectangleShape,
+    blendAlpha: Float = 0.8f,
 ): Modifier {
     // 统一模糊开关：档位为「关闭」时任何调用点都不再绘制毛玻璃。
     val mode = LocalBlurMode.current
     if (!mode.enabled || !enabled || backdrop == null) return this
-    val blendColor = MiuixTheme.colorScheme.surface.copy(alpha = 0.8f)
+    val blendColor = MiuixTheme.colorScheme.surface.copy(alpha = blendAlpha.coerceIn(0f, 1f))
     return this.then(
         Modifier.textureBlur(
             backdrop = backdrop,

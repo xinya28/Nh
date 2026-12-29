@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -996,6 +997,30 @@ fun DashboardScreen(
     }
 
 /**
+ * 右滑预览的背景毛玻璃层：读取拖动进度并把根 backdrop 的当前主页内容按进度从「不模糊、无着色」
+ * 连续渐变到「30 模糊半径 + 轻微 surface 着色」，实现随拖动渐显的实时背景模糊。
+ * 这里读取 [swipePxState]，仅在拖动期间重组这一小块模糊层，不带动整页重组。
+ */
+@Composable
+private fun SwipePreviewBackdropBlur(
+    swipePxState: State<Float>,
+    thresholdPx: Float,
+    backdrop: LayerBackdrop,
+) {
+    val p = (swipePxState.value / thresholdPx).coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .milletMiuixBlurEffect(
+                backdrop = backdrop,
+                enabled = p > 0.001f,
+                blurRadius = 30f * p,
+                blendAlpha = 0.32f * p,
+            ),
+    )
+}
+
+/**
  * 首页右滑过程中的校园码预览层：
  * - 仅在 [visibleState] 为 true 时组合，避免常驻开销；
  * - 卡片从左侧随拖动进度滑入，位移 / 透明度 / 缩放只在 graphicsLayer 绘制层读取 [swipePxState]；
@@ -1016,7 +1041,6 @@ private fun HomeSwipeQrPreview(
 ) {
     if (!visibleState.value) return
     val scheme = MiuixTheme.colorScheme
-    val slideDistancePx = with(LocalDensity.current) { HOME_SWIPE_PREVIEW_SLIDE_DISTANCE.toPx() }
     val hint = when {
         !cardConfigured -> stringResource(R.string.home_qr_pull_not_configured)
         !cardLoggedIn -> stringResource(R.string.home_qr_pull_need_login)
@@ -1024,53 +1048,46 @@ private fun HomeSwipeQrPreview(
         else -> stringResource(R.string.home_qr_pull_hint)
     }
     Box(modifier = Modifier.fillMaxSize()) {
-        // 背景模糊层：填满全屏、始终以完整 alpha 绘制（不要包在会渐变的 graphicsLayer 内，
-        // 否则模糊节点可能随父层 alpha=0 被跳过或无法采样到已录制的根 backdrop）。
+        // 背景模糊层：直接采样根 backdrop 的当前主页内容，随拖动进度从 0 渐增至 30 模糊半径并
+        // 叠加轻微 surface 着色。始终以完整 alpha 绘制（不包在会从 alpha=0 渐变的 graphicsLayer 内，
+        // 避免模糊节点在 progress=0 时被跳过或无法采样到已录制的根 backdrop）。
         if (backdrop != null) {
+            SwipePreviewBackdropBlur(
+                swipePxState = swipePxState,
+                thresholdPx = thresholdPx,
+                backdrop = backdrop,
+            )
+        } else {
+            // 模糊关闭/设备不支持时的降级路径：只叠一层随进度渐显的轻量暗化，不遮住主页内容。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .milletMiuixBlurEffect(
-                        backdrop = backdrop,
-                        enabled = true,
-                        blurRadius = 30f,
-                    ),
+                    .graphicsLayer {
+                        val p = (swipePxState.value / thresholdPx).coerceIn(0f, 1f)
+                        alpha = 0.35f * p
+                    }
+                    .background(scheme.surface),
             )
         }
-        // 模糊渐显：不透明 surface 覆盖层随拖动进度淡出（progress=0 时与页面完全一致），
-        // 再叠加随进度淡入的轻微暗色遮罩，保证模糊层真正可见且过渡平顺。
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val p = (swipePxState.value / thresholdPx).coerceIn(0f, 1f)
-                    alpha = 1f - p
-                }
-                .background(scheme.surface),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val p = (swipePxState.value / thresholdPx).coerceIn(0f, 1f)
-                    alpha = (if (backdrop != null) 0.22f else 0.35f) * p
-                }
-                .background(if (backdrop != null) Color.Black else scheme.surface),
-        )
-        // 预览卡片：进度按最大拉出距离归一化，达到阈值时约 50% 拉出，与弹层滑入起点连续。
-        Box(
+        // 预览卡片：进度按最大拉出距离归一化；起始位置贴住屏幕左缘（完整在屏内），
+        // 随进度滑到居中含内边距的位置，全程不发生左侧裁切。
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 24.dp),
-            contentAlignment = Alignment.CenterStart,
+            contentAlignment = Alignment.Center,
         ) {
+            val cardWidth = minOf(300.dp, maxWidth)
+            val slideDistancePx = with(LocalDensity.current) {
+                (16.dp + ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp)).toPx()
+            }
             Card(
                 modifier = Modifier
-                    .width(300.dp)
+                    .width(cardWidth)
                     .graphicsLayer {
                         val progress = (swipePxState.value / maxPx).coerceIn(0f, 1f)
                         translationX = -(1f - progress) * slideDistancePx
-                        alpha = progress.coerceIn(0f, 1f)
+                        alpha = (progress * 2f).coerceIn(0f, 1f)
                         val scale = 0.88f + 0.12f * progress
                         scaleX = scale
                         scaleY = scale
