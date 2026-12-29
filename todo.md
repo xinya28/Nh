@@ -123,6 +123,8 @@
   - 修复：`HOME_SWIPE_QR_THRESHOLD` 56dp→40dp、`HOME_SWIPE_QR_MAX` 116dp→96dp、`HOME_SWIPE_QR_DAMPING` 1.5→0.45（公式 `max*d/(max+0.45d)`，达到 40dp 折算距离约需实际拖动 49dp，加 touchSlop 约 57dp）；保留阻尼回弹与触摸阈值，预览卡片/弹层进度衔接逻辑不变。
   - 验证：待用户真机验证。
 
+> 本轮构建：dev `136db14`，CI run `52582440142` 成功，已更新预发布 `v0.6.0-pre-dev`（`Nh_android_arm64_10_release.apk` / `Nh_android_arm64_10_debug.apk`）；以上均待用户真机验证。
+
 ## 已完成（2026-12-30 第四轮修复，待用户验证）
 
 - [x] **校园 VPN 下域名完全不解析（校外网站也打不开），改用校内 DNS 解析**
