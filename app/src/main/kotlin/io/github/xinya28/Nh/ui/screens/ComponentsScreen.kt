@@ -291,6 +291,7 @@ fun ComponentsScreen(
                     VpnScreen(
                         onBack = {},
                         embedded = true,
+                        scrollBehavior = vpnScrollBehavior,
                         topContentPadding = contentTopPadding,
                         bottomContentPadding = bottomContentPadding,
                     )

@@ -93,6 +93,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -111,6 +112,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 fun VpnScreen(
     onBack: () -> Unit,
     embedded: Boolean = false,
+    scrollBehavior: ScrollBehavior? = null,
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = 0.dp,
 ) {
@@ -344,7 +346,10 @@ fun VpnScreen(
         BackHandler(enabled = true) { onBack() }
     }
 
-    val scrollBehavior = MiuixScrollBehavior()
+    // 嵌入组件 Tab 时必须复用 ComponentsScreen 顶栏使用的 ScrollBehavior：
+    // 否则孤儿 ScrollBehavior 的 nestedScroll 会让 LazyColumn 无法滚动，顶栏也无法折叠。
+    val fallbackScrollBehavior = MiuixScrollBehavior()
+    val activeScrollBehavior = scrollBehavior ?: fallbackScrollBehavior
     val listState = rememberLazyListState()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur && !embedded)
@@ -384,7 +389,7 @@ fun VpnScreen(
                     MilletTopAppBar(
                         color = barColor,
                         title = stringResource(R.string.vpn_title),
-                        scrollBehavior = scrollBehavior,
+                        scrollBehavior = activeScrollBehavior,
                         contentScrolledSignal = { listState.canScrollBackward },
                         navigationIcon = {
                             BarIconButton(
@@ -410,8 +415,8 @@ fun VpnScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .scrollEndHaptic()
-                    .overScrollTopAppBar(scrollBehavior)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    .overScrollTopAppBar(activeScrollBehavior)
+                    .nestedScroll(activeScrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(
                     top = listTopPadding,
                     bottom = listBottomPadding,
