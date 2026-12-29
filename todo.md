@@ -96,6 +96,22 @@
 
 ## 进行中
 
+- [ ] **全面检查页面动画衔接（转场/手势/弹层过渡是否连续）并改进**
+  - 范围：主 Tab 切换（`MainPage` HorizontalPager 与底栏玻璃）、组件分类列表↔组件二级页（`ComponentReveal`/`LocalComponentReveal` 转场与 `ResetScrollOnInactive` 滚动复位时机）、二级页 `NavDisplay` 返回动画/keyframe、弹层（校园码弹层从预览卡片进度衔接滑入、设置下拉与弹出菜单 `TopLayerHost`、确认遮罩/`MiuixConfirmDialog`、选宿舍 Picker）、OOBE 步骤切换、预测性返回跟手与松手提交/取消回弹。
+  - 检查点：同一属性在多处动画叠加时是否有跳变/闪烁/双影（例：alpha 与 scale 同时驱动、入场与退场 duration 不匹配）、预览→弹层交接是否位置连续、返回时滚动复位是否过早/过晚、快速连续操作（连点入口、连切 Tab）是否错乱或残留状态；发现的问题直接改进并记录。
+
+- [ ] **全面检查页面跳转逻辑（导航栈/来源返回/边界状态）并改进**
+  - 范围：`MainPage` 的 `componentSelection` / `componentSource` 来源追踪与 `exitComponentSubPage` 返回逻辑、`NavDisplay` 路由栈与 `Navigator`、组件子页 ↔ 分类列表 ↔ 主页卡片入口、设置各级子页（主题/账号/通知/隐私/其他/调试/关于）、独立与嵌入态子页（Vpn/WaterCode/ApiSettings）、OOBE 流程、外部链接/系统设置跳转、桌面小部件点击跳转。
+  - 检查点：冷启动/进程恢复/旋转重建后来源与栈是否正确、系统返回键/手势/顶栏返回按钮行为一致、`hideBottomBar`/外层 Pager `userScrollEnabled` 禁用状态切换是否残留、返回后是否恢复正确 Tab 与滚动位置、重复跳转（连点条目）是否重复入栈或状态丢失、深层页返回一次是否退回正确来源。
+
+- [ ] **检查动画曲线是否符合 Miuix 规范并统一**
+  - 范围：`ui/theme/MotionTokens.kt` 已有全局动效参数（folmeSpring 系列 / FastOutSlowInEasing 等），但各页仍有大量手写曲线：`DashboardScreen`/`HomeCampusCodeOverlay`/`HomeSwipeQrPreview`（spring 0.86/600、0.9/650、0.86/550 等自定义值）、`ScheduleScreen`（spring 0.86/380、tween 180/160/220）、`CampusCardScreen`（StiffnessMediumLow 等 Compose 默认 spring）、`AboutScreen`（tween 650）、`OobeScreen`（自定 CubicBezierEasing 与 os3CubicEase）、`CampusHelperApp`（tween 380/260）、`ComponentsScreen` 等。
+  - 检查点：对照 Miuix 官方参数（页面/列表显示 `folmeSpring(1f, 0.35f)`、按压 `folmeSpring(0.8f, 0.25f)`、收起 `folmeSpring(1f, 0.15f)`、淡入淡出 `tween(200, FastOutSlowInEasing)`），逐处核对并统一到 `MotionTokens`/Miuix 原语，删除各自发明的时长与曲线；保留并尊重「减少动态效果」开关；验证改动后动画时长/回弹手感一致。
+
+- [ ] **全面检查安全问题与性能问题并改进**
+  - 安全：`SecurePrefs`/Keystore 加密与 64 条明文 LRU、`LogRedactor`+`AppLogger` 脱敏覆盖（VPN/账号/Cookie/token 不得入日志）、`WebView` 安全设置与安全浏览、`data_extraction_rules`/禁备份、`SecureScreen` 防截屏、生物识别门禁（当前隐藏）、明文域名白名单（`njnu.edu.cn`/`nnu.edu.cn`/`202.119.107.126`）、证书指纹 TOFU 与重置、剪贴板敏感标记、release R8/DEBUGGABLE、签名与密钥不入库、FileProvider 暴露范围；排查新增代码（VPN L3IP 隧道、校园卡缓存、桌面小部件、Dialog/WebView）是否有敏感信息落盘明文、日志泄漏、导出组件/Intent 重定向、WebView JS 桥暴露等。
+  - 性能：冷启动与首帧（Baseline Profile 是否仍缺失）、主 Tab 页面重组范围（Ticker 每秒重组是否外溢、`derivedStateOf` 使用）、`HorizontalPager` 录制 backdrop 的 GPU 开销/模糊层采样成本（`SwipePreviewBackdropBlur`、玻璃底栏、弹层模糊）、`LazyColumn` key 与稳定性、内存泄漏（Controller/Service/VPN 线程与 tun 释放）、`Debug` 日志环形缓冲/滚动文件、`AppLogger` 同步写入、APK 体积；问题直接修复并给出前后数据。
+
 - [ ] **校园码弹层弹出后：主页背景与弹层卡片背景都应有模糊效果**
   - 现象（截图，04:52）：松手弹出「校园码」弹层后，背景只是半透明黑色遮罩（`Color.Black.copy(alpha = 0.45f)`）、主页内容仍清晰可见；弹窗卡片本身也是不透明 Card、没有模糊。
   - 需求：弹层弹出后（1）背后主页内容应有模糊效果（类似右划预览时的实时背景模糊，随进度渐显），（2）弹层卡片自身背景也应是半透明模糊玻璃（`milletMiuixBlurEffect` / Miuix 玻璃材质），而不是纯色卡片。参考 `HomeSwipeQrPreview` 的 `SwipePreviewBackdropBlur` 用 `rootBackdrop` 采样实现。
