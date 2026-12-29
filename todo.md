@@ -98,6 +98,12 @@
 
 暂无。
 
+## 已完成（2026-12-29 固定 debug 签名）
+
+- [x] **固定 debug 签名**
+  - 仓库根目录新增标准公开 `debug.keystore`（alias `androiddebugkey`，storepass/keypass `android`，RSA 2048，10000 天，证书 SHA-256 `5D:5D:38:B7:35:2F:29:F6:34:A5:AC:5C:81:1E:E7:C4:9F:61:A7:3D:04:C0:F4:58:A7:47:6E:11:0B:97:E2:7C`），`.gitignore` 增加 `!debug.keystore` 例外；`app/build.gradle.kts` 的 `signingConfigs.debug` 显式指向该文件，release 签名逻辑不变。
+  - 验证：本地 `assembleDebug` / `assembleRelease` 通过，apksigner 核对 debug APK 证书 SHA-256 与 `debug.keystore` 一致，release APK 证书仍为 `72:FD:D5:F2:E2:DB:D1:D1:92:D0:CB:1C:30:9E:BA:B4:EB:54:4F:F8:11:42:64:7F:5E:08:6B:77:9E:F0:50:0F`。
+
 ## 已完成（2026-12-29 第三轮修复）
 
 - [x] **配置 GitHub Actions 发布签名 Secrets**

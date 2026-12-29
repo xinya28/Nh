@@ -10,6 +10,7 @@ toolchain.env
 secrets.properties
 keystore.properties
 *.keystore
+!debug.keystore
 *.jks
 
 # IDE

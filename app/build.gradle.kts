@@ -73,6 +73,17 @@ android {
                 keyPassword = releaseKeyPassword
             }
         }
+        // 固定 debug 签名：使用仓库根目录入库的 debug.keystore（标准公开调试密钥），
+        // 避免 CI runner 每次生成新 debug keystore 导致 debug APK 无法互相覆盖安装。
+        val debugKeystoreFile = rootProject.file("debug.keystore")
+        if (debugKeystoreFile.exists()) {
+            maybeCreate("debug").apply {
+                storeFile = debugKeystoreFile
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {

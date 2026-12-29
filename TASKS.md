@@ -13,6 +13,7 @@
   - [x] 开启 R8 代码压缩与资源缩减（`proguard-rules.pro`），关闭 `DEBUGGABLE`；体积 18.5MB → 2.2MB，虚拟屏核心功能验证通过
   - [x] 正式发布签名：本地 `keystore.properties` / `NH_RELEASE_*` 环境变量配置与缺失回退 debug 签名完成
   - [x] 在 GitHub 仓库配置签名 Secrets（RELEASE_KEYSTORE_BASE64 / RELEASE_KEYSTORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD）：release 包使用发布密钥 `release.keystore` 签名，debug 包保持 debug 签名
+  - [x] 固定 debug 签名：仓库根目录入库标准公开 `debug.keystore`（alias `androiddebugkey`），`signingConfigs.debug` 显式指向它，CI 与本地 debug APK 签名一致（证书 SHA-256 `5D:5D:38:B7:35:2F:29:F6:34:A5:AC:5C:81:1E:E7:C4:9F:61:A7:3D:04:C0:F4:58:A7:47:6E:11:0B:97:E2:7C`），可互相覆盖安装
   - [x] 版本号策略：当前 0.5.2（versionCode 8），发版递增 versionCode 与 versionName
   - [x] release 隐藏调试入口，保留诊断日志导出与日志输出
 

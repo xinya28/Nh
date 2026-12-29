@@ -50,9 +50,11 @@ keyPassword=<密钥库密码>
 
 GitHub Actions 发布构建通过 4 个 Secrets 注入：`RELEASE_KEYSTORE_BASE64`（keystore 的 base64 编码）、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`；`RELEASE_KEYSTORE_BASE64` 为空时跳过并回退 debug 签名。
 
-当前 GitHub 仓库已配置上述 4 个 Secrets：release（rc）包由正式发布密钥签名（证书 SHA-256：`72:FD:D5:F2:E2:DB:D1:D1:92:D0:CB:1C:30:9E:BA:B4:EB:54:4F:F8:11:42:64:7F:5E:08:6B:77:9E:F0:50:0F`）；debug 包保持 debug 签名（CI 每次构建由 runner 自动生成 debug keystore，仅用于测试，不保证跨版本覆盖安装）。
+当前 GitHub 仓库已配置上述 4 个 Secrets：release（rc）包由正式发布密钥签名（证书 SHA-256：`72:FD:D5:F2:E2:DB:D1:D1:92:D0:CB:1C:30:9E:BA:B4:EB:54:4F:F8:11:42:64:7F:5E:08:6B:77:9E:F0:50:0F`）。
 
-`keystore.properties`、`*.keystore`、`*.jks` 均不入库，请自行妥善备份密钥库与密码。
+debug 包使用仓库根目录入库的固定 `debug.keystore` 签名（`signingConfigs.debug` 显式指向该文件，alias `androiddebugkey`，storepass/keypass 均为 `android`，证书 SHA-256：`5D:5D:38:B7:35:2F:29:F6:34:A5:AC:5C:81:1E:E7:C4:9F:61:A7:3D:04:C0:F4:58:A7:47:6E:11:0B:97:E2:7C`），CI 与本地构建的 debug APK 签名一致，可互相覆盖安装。debug keystore 属于标准公开调试密钥，可放心入库（`.gitignore` 中 `*.keystore` 已加 `!debug.keystore` 例外）。
+
+`keystore.properties`、`release.keystore` 等 `*.keystore`（`debug.keystore` 除外）、`*.jks` 均不入库；release 密钥仍只保存在本地或 GitHub Actions Secrets，请自行妥善备份密钥库与密码。
 
 ## 发布规范
 
