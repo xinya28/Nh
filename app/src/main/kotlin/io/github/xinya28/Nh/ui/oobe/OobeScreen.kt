@@ -137,6 +137,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -294,16 +295,15 @@ fun OobeScreen(
             }
             // 引导阶段背景提升到步骤切换之外常驻：各步骤共用同一份光效实例与时间轴，
             // 切换步骤时背景流光/配色阶段不会从头重播。
+            // 模糊采样源改由各引导页在内容区（不含顶栏/底栏）本地录制，背景绘制层不参与录制，
+            // 否则顶栏渐进模糊与底部操作区只能采到平滑渐变，页面内容不被模糊。
             MiuixTheme(colors = guideColors) {
-                val guideBackdrop = rememberBlurBackdrop(enableBlur = true)
                 Box(modifier = Modifier.fillMaxSize()) {
                     BgEffectBackground(
                         dynamicBackground = remember { isRuntimeShaderSupported() },
                         isOs3Effect = true,
                         isFullSize = true,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(guideBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
+                        modifier = Modifier.fillMaxSize(),
                         effectBackground = true,
                         isDarkTheme = false,
                         alpha = revealProgress,
@@ -329,7 +329,6 @@ fun OobeScreen(
                             OobeGuidePage(
                                 step = step,
                                 state = state,
-                                backdrop = guideBackdrop,
                                 revealProgress = revealProgress,
 
                                 horizontalSafeInsetsStart = horizontalSafeInsets.calculateStartPadding(layoutDirection),
@@ -649,7 +648,6 @@ private fun headerOf(step: OobeStep): GuideHeader = when (step) {
 private fun OobeGuidePage(
     step: OobeStep,
     state: AppState,
-    backdrop: LayerBackdrop?,
     revealProgress: () -> Float,
     horizontalSafeInsetsStart: androidx.compose.ui.unit.Dp,
     horizontalSafeInsetsEnd: androidx.compose.ui.unit.Dp,
@@ -745,7 +743,33 @@ private fun OobeGuidePage(
     // Privacy 步骤需要滚动到底并勾选同意后才允许继续。
     // 状态由 OobeScreen 按步骤保存：返回重进保留已勾选与滚到底状态。
     val colorScheme = MiuixTheme.colorScheme
-    val permBackdrop = backdrop
+    // 引导页动态背景的平均色调：既用于无模糊时顶栏回退色，也作为本地 backdrop 录制层的不透明预填底色，
+    // 保证顶栏/底栏模糊采样结果为「色调 + 内容」，能盖住原文、避免拖影双影。
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val guideTint = remember(colorScheme.surface, screenWidthDp) {
+        val deviceType = if (screenWidthDp >= 600) DeviceType.PAD else DeviceType.PHONE
+        val isDark = colorScheme.surface.luminance() < 0.5f
+        val preset = BgEffectConfig.get(deviceType, isDark, true)
+        val centers = preset.colors1
+        var r = 0f
+        var g = 0f
+        var b = 0f
+        for (i in 0 until 4) {
+            val base = i * 4
+            val a = centers[base + 3]
+            r += centers[base] * a + colorScheme.surface.red * (1f - a)
+            g += centers[base + 1] * a + colorScheme.surface.green * (1f - a)
+            b += centers[base + 2] * a + colorScheme.surface.blue * (1f - a)
+        }
+        Color(r / 4f, g / 4f, b / 4f)
+    }
+    // 每页各自录制内容区（顶部标题 + 列表，不含顶栏与底部操作区）作为模糊采样源：
+    // 顶栏渐进模糊与底部 OobeBottomBar 在录制范围之外，可正常采样到被模糊的页面内容；背景光效仍跨步骤常驻。
+    val permBackdrop = if (isRuntimeShaderSupported()) {
+        rememberLayerBackdrop(backgroundColor = guideTint)
+    } else {
+        null
+    }
     val permScrollBehavior = MiuixScrollBehavior()
         val permListState = rememberLazyListState()
         val permContentScrolled = {
@@ -801,30 +825,12 @@ private fun OobeGuidePage(
                         permBackdrop,
                         blurActive = permBackdrop != null && permCollapsed,
                     ) {
-                        val permScreenWidthDp = LocalConfiguration.current.screenWidthDp
-                        val permBarTint = remember(colorScheme.surface, permScreenWidthDp) {
-                            val deviceType = if (permScreenWidthDp >= 600) DeviceType.PAD else DeviceType.PHONE
-                            val isDark = colorScheme.surface.luminance() < 0.5f
-                            val preset = BgEffectConfig.get(deviceType, isDark, true)
-                            val centers = preset.colors1
-                            var r = 0f
-                            var g = 0f
-                            var b = 0f
-                            for (i in 0 until 4) {
-                                val base = i * 4
-                                val a = centers[base + 3]
-                                r += centers[base] * a + colorScheme.surface.red * (1f - a)
-                                g += centers[base + 1] * a + colorScheme.surface.green * (1f - a)
-                                b += centers[base + 2] * a + colorScheme.surface.blue * (1f - a)
-                            }
-                            Color(r / 4f, g / 4f, b / 4f)
-                        }
                         MilletSmallTopAppBar(
                             title = "",
                             modifier = Modifier.revealOnTransition(revealProgress, 0f),
                             color = when {
                                 !permCollapsed -> colorScheme.surface.copy(alpha = 0f)
-                                permBackdrop == null -> permBarTint.copy(alpha = 0.94f)
+                                permBackdrop == null -> guideTint.copy(alpha = 0.94f)
                                 else -> Color.Transparent
                             },
                             scrollBehavior = permScrollBehavior,
@@ -835,8 +841,11 @@ private fun OobeGuidePage(
             },
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
+                // 内容区（顶部标题 + 列表）挂本地录制：顶栏与底部操作区都在范围之外，可安全采样该 backdrop。
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(permBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Box(

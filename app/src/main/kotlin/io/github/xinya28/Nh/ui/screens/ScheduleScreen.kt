@@ -108,6 +108,7 @@ import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.TextField as TextField
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
+import io.github.xinya28.Nh.ui.util.LocalBackdropActive
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 
@@ -218,6 +219,7 @@ fun ScheduleScreen(
     val onCourseClick: (ScheduleCourse) -> Unit = remember { { course -> detailCourse = course } }
     var ready by remember { mutableStateOf(false) }
     val screenActiveState = LocalScreenActive.current
+    val backdropActiveState = LocalBackdropActive.current
     val rootBackdrop = LocalRootBackdrop.current
 
     // 预热常驻但未切到课表 Tab 时不加载，避免启动期多余请求；真正可见后再 start()。
@@ -246,7 +248,7 @@ fun ScheduleScreen(
 
     ActiveBackdropHost(
         backdrop = rootBackdrop,
-        activeState = screenActiveState,
+        activeState = backdropActiveState,
         modifier = Modifier
             .fillMaxSize()
             .background(colorScheme.surface),

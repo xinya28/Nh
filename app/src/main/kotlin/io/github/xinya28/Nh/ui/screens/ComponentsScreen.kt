@@ -60,6 +60,7 @@ import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
+import io.github.xinya28.Nh.ui.util.LocalBackdropActive
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
@@ -116,6 +117,7 @@ fun ComponentsScreen(
     SecureScreenWhenSettled(pagerState, pagerPage, enabled = true)
 
     val hostActiveState = LocalScreenActive.current
+    val backdropActiveState = LocalBackdropActive.current
     val enableBlur = LocalEnableBlur.current
     val rootBackdrop = LocalRootBackdrop.current
     val localBackdrop = rememberBlurBackdrop(enableBlur && rootBackdrop == null)
@@ -219,7 +221,7 @@ fun ComponentsScreen(
     ) { padding ->
         ActiveBackdropHost(
             backdrop = recordBackdrop,
-            activeState = if (rootBackdrop != null) hostActiveState else null,
+            activeState = if (rootBackdrop != null) backdropActiveState else null,
             modifier = Modifier.fillMaxSize(),
         ) {
             val contentTopPadding = padding.calculateTopPadding()

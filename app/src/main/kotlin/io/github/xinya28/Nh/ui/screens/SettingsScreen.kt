@@ -33,8 +33,8 @@ import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.util.AppLanguage
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
+import io.github.xinya28.Nh.ui.util.LocalBackdropActive
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
-import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.util.ShortcutPermission
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
@@ -157,7 +157,7 @@ fun SettingsScreen(
     val pageListState = rememberLazyListState()
     val enableBlur = LocalEnableBlur.current
     val rootBackdrop = LocalRootBackdrop.current
-    val screenActiveState = LocalScreenActive.current
+    val backdropActiveState = LocalBackdropActive.current
     val localBackdrop = rememberBlurBackdrop(enableBlur && rootBackdrop == null)
     val backdrop = rootBackdrop ?: localBackdrop
     val blurActive = backdrop != null
@@ -183,7 +183,7 @@ fun SettingsScreen(
     ) { innerPadding ->
         ActiveBackdropHost(
             backdrop = recordBackdrop,
-            activeState = if (rootBackdrop != null) screenActiveState else null,
+            activeState = if (rootBackdrop != null) backdropActiveState else null,
         ) {
             LazyColumn(
                 state = pageListState,

@@ -12,6 +12,16 @@
 
 ## 本轮反馈（已完成）
 
+- [x] **修复切换 Tab 过程中底栏变透明**
+  - 根因：主壳根 backdrop 只在 `page == pagerState.settledPage` 的页面内容上挂 `layerBackdrop` 录制；`PagerState.settledPage` 在滚动中返回出发页（停稳页状态），切页动画/手势拖动全程只有出发页在录制；出发页滑走后底栏按偏移坐标采样其已移出的录制内容，采不到有效像素导致玻璃背景透明、只剩图标与选中指示器。
+  - 修复：新增 `LocalBackdropActive`，按 `page == pagerState.currentPage`（当前最近可见页）驱动 `ActiveBackdropHost` 录制（Dashboard/Settings/Schedule/Components 同步接入）；`LocalScreenActive` 仍按停稳页驱动副作用/语义/滚动复位。切页过半时录制源切到目标页，两侧页面各有完整录制，底栏采样连续不透明。
+  - 验证：debug 构建安装；虚拟屏执行 Tab 切换并抓取动画中间帧，底栏毛玻璃胶囊与选中指示器均正常显示、不再透明；停稳后各 Tab 页面显示正常。
+
+- [x] **修复 OOBE 顶部与底部模糊消失**
+  - 根因：`dbb5de0` 把 `BgEffectBackground` 提升到步骤切换外常驻后，`guideBackdrop` 的 `layerBackdrop` 只挂在背景绘制层（不含页面内容）上；顶栏渐进模糊与底部 `OobeBottomBar` 只能采样到平滑渐变，文字/卡片内容不再被模糊。
+  - 修复：引导页每页在内容区（顶部标题 Column + LazyColumn，不含顶栏和底部操作区）挂本地 `rememberLayerBackdrop`，不透明预填底色取引导背景平均色调 `guideTint`（防双影并统一色调）；顶栏与 `OobeBottomBar` 保持在录制范围之外正常采样；`BgEffectBackground` 光效继续跨步骤常驻。
+  - 验证：debug 构建安装；虚拟屏从开发者选项重放引导进入隐私/免责步骤并滚动，截图确认顶部渐进模糊与底部操作区模糊均恢复，滚动内容在顶栏/底栏下呈磨砂模糊、按钮与文字可读。
+
 - [x] **主页「当前课程」卡片与上下课倒计时**
   - 标题「今日课程」改为「当前课程」；副标题按当前时间显示倒计时：正在上课显示「距下课xx时xx分xx秒」，否则有当天下一门课时显示该课程并显示「距上课xx时xx分xx秒」；当天无后续课程时显示「当前无课」且不显示倒计时。
   - 按课程起止节次覆盖区间判断（课内跨节次间休仍算上课）；倒计时在卡片叶子按秒刷新，Dashboard 根 ticker 改为 1 秒，不触发整页重组；中英文文案同步更新。

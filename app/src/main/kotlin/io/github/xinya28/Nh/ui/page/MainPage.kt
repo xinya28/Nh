@@ -97,6 +97,7 @@ import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
 import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import io.github.xinya28.Nh.ui.theme.UiThemeState
 import io.github.xinya28.Nh.ui.util.BlurredBar
+import io.github.xinya28.Nh.ui.util.LocalBackdropActive
 import io.github.xinya28.Nh.ui.util.LocalBarCollapsedRailObstruction
 import io.github.xinya28.Nh.ui.util.LocalPopupMenuBackdrop
 import io.github.xinya28.Nh.ui.util.LocalRailTitleAlpha
@@ -685,6 +686,14 @@ private fun HomeShell(
                                     page == pagerState.settledPage
                                 }
                             }
+                            // 根 backdrop 录制活跃态：跟随当前最近可见页（currentPage），
+                            // 滚动/切页动画期间也持续录制，切页过半时录制源切到目标页；
+                            // 两侧页面各自完整录制，避免玻璃底栏按偏移坐标采样出发页已滑走的录制内容而透明。
+                            val backdropActiveState = remember(pagerState, page) {
+                                derivedStateOf {
+                                    page == pagerState.currentPage
+                                }
+                            }
                             val pageActive = pageActiveState.value
                             Box(
                                 Modifier
@@ -699,7 +708,10 @@ private fun HomeShell(
                                         else Modifier.clearAndSetSemantics { invisibleToUser() },
                                     ),
                             ) {
-                                CompositionLocalProvider(LocalScreenActive provides pageActiveState) {
+                                CompositionLocalProvider(
+                                    LocalScreenActive provides pageActiveState,
+                                    LocalBackdropActive provides backdropActiveState,
+                                ) {
                                 when (destinations.getOrNull(page)) {
                                     BottomBarDestination.Home -> DashboardScreen(
                                         scrollBehavior = homeScrollBehavior,

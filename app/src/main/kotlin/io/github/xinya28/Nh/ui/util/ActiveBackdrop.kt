@@ -14,6 +14,8 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
  * 不会让整页内容（LazyColumn、顶栏回调等）跟着重组。
  *
  * [activeState] 为 null 表示非主 Tab 独立页上下文，只要存在 [backdrop] 就始终录制。
+ * 主 Tab 页传入的 [LocalBackdropActive] 跟随 Pager 当前最近可见页（currentPage），
+ * 切页动画/手势拖动期间两侧页面各自完整录制；停稳页语义的 [LocalScreenActive] 仍驱动副作用/语义/滚动复位。
  */
 @Composable
 fun ActiveBackdropHost(

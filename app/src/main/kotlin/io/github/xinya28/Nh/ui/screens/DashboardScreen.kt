@@ -119,6 +119,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
+import io.github.xinya28.Nh.ui.util.LocalBackdropActive
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.milletMiuixBlurEffect
@@ -517,6 +518,7 @@ fun DashboardScreen(
 
     // 低开销时钟：仅两个时间相关小卡在各自叶子通过 derivedStateOf 读取，每秒刷新当前课程与水码倒计时
     val screenActiveState = LocalScreenActive.current
+    val backdropActiveState = LocalBackdropActive.current
     val rootBackdrop = LocalRootBackdrop.current
     val ticker = rememberTickerMillis(1_000L) { screenActiveState.value }
 
@@ -708,7 +710,7 @@ fun DashboardScreen(
     Box(modifier = Modifier.fillMaxSize().background(surfaceColor)) {
     ActiveBackdropHost(
         backdrop = rootBackdrop,
-        activeState = screenActiveState,
+        activeState = backdropActiveState,
         modifier = Modifier.fillMaxSize(),
     ) {
         // 前景层：承载右滑手势识别；命中水平右滑后消费事件，阻止外层 HorizontalPager 抢走手势。
