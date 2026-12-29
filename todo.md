@@ -96,6 +96,10 @@
 
 ## 进行中
 
+- [ ] **每天 0:00–6:00 校园卡服务关闭：此期间只显示缓存，不要提示掉登录/会话过期**
+  - 需求（用户口径）：每天 0 点到 6 点校园卡服务关闭使用，此期间应用只展示最近一次缓存的数据（余额/账号/卡号/最近交易等 `CardCacheSnapshot`），不要触发刷新失败提示，也不要把「登录已过期 / 会话已过期 / 掉登录」之类文案显示出来；6 点后恢复正常自动刷新与真实状态提示。
+  - 现状线索：`CardController` 在 0–6 点请求失败（Easytong 关闭）会走 `friendlyError` / `expireSession` 把状态置为过期或报错，`CampusCardScreen`/`DashboardScreen` 会展示过期/重试提示；需新增「校园卡服务时段」判断（本地时间 00:00–06:00 视为休市）：期间跳过自动/手动刷新与登录续期请求，仅用 `CardStore.cachedSnapshot()` 渲染缓存（可标注「校园卡服务暂未开放，当前显示缓存数据」类中性说明），不调用 `expireSession`、不覆盖 `loggedIn`、不显示错误条；跨 6:00 后自动恢复刷新。中英文文案同步；注意时区与跨零点边界。
+
 - [ ] **统一身份认证会话隔一段时间就过期：需要像南师 App 那样持久化保持登录**
   - 现象（截图，0.5.4-11-rc，04:26）：主页 Hero 卡显示「会话已过期 \/ 账号 808953 已过期 \/ 校园卡会话正常 · 统一身份认证已过期，点击重新登录」；校园卡 Easytong 会话仍正常，但统一身份认证（CAS）会话隔一段时间就掉，需要频繁重新登录。
   - 现状线索：`UnifiedAuth.AuthSessionStore` 只保存 `scheduleCookies`、`casUser`、`casTicket`、`casAttributes`（`unified_auth_prefs`，Keystore 加密）；统一认证密码不保存。`ScheduleApi` 有 CAS SSO 静默换票续期逻辑（会话失效时走 WebView 由 CAS SSO 自动跳转回跳），`ScheduleController` 在明确 `AUTH_EXPIRED` 时置 `sessionExpired=true`，Dashboard 依据 `scheduleState.sessionExpired` 显示「会话已过期」。CAS 侧 SSO Cookie（CASTGC 等）存活时间有限，或 `casTicket` 已失效而静默续期失败，导致过一段时间就判过期。
