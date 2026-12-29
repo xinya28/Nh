@@ -96,6 +96,18 @@
 
 ## 进行中
 
+- [ ] **主页「当前无课」与用水码数值字体要更大更粗**
+  - 现象（截图）：主页「当前课程」卡片数值「当前无课」和「用水码」卡片数值（如 `0324 5245`）字号偏小、不够醒目，用户要求这两块数值字体加大加粗。
+  - 现状：`DashboardScreen.CurrentCourseCard` `valueFontSize = 18.sp`，`WaterCodeCard` `valueFontSize = 20.sp`；`HomeCards.DataSummaryCard` 中数值已是 `FontWeight.Bold`（lineHeight 单行时不指定）。需显著放大字号（如 24–28sp）并加粗字重（如 ExtraBold/Black），保证在压缩后的卡片高度内单行不溢出、数字/两行课程名不被裁切，中英文一致。
+
+- [ ] **再次压缩主页「当前课程」「用水码」两张卡片高度**
+  - 现象（截图）：两卡当前 `SummaryCardHeight = 112.dp`（另有 `.height(SummaryCardHeight)`），标题+数值+副标题只占上半部，下方留有大片空白。
+  - 需求：进一步压缩卡片高度（使其贴合内容，约 76–92dp 或按内容高度自适应并保持两卡等高），同时容纳上一条放大后的数值字体，不能裁切副标题/倒计时；检查 `DataSummaryCard` 内边距、标题/副标题行高、`verticalArrangement` 与卡片上下 12dp 间距是否需一并收紧。
+
+- [ ] **切换 Tab 时底栏仍会出现变透明 bug（组件 Tab 截图中底栏透明透出页面文字）**
+  - 现象（截图）：切到「组件」Tab 过程中，底部玻璃底栏变透明，页面内容（左侧卡片「点击」文字等）直接透出底栏区域，只剩图标与选中指示器；此前已修过一次（`LocalBackdropActive` 按 `currentPage` 驱动 `ActiveBackdropHost`），仍会复现。
+  - 排查方向：`MainPage` 中 `backdropActiveState = page == pagerState.currentPage`，快速切换/停稳瞬间 currentPage 翻转时新页录制源尚未产出有效帧、或停稳后旧页停止录制而底栏仍采样旧位置；另外「组件」Tab 内部有分类列表 ↔ 子页的横向转场（`LocalComponentReveal`/`ComponentReveal` 动画）与 `ActiveBackdropHost` 仅包住内容区（顶栏「组件」大标题不在录制范围？需确认）；`ComponentsScreen` 里 `recordBackdrop = rootBackdrop ?: localBackdrop` 的条件组合也需核对。需在真机虚拟屏反复快速切换 Tab + 组件页转场复现，确保全过程底栏玻璃不透明。
+
 - [ ] **主页右划拉出校园码的触发阈值过高、手感不顺手，需调低**
   - 现象：用户反馈右划拉卡片触发阈值太高，要划很久才有反应，不顺手。
   - 根因线索：`DashboardScreen.kt` 当前 `HOME_SWIPE_QR_THRESHOLD = 56.dp`（按橡皮筋阻尼折算后的有效距离）、`HOME_SWIPE_QR_MAX = 116.dp`、`HOME_SWIPE_QR_DAMPING = 1.5f`；阻尼公式 `max*d/(max+1.5d)` 下达到 56dp 折算距离需要实际拖动约 200dp，手指移动量偏大。
