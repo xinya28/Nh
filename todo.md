@@ -96,6 +96,11 @@
 
 ## 进行中
 
+- [ ] **校园 VPN 修 DNS 后反而完全不可用：什么都连不上**
+  - 现象（用户截图，01:56，双卡 4G）：连接 VPN 后浏览器打开 `223.2.9.158` 报错「你尚未连接 / 代理服务器可能有问题，或地址不正确。/ 正在与你的组织联系 / ERR_PROXY_CONNECTION_FAILED」，什么都连不上（连内网也访问不了）。这是 0.5.3（`efa102a` 把 tun DNS 从 `114.114.114.114` 改为校内 DNS `202.119.104.10`、`202.119.104.12`、`210.29.128.2`）之后出现的回归。
+  - 排查方向：核对 `CampusVpnService` 传入多个 `addDnsServer` 后系统解析行为（移动网络 4G 下这三个校内 DNS 经隧道是否可达、是否需要先解析域名/IP 段路由）；`Err_PROXY_CONNECTION_FAILED` 通常与系统 HTTP 代理/PAC 有关——检查 VPN 建立时是否触发了系统代理或 Chrome 对 VPN 的代理探测（应用代码无 `setHttpProxy`，需真机抓 `settings get global http_proxy` / `dumpsys connectivity` / logcat 看 VPN 建立后状态、是否出现异常导致半死状态），并确认是不是只配校内 DNS 导致所有域名（含校外）解析失败；必要时回退或改为校内+公网 DNS 并存（如额外加 `114.114.114.114` / `223.5.5.5`），并保证 routeAll=true 下全部流量真正进出隧道。
+  - 需求：VPN 连接后校内外网站均可正常打开，DNS 正确解析（校内域名走校内 DNS），不再出现代理连接失败/完全断网。
+
 - [ ] **主页「当前无课」与用水码数值字体要更大更粗**
   - 现象（截图）：主页「当前课程」卡片数值「当前无课」和「用水码」卡片数值（如 `0324 5245`）字号偏小、不够醒目，用户要求这两块数值字体加大加粗。
   - 现状：`DashboardScreen.CurrentCourseCard` `valueFontSize = 18.sp`，`WaterCodeCard` `valueFontSize = 20.sp`；`HomeCards.DataSummaryCard` 中数值已是 `FontWeight.Bold`（lineHeight 单行时不指定）。需显著放大字号（如 24–28sp）并加粗字重（如 ExtraBold/Black），保证在压缩后的卡片高度内单行不溢出、数字/两行课程名不被裁切，中英文一致。
