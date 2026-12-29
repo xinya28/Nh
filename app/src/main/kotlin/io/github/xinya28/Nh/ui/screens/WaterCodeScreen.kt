@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -62,6 +62,9 @@ import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
+import io.github.xinya28.Nh.ui.util.rememberPredictiveDismissState
+import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import io.github.xinya28.Nh.ui.util.PredictiveBackDialogOverlay
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
@@ -174,6 +177,8 @@ fun WaterCodeScreen(
     val screenActiveState = LocalScreenActive.current
     val ticker = remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showAcquireConfirm by remember { mutableStateOf(false) }
+    // 记录本次确认弹窗是否来自「重新申请用水码」场景，用于切换标题 / 正文 / 确认按钮文案
+    var acquireConfirmIsReapply by remember { mutableStateOf(false) }
 
     // 活跃状态读取与时钟/启动副作用收窄到子组件：子页/主 Tab 切换只重组该薄壳，不波及整页列表。
     WaterScreenActiveEffects(
@@ -181,8 +186,11 @@ fun WaterCodeScreen(
         ticker = ticker,
     )
 
-    if (!embedded) {
-        BackHandler(onBack = onBack)
+    // 独立页面使用预测性返回跟手预览（嵌入组件页时由外层组件二级页统一处理，避免重复抢占）。
+    val reduceMotion = LocalReduceMotion.current
+    val pageDismiss = rememberPredictiveDismissState(enabled = !embedded) { onBack() }
+    val pagePresence: () -> Float = {
+        if (embedded || reduceMotion) 1f else pageDismiss.presence.coerceIn(0f, 1f)
     }
     val fallbackScrollBehavior = MiuixScrollBehavior()
     val activeScrollBehavior = scrollBehavior ?: fallbackScrollBehavior
@@ -214,6 +222,7 @@ fun WaterCodeScreen(
         derivedStateOf { code != null && (expireAt == null || ticker.value >= expireAt) }
     }
     val busy = state.loading || state.acquiring
+    val hasValidCode = code != null && !expired
     val needAcquire = code == null && !busy && state.needAcquire && state.error == null
 
     val listPrefix = stringResource(R.string.water_list_prefix)
@@ -221,7 +230,18 @@ fun WaterCodeScreen(
     val waterLinkLabel = stringResource(R.string.water_clip_label)
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = pagePresence()
+                alpha = 0.35f + 0.65f * p
+                translationX = (1f - p) * size.width * 0.14f
+                val scale = 0.96f + 0.04f * p
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
         Scaffold(
             containerColor = MiuixTheme.colorScheme.surface,
             contentWindowInsets = if (embedded) {
@@ -464,26 +484,29 @@ fun WaterCodeScreen(
                                         else stringResource(R.string.water_action_refresh),
                                     )
                                 }
-                                if (code == null || expired) {
-                                    Button(
-                                        onClick = {
-                                            AppLogger.i("WCDialog", "click acquire btn")
-                                            if (state.remainTimes == 0) {
-                                                // 今日获取次数已用完：不发请求，直接在页面提示
-                                                WaterCodeController.acquire()
-                                            } else {
-                                                showAcquireConfirm = true
-                                            }
+                                // 始终提供获取 / 重新申请入口：有有效码时为「重新申请用水码」，无码或已过期时为「获取用水码」。
+                                Button(
+                                    onClick = {
+                                        AppLogger.i("WCDialog", if (hasValidCode) "click reapply btn" else "click acquire btn")
+                                        if (state.remainTimes == 0) {
+                                            // 今日获取次数已用完：不发请求，直接在页面提示
+                                            WaterCodeController.acquire()
+                                        } else {
+                                            acquireConfirmIsReapply = hasValidCode
+                                            showAcquireConfirm = true
+                                        }
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    cornerRadius = 16.dp,
+                                ) {
+                                    Text(
+                                        when {
+                                            state.acquiring -> stringResource(R.string.water_action_getting)
+                                            hasValidCode -> stringResource(R.string.water_action_reapply)
+                                            else -> stringResource(R.string.water_action_acquire)
                                         },
-                                        enabled = !busy,
-                                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                                        cornerRadius = 16.dp,
-                                    ) {
-                                        Text(
-                                            if (state.acquiring) stringResource(R.string.water_action_getting)
-                                            else stringResource(R.string.water_action_acquire),
-                                        )
-                                    }
+                                    )
                                 }
                                 if (state.needsCardLogin && onOpenLogin != null) {
                                     Button(
@@ -621,22 +644,20 @@ fun WaterCodeScreen(
                     add(stringResource(R.string.water_meta_valid, formatWaterValidMinutes(it)))
                 }
             }.joinToString(listSep, prefix = listPrefix) { it }
+            val reapply = acquireConfirmIsReapply
             val summary = buildString {
-                append(stringResource(R.string.water_confirm_desc, cost, limits))
+                append(
+                    stringResource(
+                        if (reapply) R.string.water_reapply_confirm_desc else R.string.water_confirm_desc,
+                        cost,
+                        limits,
+                    ),
+                )
                 if (remain != null && remain in 1..3) {
                     append(stringResource(R.string.water_confirm_remain_warning, remain))
                 }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { showAcquireConfirm = false },
-                contentAlignment = Alignment.Center,
-            ) {
+            PredictiveBackDialogOverlay(onDismiss = { showAcquireConfirm = false }) {
                 Card(
                     modifier = Modifier
                         .padding(24.dp)
@@ -651,7 +672,9 @@ fun WaterCodeScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.water_confirm_title),
+                            text = stringResource(
+                                if (reapply) R.string.water_reapply_confirm_title else R.string.water_confirm_title,
+                            ),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = colorScheme.onSurface,
@@ -671,7 +694,9 @@ fun WaterCodeScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(
-                                text = stringResource(R.string.water_confirm_acquire),
+                                text = stringResource(
+                                    if (reapply) R.string.water_confirm_reapply else R.string.water_confirm_acquire,
+                                ),
                                 onClick = {
                                     showAcquireConfirm = false
                                     WaterCodeController.acquire()

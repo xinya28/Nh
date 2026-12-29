@@ -13,7 +13,6 @@ import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.schedule.ScheduleController
 import io.github.xinya28.Nh.feature.vpn.VpnCertPinning
 import io.github.xinya28.Nh.feature.water.WaterCodeController
-import io.github.xinya28.Nh.security.BiometricGate
 import io.github.xinya28.Nh.ui.CampusHelperApp
 import io.github.xinya28.Nh.ui.util.AppStrings
 
@@ -76,9 +75,7 @@ class MainActivity : ComponentActivity() {
         ApiConfigStore.bind(applicationContext)
         VpnCertPinning.bind(applicationContext)
         setContent {
-            BiometricGate {
-                CampusHelperApp(state)
-            }
+            CampusHelperApp(state)
         }
     }
 

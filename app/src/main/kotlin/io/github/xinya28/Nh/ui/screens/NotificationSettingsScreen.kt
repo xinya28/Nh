@@ -7,18 +7,15 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
@@ -32,12 +29,14 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.AppState
@@ -57,6 +57,7 @@ import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.component.FoldablePreferenceCard
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
+import io.github.xinya28.Nh.ui.util.PredictiveBackDialogOverlay
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.util.AnimatedItem
@@ -73,21 +74,27 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField as TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import kotlin.math.roundToInt
 
 private const val NOTIF_EXTRA_PREFS = "settings_extras_prefs"
 private const val NOTIF_KEY_LOW_BATTERY_ENABLED = "low_battery_alert_enabled"
 private const val NOTIF_KEY_LOW_BATTERY_THRESHOLD = "low_battery_threshold"
+private const val NOTIF_KEY_LOW_BATTERY_THRESHOLD_KWH = "low_battery_threshold_kwh"
+private const val NOTIF_DEFAULT_THRESHOLD_KWH = 20
+private const val NOTIF_THRESHOLD_MIN_KWH = 0
+private const val NOTIF_THRESHOLD_MAX_KWH = 100
 private const val NOTIF_KEY_SCHEDULE_ENABLED = "schedule_reminder_enabled"
 private const val NOTIF_KEY_SCHEDULE_MINUTES = "schedule_reminder_minutes"
 private const val NOTIF_KEY_TYPE = "notification_type"
 private const val NOTIF_TYPE_NORMAL = "normal"
 private const val NOTIF_TYPE_LIVE = "live"
-private val NOTIF_THRESHOLD_OPTIONS = listOf(10, 15, 20, 30)
 private val NOTIF_SCHEDULE_MINUTE_OPTIONS = listOf(5, 10, 15, 30)
 
 private fun hasNotificationPermissionLocal(context: Context): Boolean =
@@ -130,7 +137,17 @@ fun NotificationSettingsScreen(
         mutableStateOf(extras.getBoolean(NOTIF_KEY_LOW_BATTERY_ENABLED, true))
     }
     var threshold by remember {
-        mutableStateOf(extras.getInt(NOTIF_KEY_LOW_BATTERY_THRESHOLD, 20))
+        mutableStateOf(
+            extras.getInt(NOTIF_KEY_LOW_BATTERY_THRESHOLD_KWH, NOTIF_DEFAULT_THRESHOLD_KWH)
+                .coerceIn(NOTIF_THRESHOLD_MIN_KWH, NOTIF_THRESHOLD_MAX_KWH),
+        )
+    }
+    // 迁移说明：旧键 low_battery_threshold 保存的是百分比（10/15/20/30），单位与新语义「度」不同，
+    // 不能直接当作度数读取，这里清理旧键并统一回落到默认 20 度。
+    LaunchedEffect(extras) {
+        if (extras.contains(NOTIF_KEY_LOW_BATTERY_THRESHOLD)) {
+            extras.edit().remove(NOTIF_KEY_LOW_BATTERY_THRESHOLD).apply()
+        }
     }
     var scheduleEnabled by remember {
         mutableStateOf(extras.getBoolean(NOTIF_KEY_SCHEDULE_ENABLED, true))
@@ -141,8 +158,7 @@ fun NotificationSettingsScreen(
     var notificationType by remember {
         mutableStateOf(extras.getString(NOTIF_KEY_TYPE, NOTIF_TYPE_NORMAL) ?: NOTIF_TYPE_NORMAL)
     }
-    var showTypeDialog by remember { mutableStateOf(false) }
-    var pendingType by remember { mutableStateOf(notificationType) }
+    var showThresholdInput by remember { mutableStateOf(false) }
 
     fun openSystemNotificationSettings() {
         notifGranted = hasNotificationPermissionLocal(context)
@@ -175,6 +191,7 @@ fun NotificationSettingsScreen(
     val normalTypeLabel = stringResource(R.string.stg_notification_type_normal)
     val liveTypeLabel = stringResource(R.string.stg_notification_type_live)
     val currentTypeLabel = if (notificationType == NOTIF_TYPE_LIVE) liveTypeLabel else normalTypeLabel
+    val typeItems = listOf(normalTypeLabel, liveTypeLabel)
 
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
@@ -266,7 +283,7 @@ fun NotificationSettingsScreen(
                             }
                         },
                     )
-                    ArrowPreference(
+                    MilletDropdownPreference(
                         title = stringResource(R.string.stg_notification_type),
                         startAction = {
                             Icon(
@@ -277,9 +294,12 @@ fun NotificationSettingsScreen(
                             )
                         },
                         summary = stringResource(R.string.stg_notification_type_current, currentTypeLabel),
-                        onClick = {
-                            pendingType = notificationType
-                            showTypeDialog = true
+                        items = typeItems,
+                        selectedIndex = if (notificationType == NOTIF_TYPE_LIVE) 1 else 0,
+                        onSelectedIndexChange = { idx ->
+                            val next = if (idx == 1) NOTIF_TYPE_LIVE else NOTIF_TYPE_NORMAL
+                            notificationType = next
+                            extras.edit().putString(NOTIF_KEY_TYPE, next).apply()
                         },
                     )
                 }
@@ -310,7 +330,18 @@ fun NotificationSettingsScreen(
                                 extras.edit().putBoolean(NOTIF_KEY_LOW_BATTERY_ENABLED, it).apply()
                             },
                         )
-                        MilletDropdownPreference(
+                        SliderPreference(
+                            value = threshold.toFloat(),
+                            onValueChange = { raw ->
+                                val next = raw.roundToInt().coerceIn(
+                                    NOTIF_THRESHOLD_MIN_KWH,
+                                    NOTIF_THRESHOLD_MAX_KWH,
+                                )
+                                if (next != threshold) {
+                                    threshold = next
+                                    extras.edit().putInt(NOTIF_KEY_LOW_BATTERY_THRESHOLD_KWH, next).apply()
+                                }
+                            },
                             title = stringResource(R.string.stg_low_battery_threshold),
                             summary = stringResource(R.string.stg_threshold_current, threshold),
                             startAction = {
@@ -321,13 +352,20 @@ fun NotificationSettingsScreen(
                                     tint = MiuixTheme.colorScheme.onBackground,
                                 )
                             },
-                            items = NOTIF_THRESHOLD_OPTIONS.map { context.getString(R.string.stg_threshold_item, it) },
-                            selectedIndex = NOTIF_THRESHOLD_OPTIONS.indexOf(threshold).coerceAtLeast(0),
-                            onSelectedIndexChange = { idx ->
-                                val next = NOTIF_THRESHOLD_OPTIONS.getOrElse(idx) { threshold }
-                                threshold = next
-                                extras.edit().putInt(NOTIF_KEY_LOW_BATTERY_THRESHOLD, next).apply()
+                            endActions = {
+                                Text(
+                                    text = stringResource(R.string.stg_threshold_value, threshold),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { showThresholdInput = true }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                )
                             },
+                            valueRange = NOTIF_THRESHOLD_MIN_KWH.toFloat()..NOTIF_THRESHOLD_MAX_KWH.toFloat(),
+                            steps = NOTIF_THRESHOLD_MAX_KWH - NOTIF_THRESHOLD_MIN_KWH - 1,
                         )
                     }
                     FoldablePreferenceCard(
@@ -377,43 +415,32 @@ fun NotificationSettingsScreen(
             }
         }
     }
-    if (showTypeDialog) {
-        NotificationTypeDialog(
-            selected = pendingType,
-            normalLabel = normalTypeLabel,
-            liveLabel = liveTypeLabel,
-            onSelect = { pendingType = it },
-            onConfirm = {
-                notificationType = pendingType
-                extras.edit().putString(NOTIF_KEY_TYPE, pendingType).apply()
-                showTypeDialog = false
+    if (showThresholdInput) {
+        ThresholdInputDialog(
+            initial = threshold,
+            onConfirm = { value ->
+                threshold = value
+                extras.edit().putInt(NOTIF_KEY_LOW_BATTERY_THRESHOLD_KWH, value).apply()
+                showThresholdInput = false
             },
-            onDismiss = { showTypeDialog = false },
+            onDismiss = { showThresholdInput = false },
         )
     }
     }
 }
 
 @Composable
-private fun NotificationTypeDialog(
-    selected: String,
-    normalLabel: String,
-    liveLabel: String,
-    onSelect: (String) -> Unit,
-    onConfirm: () -> Unit,
+private fun ThresholdInputDialog(
+    initial: Int,
+    onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    BackHandler(onBack = onDismiss)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { onDismiss() },
-        contentAlignment = Alignment.Center,
-    ) {
+    val inputState = rememberTextFieldState(initialText = initial.toString())
+    var invalid by remember { mutableStateOf(false) }
+    val inputText = inputState.text.toString()
+    LaunchedEffect(inputText) { invalid = false }
+    // miuix OverlayDialog 真机不显示：改为页内遮罩 + Miuix Card/TextField
+    PredictiveBackDialogOverlay(onDismiss = onDismiss) {
         Card(
             modifier = Modifier
                 .padding(24.dp)
@@ -430,46 +457,29 @@ private fun NotificationTypeDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.stg_notification_type_dialog_title),
+                    text = stringResource(R.string.stg_threshold_input_title),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
-                listOf(NOTIF_TYPE_NORMAL to normalLabel, NOTIF_TYPE_LIVE to liveLabel).forEach { (value, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSelect(value) }
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .border(
-                                    width = 2.dp,
-                                    color = if (selected == value) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.outline,
-                                    shape = CircleShape,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (selected == value) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .background(MiuixTheme.colorScheme.primary, CircleShape),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = label,
-                            fontSize = 15.sp,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
+                Text(
+                    text = stringResource(R.string.stg_threshold_input_desc),
+                    fontSize = 14.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                TextField(
+                    state = inputState,
+                    label = stringResource(R.string.stg_threshold_input_label),
+                    modifier = Modifier.fillMaxWidth(),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                if (invalid) {
+                    Text(
+                        text = stringResource(R.string.stg_threshold_input_invalid),
+                        fontSize = 13.sp,
+                        color = Color(0xFFF72727),
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -482,7 +492,16 @@ private fun NotificationTypeDialog(
                     )
                     TextButton(
                         text = stringResource(R.string.stg_confirm),
-                        onClick = onConfirm,
+                        onClick = {
+                            val value = inputText.trim().toIntOrNull()
+                            if (value == null ||
+                                value !in NOTIF_THRESHOLD_MIN_KWH..NOTIF_THRESHOLD_MAX_KWH
+                            ) {
+                                invalid = true
+                            } else {
+                                onConfirm(value)
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )

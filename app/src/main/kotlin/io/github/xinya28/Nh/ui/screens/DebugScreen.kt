@@ -48,6 +48,7 @@ import io.github.xinya28.Nh.ui.util.AnimatedItem
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import io.github.xinya28.Nh.ui.util.AnimatedNotice
 import io.github.xinya28.Nh.ui.util.BlurredBar
+import io.github.xinya28.Nh.ui.util.PredictiveBackDialogOverlay
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.component.MiuixSettingsGroup
@@ -327,16 +328,7 @@ contentScrolledSignal = { scrollState.value > 0 },
         // 页内确认遮罩：miuix 无对应可用组件（Miuix OverlayDialog 真机不显示），Foundation 最小封装
         if (confirmAction != null) {
             val isExport = confirmAction == "export"
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { confirmAction = null },
-                contentAlignment = Alignment.Center,
-            ) {
+            PredictiveBackDialogOverlay(onDismiss = { confirmAction = null }) {
                 Card(
                     modifier = Modifier
                         .padding(24.dp)

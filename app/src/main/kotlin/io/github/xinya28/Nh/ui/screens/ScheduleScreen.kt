@@ -87,6 +87,7 @@ import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.AnimatedExpand
 import io.github.xinya28.Nh.ui.util.AppStrings
+import io.github.xinya28.Nh.ui.util.PredictiveBackDialogOverlay
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
@@ -1260,16 +1261,7 @@ private fun SheetOverlay(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { onDismiss() },
-        contentAlignment = Alignment.Center,
-    ) {
+    PredictiveBackDialogOverlay(onDismiss = onDismiss) {
         Card(
             modifier = Modifier
                 .padding(24.dp)

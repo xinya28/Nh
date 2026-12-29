@@ -1,5 +1,4 @@
 package io.github.xinya28.Nh.ui.component
-import androidx.activity.compose.BackHandler
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -57,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import io.github.xinya28.Nh.ui.util.MilletGlassDropdownPreference
+import io.github.xinya28.Nh.ui.util.PredictiveBackDialogOverlay
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -331,17 +331,7 @@ fun MiuixConfirmDialog(
 ) {
     if (!show) return
     // miuix OverlayDialog 真机不显示：改为页内遮罩 + Miuix Card（与 DebugScreen/ScheduleScreen 保持一致）
-    BackHandler { onDismiss() }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { onDismiss() },
-        contentAlignment = Alignment.Center,
-    ) {
+    PredictiveBackDialogOverlay(onDismiss = onDismiss) {
         Card(
             modifier = Modifier
                 .padding(24.dp)

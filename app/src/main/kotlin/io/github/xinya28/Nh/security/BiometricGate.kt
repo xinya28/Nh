@@ -8,7 +8,6 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.CancellationSignal
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -44,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.util.PredictiveBackHandler
 import io.github.xinya28.Nh.ui.util.SecureScreen
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -220,7 +220,8 @@ fun BiometricGate(content: @Composable () -> Unit) {
             val bg = if (dark) Color(0xFF101418) else Color(0xFFF7F8FA)
             val fg = if (dark) Color(0xFFF2F4F7) else Color(0xFF171A1F)
             val secondary = if (dark) Color(0xFFB8C0CC) else Color(0xFF5A6370)
-            BackHandler(enabled = true) { }
+            // 预测性返回同样被吞掉：手势提交也不退出、不绕过锁定。
+            PredictiveBackHandler(enabled = true, onBack = {})
             Column(
                 modifier = Modifier
                     .fillMaxSize()

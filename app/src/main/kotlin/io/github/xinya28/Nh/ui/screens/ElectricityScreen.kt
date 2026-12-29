@@ -9,7 +9,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -37,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -105,6 +105,8 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider as HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import io.github.xinya28.Nh.ui.util.rememberPredictiveDismissState
+import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.util.ResetScrollOnInactive
 import androidx.compose.runtime.snapshotFlow
 
@@ -571,7 +573,15 @@ fun ElectricityScreen(
         }
     }
 
-    BackHandler(enabled = picker != null) { backOneLevel() }
+    // 选宿舍 Picker 预测性返回：跟手预览退回上一级 / 关闭，取消回弹，提交后真正逐级返回。
+    val reduceMotion = LocalReduceMotion.current
+    val pickerDismiss = rememberPredictiveDismissState(
+        enabled = picker != null,
+        resnapAfterDismiss = true,
+    ) { backOneLevel() }
+    val pickerPresence: () -> Float = {
+        if (reduceMotion) 1f else pickerDismiss.presence.coerceIn(0f, 1f)
+    }
 
     val pickerState = picker
     if (pickerState != null) {
@@ -580,27 +590,40 @@ fun ElectricityScreen(
         val campusProjects = remember(allProjects, pickerState.campus, localeKey) {
             areaProjects(allProjects, pickerState.campus) { context.getString(it) }
         }
-        PickerScreen(
-            state = pickerState,
-            campusProjects = campusProjects,
-            savedNodeIds = rooms.map { it.nodeId }.toSet(),
-            onBack = { backOneLevel() },
-            onRetry = {
-                picker?.let { p ->
-                    val area = p.project
-                    if (p.pathIds.isEmpty() && area != null) startResolveL1(p.campus, area) else loadLevel(p)
-                }
-            },
-            onPickCampus = { campus ->
-                requestToken[0]++
-                picker = PickerState(campus = campus)
-            },
-            onPickProject = { area ->
-                startResolveL1(pickerState.campus, area)
-            },
-            onPickNode = { level, node -> pickNode(level, node) },
-            onConfirm = { confirmRoom() },
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val p = pickerPresence()
+                    alpha = 0.4f + 0.6f * p
+                    translationX = (1f - p) * size.width * 0.14f
+                    val scale = 0.96f + 0.04f * p
+                    scaleX = scale
+                    scaleY = scale
+                },
+        ) {
+            PickerScreen(
+                state = pickerState,
+                campusProjects = campusProjects,
+                savedNodeIds = rooms.map { it.nodeId }.toSet(),
+                onBack = { backOneLevel() },
+                onRetry = {
+                    picker?.let { p ->
+                        val area = p.project
+                        if (p.pathIds.isEmpty() && area != null) startResolveL1(p.campus, area) else loadLevel(p)
+                    }
+                },
+                onPickCampus = { campus ->
+                    requestToken[0]++
+                    picker = PickerState(campus = campus)
+                },
+                onPickProject = { area ->
+                    startResolveL1(pickerState.campus, area)
+                },
+                onPickNode = { level, node -> pickNode(level, node) },
+                onConfirm = { confirmRoom() },
+            )
+        }
         return
     }
 

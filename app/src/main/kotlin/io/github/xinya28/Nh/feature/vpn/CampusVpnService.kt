@@ -10,6 +10,7 @@ import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.MainActivity
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.net.DirectNetwork
@@ -329,8 +330,10 @@ class CampusVpnService : VpnService() {
     }
 
     companion object {
-        const val ACTION_START = "io.github.xinya28.Nh.action.VPN_START"
-        const val ACTION_STOP = "io.github.xinya28.Nh.action.VPN_STOP"
+        // 按 applicationId 派生，避免 debug / release 双包并存时内部 action 串用；
+        // release 的 APPLICATION_ID 仍为 io.github.xinya28.Nh，保持既有行为不变。
+        val ACTION_START = "${BuildConfig.APPLICATION_ID}.action.VPN_START"
+        val ACTION_STOP = "${BuildConfig.APPLICATION_ID}.action.VPN_STOP"
         const val EXTRA_TWFID = "twfid"
         const val EXTRA_TOKEN = "token"
         const val EXTRA_HOST = "host"

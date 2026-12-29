@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -115,6 +114,7 @@ import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalEnableProgressiveBlur
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import io.github.xinya28.Nh.ui.util.rememberPredictiveDismissState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -266,13 +266,29 @@ fun OobeScreen(
         }
     }
 
-    BackHandler(enabled = !isTransitioning && (currentStep != OobeStep.Startup || onCancel != null)) {
+    // 预测性返回：手势中整页跟手淡出/右移，取消弹性回弹，提交后回上一步或退出 Startup。
+    val canBack = !isTransitioning && (currentStep != OobeStep.Startup || onCancel != null)
+    val backDismiss = rememberPredictiveDismissState(
+        enabled = canBack,
+        resnapAfterDismiss = true,
+    ) {
         if (currentStep == OobeStep.Startup) onCancel?.invoke() else goBack()
+    }
+    val backPresence: () -> Float = {
+        if (reduceMotion) 1f else backDismiss.presence.coerceIn(0f, 1f)
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val p = backPresence()
+                alpha = 0.35f + 0.65f * p
+                translationX = (1f - p) * size.width * 0.14f
+                val scale = 0.97f + 0.03f * p
+                scaleX = scale
+                scaleY = scale
+            }
             .onGloballyPositioned { coords -> rootCoordinates = coords },
     ) {
         if (currentStep == OobeStep.Startup || (isTransitioning && guideSteps.indexOf(currentStep) <= 0)) {

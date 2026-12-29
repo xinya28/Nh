@@ -19,6 +19,8 @@
 - `app/build/outputs/apk/debug/app-debug.apk`
 - `app/build/outputs/apk/release/app-release.apk`
 
+包名（applicationId）：debug 为 `io.github.xinya28.Nh.debug`（通过 `applicationIdSuffix = ".debug"`），release 为 `io.github.xinya28.Nh`；两者可同时安装，互不覆盖。`namespace` 保持 `io.github.xinya28.Nh`。
+
 ## 密钥配置
 
 签名盐值与协议固定口令通过仓库根目录的 `secrets.properties`（或同名环境变量）在构建期注入 `BuildConfig`。应用内不内置这些值，克隆仓库后直接构建时预设为空，电费与用水码等功能需先在本地配置才能使用。不要提交该文件：

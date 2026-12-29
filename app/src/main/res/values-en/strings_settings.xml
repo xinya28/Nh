@@ -132,10 +132,14 @@
     <string name="stg_system_notification_settings">System notification settings</string>
     <string name="stg_system_notification_summary">Manage notification permissions and channels in system settings</string>
     <string name="stg_low_battery_alert">Low electricity alert</string>
-    <string name="stg_low_battery_summary">Notify when dorm electricity falls below the threshold (reserved; push not yet implemented)</string>
+    <string name="stg_low_battery_summary">Notify when dorm electricity remaining falls below the set amount (reserved; push not yet implemented)</string>
     <string name="stg_low_battery_threshold">Low alert threshold</string>
-    <string name="stg_threshold_current">Current: alert at %1$d%% remaining</string>
-    <string name="stg_threshold_item">Alert at %1$d%% remaining</string>
+    <string name="stg_threshold_current">Current: alert at %1$d kWh remaining</string>
+    <string name="stg_threshold_value">%1$d kWh</string>
+    <string name="stg_threshold_input_title">Set alert amount</string>
+    <string name="stg_threshold_input_label">Remaining electricity (kWh)</string>
+    <string name="stg_threshold_input_desc">Enter a whole number from 0 to 100 (kWh)</string>
+    <string name="stg_threshold_input_invalid">Enter a whole number from 0 to 100</string>
 
     <string name="stg_perm_internet">Network access (INTERNET)</string>
     <string name="stg_perm_network_state">Read network state (ACCESS_NETWORK_STATE)</string>
@@ -210,7 +214,6 @@
     <string name="stg_privacy_tab_permissions">Permissions</string>
     <string name="stg_notification_type">Notification type (reserved)</string>
     <string name="stg_notification_type_current">Current: %1$s</string>
-    <string name="stg_notification_type_dialog_title">Choose notification type (preference only for now)</string>
     <string name="stg_notification_type_normal">Standard</string>
     <string name="stg_notification_type_live">Android live notifications</string>
 </resources>

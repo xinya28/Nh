@@ -17,6 +17,7 @@ import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.ui.oobe.OobeScreen
 import io.github.xinya28.Nh.ui.page.MainPage
 import io.github.xinya28.Nh.ui.theme.CampusHelperTheme
+import io.github.xinya28.Nh.security.BiometricGate
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import top.yukonga.miuix.kmp.anim.folmeSpring
 
@@ -29,6 +30,8 @@ import top.yukonga.miuix.kmp.anim.folmeSpring
 @Composable
 fun CampusHelperApp(state: AppState) {
     CampusHelperTheme(themeState = state.themeState) {
+        // 生物验证门禁放在主题内部：共享 navigationevent 分发器，锁定时可用预测性返回处理器吞掉返回。
+        BiometricGate {
         val reduce = LocalReduceMotion.current
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(
@@ -69,6 +72,7 @@ fun CampusHelperApp(state: AppState) {
                     )
                 }
             }
+        }
         }
     }
 }

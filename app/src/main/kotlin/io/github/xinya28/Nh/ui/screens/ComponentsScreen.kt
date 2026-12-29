@@ -1,6 +1,5 @@
 package io.github.xinya28.Nh.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ScrollState
@@ -33,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,9 +61,13 @@ import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.LocalBackdropActive
+import io.github.xinya28.Nh.ui.util.LocalComponentReveal
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
+import io.github.xinya28.Nh.ui.util.PredictiveBackHandler
+import io.github.xinya28.Nh.ui.util.PredictiveBackState
+import io.github.xinya28.Nh.ui.util.rememberPredictiveBackState
 import io.github.xinya28.Nh.ui.util.SecureScreenWhenSettled
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
@@ -77,6 +81,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.pressable
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 /**
  * 组件分类入口页真实规格来源（HyperOS 3 / com.android.settings）：
@@ -105,6 +111,7 @@ fun ComponentsScreen(
     pagerPage: Int,
     selected: Int,
     onSelect: (Int) -> Unit,
+    onExitSubPage: () -> Unit,
     cardScrollBehavior: ScrollBehavior,
     electricScrollBehavior: ScrollBehavior,
     waterScrollBehavior: ScrollBehavior,
@@ -154,7 +161,13 @@ fun ComponentsScreen(
     // 同帧包含当前 selected，首次点开子页立即进入组合，不等 LaunchedEffect。
     val composedMask = visitedMask or (if (selected in 0..3) 1 shl selected else 0)
     val shownSubPage = if (subPage) selected else lastSubPage
-    val revealProgress: () -> Float = { reveal.value }
+    val backState = rememberPredictiveBackState()
+    val backScope = rememberCoroutineScope()
+    // 预测性返回手势：0 = 分类列表，1 = 二级页；手势中跟手从 1 收到 0，取消回弹到 1。
+    val revealProgress: () -> Float = {
+        val live = if (reduceMotion) null else backState.liveProgressOrNull
+        if (live != null) (1f - live).coerceIn(0f, 1f) else reveal.value
+    }
 
     // 分类列表页独立的滚动状态（大标题折叠跟随列表滚动）。
     val listScrollBehavior = MiuixScrollBehavior()
@@ -175,12 +188,33 @@ fun ComponentsScreen(
     }
 
     // 子页按返回键先回到分类列表页（不能影响其它 Tab 与选宿舍 Picker 的返回）。
-    // 仅在组件 Tab 活跃且处于子页时启用；后组合的 BackHandler 优先级更高，
-    // pickerOpen 时交由 ElectricityScreen 自己的 BackHandler 处理逐级返回。
+    // 仅在组件 Tab 活跃且处于子页时启用；后组合的返回处理器优先级更高，
+    // pickerOpen 时交由 ElectricityScreen 自己的预测性返回处理器处理逐级返回。
     ComponentBackHandler(
         enabled = subPage && !pickerOpen,
         hostActiveState = hostActiveState,
-        onBack = { onSelect(-1) },
+        state = backState,
+        onBack = {
+            val gesture = backState.takeGestureProgress()
+            if (gesture == null || reduceMotion) {
+                onExitSubPage()
+            } else {
+                // 先把退场动画起点对齐到跟手位置，避免松手后先跳回 1 再重播退场。
+                backScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    reveal.snapTo((1f - gesture).coerceIn(0f, 1f))
+                    onExitSubPage()
+                }
+            }
+        },
+        onBackCancelled = {
+            val gesture = backState.takeGestureProgress()
+            if (gesture != null && !reduceMotion && subPage) {
+                backScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    reveal.snapTo((1f - gesture).coerceIn(0f, 1f))
+                    reveal.animateTo(1f, animationSpec = motion.pageSpring)
+                }
+            }
+        },
     )
 
     Scaffold(
@@ -201,7 +235,7 @@ fun ComponentsScreen(
                                 BarIconButton(
                                     icon = AppSymbol.Back,
                                     contentDescription = stringResource(R.string.stg_back),
-                                    onClick = { onSelect(-1) },
+                                    onClick = onExitSubPage,
                                 )
                             },
                         )
@@ -225,6 +259,7 @@ fun ComponentsScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             val contentTopPadding = padding.calculateTopPadding()
+            CompositionLocalProvider(LocalComponentReveal provides reveal) {
             // 子页按需懒组合、访问后常驻：未访问过的子页不进入组合（不创建 derivedStateOf、
             // SegmentHost 与 Screen），避免首次预热/切入组件 Tab 时同时组合 4 个重页造成长帧；
             // 访问过的页保持常驻，非当前子页透明度置 0、清空语义并吞掉指针事件，
@@ -310,6 +345,7 @@ fun ComponentsScreen(
                 reveal = revealProgress,
                 onOpen = onSelect,
             )
+            }
         }
     }
 }
@@ -453,9 +489,16 @@ private fun ComponentEntryRow(
 private fun ComponentBackHandler(
     enabled: Boolean,
     hostActiveState: State<Boolean>,
+    state: PredictiveBackState,
     onBack: () -> Unit,
+    onBackCancelled: () -> Unit,
 ) {
-    BackHandler(enabled = enabled && hostActiveState.value, onBack = onBack)
+    PredictiveBackHandler(
+        enabled = enabled && hostActiveState.value,
+        state = state,
+        onBack = onBack,
+        onBackCancelled = onBackCancelled,
+    )
 }
 
 @Composable

@@ -56,6 +56,8 @@ class VpnLoginClient(
         private set
     @Volatile var config: PswConfig? = null
         private set
+    /** 最近一次从 Set-Cookie 解析到的 TWFID 长度（用于诊断 XML TwfID 异常覆盖）。 */
+    private var headerTwfidLength: Int = 0
 
     /** 门户 HTTPS 的 TLS 工厂：自定义信任管理器按 [VpnCertPinning] 做 TOFU 校验，绕过系统 CA 校验。 */
     private val sslSocketFactory: SSLSocketFactory by lazy {
@@ -141,6 +143,7 @@ class VpnLoginClient(
             val m = Regex("""TWFID=([^;\s]+)""").find(c)
             if (m != null) {
                 twfid = m.groupValues[1]
+                headerTwfidLength = twfid.length
                 return
             }
         }
@@ -258,7 +261,8 @@ class VpnLoginClient(
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
         val xmlTwfid = xmlTag(xml, "TwfID")
-        if (!xmlTwfid.isNullOrBlank()) twfid = xmlTwfid
+        // TwfID 合法长度为 16；只有合法时才覆盖 Set-Cookie 中的 TWFID，避免被异常值覆盖
+        if (!xmlTwfid.isNullOrBlank() && xmlTwfid.length == 16) twfid = xmlTwfid
         val succText = xml.contains("radius auth succ", true) || xml.contains("Auth suc", true)
         val ok = result == "1" || succText
         val summary = when {
@@ -294,38 +298,89 @@ class VpnLoginClient(
      */
     fun fetchEagentToken(): String {
         if (twfid.isEmpty()) throw VpnLoginException(context.getString(R.string.vpn_login_not_signed_in))
-        val tls = L3ipTlsClient(
-            host = host,
-            port = port,
-            connectTimeoutMs = 10000,
-            readTimeoutMs = 8000,
-            useL3ipSessionId = false,
-        )
-        try {
-            val req = "GET /por/conf.csp HTTP/1.1\r\nHost: $host\r\nCookie: TWFID=$twfid\r\nConnection: keep-alive\r\n\r\n" +
-                "GET /por/rclist.csp HTTP/1.1\r\nHost: $host\r\nCookie: TWFID=$twfid\r\nConnection: close\r\n\r\n"
-            tls.write(req.toByteArray(Charsets.US_ASCII))
-            // 读取响应（只用于确认会话有效；超时也继续取 SessionId）
-            runCatching { tls.read() }
-            val sidHex = tls.serverSessionId.joinToString("") { "%02x".format(it) }
-            if (sidHex.length < 31) throw VpnLoginException(context.getString(R.string.vpn_login_ecagent_no_session))
-            return sidHex.substring(0, 31) + "\u0000"
-        } finally {
-            tls.close()
+        var lastError: Throwable? = null
+        // 失败重试一次（每次新建 TLS 连接）
+        repeat(2) { attempt ->
+            var tls: L3ipTlsClient? = null
+            try {
+                val conn = L3ipTlsClient(
+                    host = host,
+                    port = port,
+                    connectTimeoutMs = 10000,
+                    readTimeoutMs = 8000,
+                    useL3ipSessionId = false,
+                )
+                tls = conn
+                val req = "GET /por/conf.csp HTTP/1.1\r\nHost: $host\r\nCookie: TWFID=$twfid\r\nConnection: keep-alive\r\n\r\n" +
+                    "GET /por/rclist.csp HTTP/1.1\r\nHost: $host\r\nCookie: TWFID=$twfid\r\nConnection: close\r\n\r\n"
+                conn.write(req.toByteArray(Charsets.US_ASCII))
+                val resp = readHttpResponse(conn)
+                val text = String(resp, Charsets.ISO_8859_1)
+                val firstLine = text.substringBefore("\r\n")
+                val status = firstLine.split(' ').getOrNull(1)?.toIntOrNull()
+                if (!text.startsWith("HTTP/") || status == null || status !in 200..399) {
+                    throw VpnLoginException(context.getString(
+                        R.string.vpn_login_ecagent_http_failed,
+                        firstLine.take(80).ifEmpty { "empty" },
+                    ))
+                }
+                val sid = conn.serverSessionId
+                if (sid.size < 16 || sid.size > 48) {
+                    throw VpnLoginException(context.getString(R.string.vpn_login_ecagent_bad_session, sid.size))
+                }
+                val sidHex = sid.joinToString("") { "%02x".format(it) }
+                if (sidHex.length < 31) {
+                    throw VpnLoginException(context.getString(R.string.vpn_login_ecagent_no_session))
+                }
+                return sidHex.substring(0, 31) + "\u0000"
+            } catch (e: Exception) {
+                lastError = e
+                if (attempt == 1) {
+                    if (e is VpnLoginException) throw e
+                    throw VpnLoginException(context.getString(
+                        R.string.vpn_login_ecagent_http_failed,
+                        e.message ?: e.javaClass.simpleName,
+                    ))
+                }
+            } finally {
+                tls?.close()
+            }
         }
+        throw VpnLoginException(context.getString(
+            R.string.vpn_login_ecagent_http_failed,
+            lastError?.message ?: "unknown",
+        ))
     }
 
-    /** 完整 token = agentToken(32 字节) + TWFID(16 字符) = 48 字节。 */
-    fun buildL3ipToken(agentToken: String): ByteArray {
-        val token = agentToken + twfid
-        val out = token.toByteArray(Charsets.ISO_8859_1)
-        if (out.size != 48) {
-            // TwfID 长度异常时按 48 字节对齐：截断或补 0
-            val fixed = ByteArray(48)
-            out.copyInto(fixed, 0, 0, minOf(out.size, 48))
-            return fixed
+    /** 读取至少一段 HTTP 响应（读到响应头结束即返回，避免 keep-alive 等待耗时）。 */
+    private fun readHttpResponse(tls: L3ipTlsClient): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        repeat(8) {
+            val chunk = tls.read()
+            if (chunk.isNotEmpty()) {
+                out.write(chunk)
+                if (String(out.toByteArray(), Charsets.ISO_8859_1).contains("\r\n\r\n")) {
+                    return out.toByteArray()
+                }
+            }
         }
-        return out
+        val bytes = out.toByteArray()
+        if (bytes.isEmpty()) {
+            throw VpnLoginException(context.getString(R.string.vpn_login_ecagent_http_failed, "empty response"))
+        }
+        return bytes
+    }
+
+    /** 完整 token = agentToken(32 字节) + TWFID(16 字符) = 48 字节；长度不符直接报错。 */
+    fun buildL3ipToken(agentToken: String): ByteArray {
+        val agentBytes = agentToken.toByteArray(Charsets.ISO_8859_1)
+        val twfidBytes = twfid.toByteArray(Charsets.ISO_8859_1)
+        if (agentBytes.size != 32 || twfidBytes.size != 16) {
+            throw VpnLoginException(context.getString(
+                R.string.vpn_login_token_invalid, agentBytes.size, twfidBytes.size,
+            ))
+        }
+        return agentBytes + twfidBytes
     }
 
     companion object {

@@ -110,6 +110,12 @@
     <string name="vpn_tls_ske_verify_error">SKE signature verification error: %1$s</string>
     <string name="vpn_tls_ske_verify_failed">SKE signature verification failed (untrusted server)</string>
     <string name="vpn_tls_peer_closed">TLS connection closed by the peer</string>
+    <string name="vpn_tls_unsupported_server_version">Server TLS version 0x%1$04x is not TLS 1.1</string>
+    <string name="vpn_tls_unsupported_cipher_l3ip">Server selected cipher suite 0x%1$04x instead of TLS_RSA_WITH_RC4_128_SHA</string>
+    <string name="vpn_tls_unexpected_ske">L3IP handshake must not include ServerKeyExchange</string>
+    <string name="vpn_tls_bad_finished_length">Invalid Finished message length</string>
+    <string name="vpn_tls_rc4_bad_record">Encrypted RC4 record is too short</string>
+    <string name="vpn_tls_rc4_mac_failed">RC4 record MAC verification failed</string>
 
     <!-- VpnLoginClient -->
     <string name="vpn_login_fetch_captcha_http">Failed to fetch CAPTCHA (HTTP %1$d)</string>
@@ -125,6 +131,9 @@
     <string name="vpn_login_failed_http">Sign-in failed (HTTP %1$d): %2$s</string>
     <string name="vpn_login_not_signed_in">Not signed in (TWFID is empty)</string>
     <string name="vpn_login_ecagent_no_session">ServerHello SessionId is empty; cannot build the ECAgent token</string>
+    <string name="vpn_login_ecagent_http_failed">Failed to get ECAgent HTTP response: %1$s</string>
+    <string name="vpn_login_ecagent_bad_session">Invalid ServerHello SessionId length: %1$d bytes</string>
+    <string name="vpn_login_token_invalid">Failed to build L3IP token: agentToken=%1$d bytes, TWFID=%2$d bytes (need 32+16=48)</string>
     <string name="vpn_err_session_timeout">Session timed out</string>
     <string name="vpn_err_missing_params">Missing parameters</string>
     <string name="vpn_err_bad_credentials">Incorrect username or password</string>

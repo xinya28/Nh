@@ -44,6 +44,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.component.DialogBackHandler
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -81,6 +82,8 @@ fun AuthLoginNoticeDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
+        // 平台 Dialog 独立窗口返回兜底（与 onDismissRequest 等价，兼容预测性返回开启时的返回路由）。
+        DialogBackHandler { onDismiss() }
         val colorScheme = MiuixTheme.colorScheme
         val noIndication = remember { MutableInteractionSource() }
         Box(

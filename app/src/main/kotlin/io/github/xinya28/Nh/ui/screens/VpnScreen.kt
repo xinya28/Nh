@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.VpnService
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -47,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -71,6 +71,8 @@ import io.github.xinya28.Nh.feature.vpn.VpnRuntime
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
+import io.github.xinya28.Nh.ui.util.rememberPredictiveDismissState
+import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
@@ -344,8 +346,11 @@ fun VpnScreen(
         message = context.getString(R.string.vpn_disconnect_requested)
     }
 
-    if (!embedded) {
-        BackHandler(enabled = true) { onBack() }
+    // 独立页面使用预测性返回跟手预览（嵌入组件页时由外层组件二级页统一处理，避免重复抢占）。
+    val reduceMotion = LocalReduceMotion.current
+    val pageDismiss = rememberPredictiveDismissState(enabled = !embedded) { onBack() }
+    val pagePresence: () -> Float = {
+        if (embedded || reduceMotion) 1f else pageDismiss.presence.coerceIn(0f, 1f)
     }
 
     // 嵌入组件 Tab 时必须复用 ComponentsScreen 顶栏使用的 ScrollBehavior：
@@ -384,6 +389,18 @@ fun VpnScreen(
 
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = pagePresence()
+                alpha = 0.35f + 0.65f * p
+                translationX = (1f - p) * size.width * 0.14f
+                val scale = 0.96f + 0.04f * p
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = if (embedded) {
@@ -712,6 +729,7 @@ fun VpnScreen(
                 }
             }
         }
+    }
     }
 }
 

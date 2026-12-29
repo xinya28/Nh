@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.navigationBars
@@ -111,7 +110,7 @@ fun ApiSettingsScreen(onBack: () -> Unit) {
     ApiConfigStore.bind(context)
     val config by ApiConfigStore.state.collectAsState()
 
-    BackHandler(onBack = onBack)
+    // 返回由外层 NavDisplay 的预测性返回转场统一处理（这里再注册会抢占并屏蔽跟手动画）。
     var feedback by remember { mutableStateOf<String?>(null) }
     var showPrompt by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }

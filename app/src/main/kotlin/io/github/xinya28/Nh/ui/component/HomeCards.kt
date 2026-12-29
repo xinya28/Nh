@@ -196,15 +196,16 @@ fun DataSummaryCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
                     text = title,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
@@ -216,7 +217,7 @@ fun DataSummaryCard(
                         text = value,
                         modifier = Modifier.weight(1f, fill = false),
                         fontSize = valueFontSize,
-                        lineHeight = if (valueMaxLines > 1) (valueFontSize.value * 1.2f).sp else TextUnit.Unspecified,
+                        lineHeight = if (valueMaxLines > 1) (valueFontSize.value * 1.15f).sp else TextUnit.Unspecified,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
                         maxLines = valueMaxLines,
@@ -225,7 +226,7 @@ fun DataSummaryCard(
                     if (!unit.isNullOrEmpty()) {
                         Text(
                             text = unit,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(bottom = 3.dp),
@@ -235,8 +236,8 @@ fun DataSummaryCard(
                 if (!summary.isNullOrBlank()) {
                     Text(
                         text = summary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         color = colorScheme.onSurfaceVariantSummary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

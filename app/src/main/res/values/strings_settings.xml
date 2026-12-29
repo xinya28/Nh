@@ -132,10 +132,14 @@
     <string name="stg_system_notification_settings">系统通知设置</string>
     <string name="stg_system_notification_summary">在系统设置中管理通知权限与渠道</string>
     <string name="stg_low_battery_alert">电量低提醒</string>
-    <string name="stg_low_battery_summary">宿舍电费低于阈值时通知（预留，尚未实现推送）</string>
+    <string name="stg_low_battery_summary">宿舍剩余电量低于设定度数时通知（预留，尚未实现推送）</string>
     <string name="stg_low_battery_threshold">电量低提醒阈值</string>
-    <string name="stg_threshold_current">当前：剩余 %1$d%% 时提醒</string>
-    <string name="stg_threshold_item">剩余 %1$d%% 时提醒</string>
+    <string name="stg_threshold_current">当前：剩余 %1$d 度时提醒</string>
+    <string name="stg_threshold_value">%1$d 度</string>
+    <string name="stg_threshold_input_title">设置提醒电量</string>
+    <string name="stg_threshold_input_label">剩余电量（度）</string>
+    <string name="stg_threshold_input_desc">输入 0–100 之间的整数（度）</string>
+    <string name="stg_threshold_input_invalid">请输入 0–100 之间的整数</string>
 
     <string name="stg_perm_internet">网络访问（INTERNET）</string>
     <string name="stg_perm_network_state">读取网络状态（ACCESS_NETWORK_STATE）</string>
@@ -210,7 +214,6 @@
     <string name="stg_privacy_tab_permissions">权限</string>
     <string name="stg_notification_type">通知类型（预留）</string>
     <string name="stg_notification_type_current">当前：%1$s</string>
-    <string name="stg_notification_type_dialog_title">选择通知类型（当前仅保存偏好）</string>
     <string name="stg_notification_type_normal">普通</string>
     <string name="stg_notification_type_live">安卓原生实时通知</string>
 </resources>

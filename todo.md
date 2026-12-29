@@ -96,45 +96,58 @@
 
 ## 进行中
 
-- [ ] **冷启动刚加载完时，组件二级页返回上一级未回到来源入口**
-  - 现象：应用刚加载完（首次启动/冷启动）从组件二级页面返回上一级时，不能正确返回到来源入口（如从主页卡片跳转进入的组件子页，返回应回主页），而是回退到组件分类页面。
-  - 排查方向：检查 `MainPage` 中 `componentSelection` 的保存/恢复（`rememberSaveable`）与来源追踪逻辑，冷启动首帧/恢复状态时来源入口未记录或 `page` 初始化导致按默认路径返回组件页；需要区分直接进入组件 Tab 与从主页卡片跳转进入的场景，返回时按来源入口退回。
+- 暂无。
 
-- [ ] **用水码页面增加「重新申请用水码」按钮**
-  - 需求：用水码页添加一个按钮，允许用户重新申请（重新获取/领取）用水码，替代或补充现有的获取入口；文案与二次确认流程待确认，中英文文案同步。
+## 已完成（2026-12-29 本轮待办）
 
-- [ ] **校园 VPN 无法连接：排查接口并取消文档中的已完成勾选**
-  - 现象：门户登录已登录，但「连接校园 VPN」出错，提示 `连接失败：Read timed out`。
-  - 文档：在相关文档（README、HANDOFF、TASKS 等，含所有分支）中把校园 VPN 这一项的勾去掉，标记为未完成/未做。
-  - 排查：逆向 `com.sangfor.vpn.client.phone` 或查找桑怀 VPN（Sangfor EasyConnect）相关资料，核对学校 VPN 地址 `https://vpn.nnu.edu.cn` 的连接流程与接口，检查现有实现是否存在接口/隧道协议问题并修复。
+- [x] **冷启动刚加载完时，组件二级页返回上一级未回到来源入口**
+  - `MainPage` 新增可保存的来源状态 `componentSource`（组件分类列表 / 主页卡片）并与 `componentSelection` 一起持久化；组件分类列表 `onSelect` 记录来源=列表，主页卡片入口记录来源=主页；新增 `exitComponentSubPage` 按来源退回（主页进入回主页并清理子页状态，列表进入回分类列表），顶栏返回与系统返回到统一走它；Pager 停稳后校正失配的选中项，冷启动首帧/恢复状态不再残留错误来源。
+  - 验证：debug（`.debug` 包）冷启动后从主页卡片进入用水码子页，顶栏返回和系统返回键均回到主页；组件分类列表进入后返回分类列表；预测性返回开启时同样正常。
 
-- [ ] **主页用水码倒计时改为时分秒格式**
-  - 需求：主页用水码卡片副标题当前显示 `剩28次·79h54m13s`（h/m/s 英文缩写），改为中文时分秒格式，与当前课程倒计时一致：`剩28次·79时54分13秒`（`xx时xx分xx秒`，两位补零，小时超 99 自然三位）；修改 `formatWaterCountdown` 的格式串并同步中英文资源/说明。
+- [x] **用水码页面增加「重新申请用水码」按钮**
+  - 有有效用水码时获取按钮显示「重新申请用水码」，无码/过期时保留「获取用水码」；确认遮罩按场景切换标题「重新申请用水码？」、说明（会替换当前用水码并消耗 1 次今日获取次数）与确认按钮「确认重新申请」，今日配额用完仍直接提示；中英文文案同步（`water_action_reapply`、`water_reapply_confirm_title`、`water_reapply_confirm_desc`、`water_confirm_reapply`）。
+  - 验证：debug 构建通过；未登录无有效码场景页面显示正常，新文案已加入双语资源。
 
-- [ ] **主页右划校园码手势与弹层体验修复**
-  - 阻尼太松：当前右划跟手阻尼偏轻、手感不实，需要调紧阻尼（更沉的手感、合适的最大位移与回弹曲线）。
-  - 卡片背景模糊缺失：右划拉出预览卡片时卡片/背景没有正确的背景模糊效果，需要确认 `HomeSwipeQrPreview` 的 backdrop 模糊生效（与根 backdrop 录制范围、采样源匹配）。
-  - 拉出与弹层位置割裂：预览卡片从左侧拉出，弹层直接居中弹出导致位置对不上；弹层应直接从左侧滑出/展开到中间，与拉出位置连续衔接。
-  - 未拉出时预览不要实时二维码：没有拉出来弹窗时不应显示实时二维码，只显示二维码图标占位。
-  - 触发阈值提前：卡片拉出一半时就触发弹出（调整当前 72dp 阈值/判定逻辑）。
+- [x] **校园 VPN 无法连接：排查接口并取消文档中的已完成勾选**
+  - 根因：原 `L3ipTlsClient` 用 31 字节 SessionId + TLS1.2 0xC02F，被服务端当作普通 HTTPS 前端，query-ip 二进制帧无回复导致 `Read timed out`；正确 L3IP 通道要求 32 字节 SessionId（`L3IP`+28×0）+ TLS1.1 + TLS_RSA_WITH_RC4_128_SHA(0x0005)（SCSV 0x00FF）。
+  - 修复：`L3ipTlsClient` 新增 L3IP TLS1.1 RSA+RC4-SHA 握手与记录层（TLS1.0/1.1 PRF 半拆 MD5 XOR SHA1、MD5||SHA1 Finished、纯 Kotlin ARC4 连续流、HMAC-SHA1 记录 MAC），普通 HTTPS 取 ECAgent SessionId 保留 TLS1.2 GCM；`VpnLoginClient` 校验 ECAgent HTTP 响应、SessionId、TWFID=16 与 token=48 字节并加固 XML TwfID 覆盖逻辑；新增中英双语文案。
+  - 验证：匿名 Python 脚本完成 32B+RC4-SHA 握手并校验 server Finished 与加密记录（`/workspace/vpn_recon/rc4_fixed.py`，无 `bad_record_mac`）；debug/release 构建通过；真实账号端到端隧道连接待真机验证。README/HANDOFF/TASKS 已取消校园 VPN 已完成勾选；main 分支文档同步处理。
+  - 备注：本机未进行真实账号登录与隧道连通实测，待用户真机复核。
 
-- [ ] **压缩主页当前课程与用水码卡片高度**
-  - 需求：主页并排的「当前课程」「用水码」两张 `DataSummaryCard` 当前固定高 128dp，下方空白偏多，需要压缩卡片高度（如降低 `SummaryCardHeight` / 调整内部间距与字号），同时保持两卡等高且内容完整可读。
+- [x] **主页用水码倒计时改为时分秒格式**
+  - `DashboardScreen.formatWaterCountdown` 改为 `%02d时%02d分%02d秒`，与当前课程倒计时格式一致，小时超 99 自然显示三位。
+  - 验证：debug 构建通过（未登录无用水码时未截到倒计时文本）。
 
-- [ ] **修复组件二级页返回上一级时滚动回顶过快问题**
-  - 需求：从组件二级页返回分类列表时，滚动恢复/回顶部（`ResetScrollOnInactive` 相关）显得过快、生硬；需要改为在返回过渡完成后再复位或采用更平滑的复位时机/方式，避免返回过程中内容位置突兀跳动；具体表现需结合返回预测手势一起验证。
+- [x] **主页右划校园码手势与弹层体验修复**
+  - 阻尼改为 `max*d/(max+1.5d)`（初始斜率约 0.67），最大拉出 116dp，统一回弹 spring(0.86, 600)；触发阈值 56dp（约卡片拉出一半）；预览卡片进度按 max 归一化，松手进度传给弹层。
+  - 预览层背景改用全屏 `milletMiuixBlurEffect` + 随进度淡出的不透明 surface 覆盖层 + 暗色遮罩，避免被父层 alpha=0 跳过；预览阶段不再显示实时二维码，仅显示校园卡图标占位；真实校园码仅松手打开弹层后展示（并保留打开时强刷/60 秒刷新）。
+  - 弹层接收起始进度，卡片从左侧沿用 332dp 行程/0.88→1 缩放连续滑入居中，关闭时平滑退回；尊重减少动态效果；移除预览阶段无用的二维码节流刷新逻辑。
+  - 验证：虚拟屏实测拖动中背景模糊与半透明预览卡片随进度出现，超过阈值松手打开弹层并从左侧滑入；未达阈值回弹；点遮罩/返回键关闭正常。
 
-- [ ] **检查并修复所有界面的返回预测手势适配**
-  - 需求：当前组件二级页（`ComponentsScreen` 的 `ComponentBackHandler`）使用旧 `androidx.activity.compose.BackHandler`，未接入预测性返回进度动画；需全面检查所有使用 `BackHandler` / 返回处理的位置（组件二级页 ↔ 分类列表、主 Tab 返回主页、选宿舍 Picker、独立与嵌入子页、设置二级页、通知与确认弹窗、OOBE 步骤返回、生物验证拦截等），统一适配 Android 14+ 预测性返回手势（跟手进度预览、松手提交/取消回弹），并验证 `ui_predictive_back=true` 时各界面返回行为正常。
+- [x] **压缩主页当前课程与用水码卡片高度**
+  - `SummaryCardHeight` 128dp→112dp；`DataSummaryCard` 内边距 16→12×10dp、标题 13sp/16sp、单位 11sp、summary 11sp/14sp、行距收紧；当前课程数值 20→18sp、用水码数值 22→20sp，仍保持两卡等高。
+  - 验证：虚拟屏首页截图确认两卡紧凑且文字完整显示。
 
-- [ ] **通知类型弹窗改为语言选择式可选弹窗**
-  - 需求：通知设置里的「通知类型」不再使用当前的自定义单选+取消/确定弹窗，改为选语言那种 `MilletDropdownPreference` 可选列表弹窗（普通 / 安卓原生实时通知），选中即保存偏好并更新摘要。
+- [x] **修复组件二级页返回上一级时滚动回顶过快问题**
+  - `ScrollReset` 新增 `LocalComponentReveal` 下发组件转场 `reveal` 动画；`ResetScrollOnInactive` 在失活后等待退场动画结束（`!isRunning && value <= 0.01`）再复位列表/顶栏，页面已透明隐藏时执行，避免返回过程跳动；带 1200ms 超时兜底，重新进入时立即复用已复位状态，减少动态效果立即复位。
+  - 验证：debug 构建通过；虚拟屏返回组件分类列表动画正常，未再出现突兀跳顶。
 
-- [ ] **电量低提醒阈值改为滑条并改用「度电」单位**
-  - 需求：阈值从原来的百分比下拉改为 Miuix `SliderPreference` 滑条；滑条右上角显示数字（单位「度」），点击数字弹出输入界面输入准确整数（限制合理范围，如 0–100 度）；阈值含义改为多少度电提醒（`剩余 xx 度时提醒`），不再使用百分比；中英文文案同步。
+- [x] **检查并修复所有界面的返回预测手势适配**
+  - 新增 `ui/util/PredictiveBack.kt`（`PredictiveBackHandler`、`PredictiveBackState`、`rememberPredictiveDismissState`、`PredictiveBackDialogOverlay`），统一接入 navigationevent 1.2；清理全部旧 `androidx.activity.compose.BackHandler`。
+  - 接入范围：组件二级页↔分类列表跟手转场与取消回弹、主 Tab 回主页跟手缩放/位移预览、选宿舍 Picker 逐级返回预览、独立/嵌入子页（ApiSettings 交给 NavDisplay；Vpn/WaterCode 独立态跟手预览）、MiuixConfirmDialog/ThresholdInputDialog/DebugScreen/ScheduleScreen/WaterCode 确认遮罩跟手缩放、OOBE 步骤返回、BiometricGate 吞返回；平台 Dialog（校园码弹层、Auth 相关）用 `DialogBackHandler` 兜底 + 可组合层关闭动画；`BiometricGate` 移入 `CampusHelperTheme` 内共享 navigationevent 分发器。
+  - 验证：`ui_predictive_back=true` 下虚拟屏实测主 Tab 返回、组件子页返回（主页/列表来源）、设置二级页返回、阈值输入弹窗与确认遮罩返回均正常；`ui_predictive_back=false` legacy 路径同样回归通过；虚拟屏无系统边缘返回手势，跟手进度动画仅完成代码/现象走查，待真机手势复核。
 
-- [ ] **debug 与 release 使用不同包名**
-  - 需求：debug 包的包名与 release 包名不同，避免两个版本互相覆盖安装；计划在 `app/build.gradle.kts` 为 debug buildType 设置 `applicationIdSuffix = ".debug"`（release 保持 `io.github.xinya28.Nh`），并核对 FileProvider authority、权限/快捷方式、Manifest 组件与代码中硬编码包名等引用；后续确认方案后再实施。
+- [x] **通知类型弹窗改为语言选择式可选弹窗**
+  - 移除自定义单选确认弹窗，改用 `MilletDropdownPreference`（普通 / 安卓原生实时通知），选中即写入 `settings_extras_prefs.notification_type` 并更新摘要；清理旧弹窗代码与废弃中英文字符串。
+  - 验证：虚拟屏打开下拉列表并选择「安卓原生实时通知」，摘要即时变为「当前：安卓原生实时通知」，重启后保持。
+
+- [x] **电量低提醒阈值改为滑条并改用「度电」单位**
+  - 阈值改为 Miuix `SliderPreference`（0–100 度整数步进，范围/摘要「当前：剩余 %d 度时提醒」），右侧显示可点击的「%d 度」，点击打开页内输入弹窗输入精确整数并校验 0–100；改用新键 `low_battery_threshold_kwh`（默认 20 度），清理旧百分比键；中英双语同步。
+  - 验证：虚拟屏通知设置页折叠卡片内滑条与「20 度」显示正常，点击数字弹出输入界面，返回键关闭正常。
+
+- [x] **debug 与 release 使用不同包名**
+  - `app/build.gradle.kts` debug 增加 `applicationIdSuffix = ".debug"`，release 保持 `io.github.xinya28.Nh`，namespace 不变；`CampusVpnService` 的 ACTION 常量改由 `BuildConfig.APPLICATION_ID` 派生；核对 FileProvider authority、Manifest 相对组件、快捷方式/小组件/权限页/通知设置/Keystore 等引用均随运行时包名正确隔离；`BUILD.md` 补充说明。
+  - 验证：debug 包安装为 `io.github.xinya28.Nh.debug`，与已安装 release 包（`io.github.xinya28.Nh`）并存互不覆盖。
 
 ## 已完成（上一轮截图需求）
 

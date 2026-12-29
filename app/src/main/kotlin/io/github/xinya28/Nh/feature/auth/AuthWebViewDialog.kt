@@ -59,6 +59,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.ui.component.DialogBackHandler
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.util.AppStrings
 import kotlinx.coroutines.Dispatchers
@@ -568,6 +569,8 @@ private fun UnifiedAuthWebViewDialogImpl(
             decorFitsSystemWindows = false,
         ),
     ) {
+        // 平台 Dialog 独立窗口返回兜底（与 onDismissRequest 等价，兼容预测性返回开启时的返回路由）。
+        DialogBackHandler { onDismiss() }
         Box(
             modifier = Modifier
                 .fillMaxSize()

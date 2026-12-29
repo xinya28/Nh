@@ -1,7 +1,12 @@
 package io.github.xinya28.Nh.ui.page
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -61,9 +66,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.component.BottomBarDestination
@@ -94,6 +96,7 @@ import io.github.xinya28.Nh.ui.screens.SettingsScreen
 import io.github.xinya28.Nh.ui.theme.BlurMode
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
+import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import io.github.xinya28.Nh.ui.theme.UiThemeState
 import io.github.xinya28.Nh.ui.util.BlurredBar
@@ -108,9 +111,12 @@ import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.PopupBackdropDemand
 import io.github.xinya28.Nh.ui.util.PopupBackdropHolder
+import io.github.xinya28.Nh.ui.util.PredictiveBackHandler
+import io.github.xinya28.Nh.ui.util.rememberPredictiveBackState
 import io.github.xinya28.Nh.ui.util.TopLayerHost
 import io.github.xinya28.Nh.ui.util.TopLayerState
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
@@ -189,6 +195,10 @@ private val HomeBackStackSaver = listSaver<SnapshotStateList<NavKey>, String>(
     restore = { keys -> keys.map { homeRouteOf(it) as NavKey }.toMutableStateList() },
 )
 
+/** 组件二级页来源：直接由组件分类列表进入（返回列表），或从主页卡片跳转进入（返回主页）。 */
+private const val COMPONENT_SOURCE_LIST = 0
+private const val COMPONENT_SOURCE_HOME = 1
+
 /**
  * 首页外壳（移植自 XMillet MainPage + AppNavigation + MainActivity 接线）：
  * - 主 Tab 4 页 HorizontalPager（主页 / 课表 / 校园卡 / 电费）
@@ -228,6 +238,8 @@ fun MainPage(
     // 组件 Tab 选中项：-1 = 组件分类列表页（默认），0/1/2/3 = 校园卡 / 宿舍电表 / 用水码 / 校园 VPN 子页。
     // 旧版本保存的 0/1/2 仍表示对应组件子页，语义兼容。
     var componentSelection by rememberSaveable { mutableIntStateOf(-1) }
+    // 来源入口随 componentSelection 一起保存，进程重建/配置变化后仍能按来源返回。
+    var componentSource by rememberSaveable { mutableIntStateOf(COMPONENT_SOURCE_LIST) }
     // 从其它页面（课表 / 校园卡 / 用水码）的「前往登录」进入账号信息时为 true：
     // 登录流程结束（完成或关闭）后自动返回来源页面，从哪里跳转就回到哪里。
     var loginFlowActive by remember { mutableStateOf(false) }
@@ -291,6 +303,8 @@ fun MainPage(
                         onTabRequestConsumed = { tabRequest = null },
                         componentSelection = componentSelection,
                         onComponentSelectionChanged = { componentSelection = it },
+                        componentSource = componentSource,
+                        onComponentSourceChanged = { componentSource = it },
                         onOpenAccount = {
                             loginFlowActive = false
                             push(HomeRoute.Account)
@@ -309,6 +323,7 @@ fun MainPage(
                         onOpenAbout = { push(HomeRoute.About) },
                         onOpenBiometric = { push(HomeRoute.Biometric) },
                         onOpenSettings = { tabRequest = 3 },
+                        hasOverlayRoute = backStack.size > 1,
                     )
                 }
 
@@ -410,6 +425,8 @@ private fun HomeShell(
     onTabRequestConsumed: () -> Unit,
     componentSelection: Int,
     onComponentSelectionChanged: (Int) -> Unit,
+    componentSource: Int,
+    onComponentSourceChanged: (Int) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenLogin: () -> Unit,
     onOpenAppearance: () -> Unit,
@@ -420,8 +437,11 @@ private fun HomeShell(
     onOpenAbout: () -> Unit,
     onOpenBiometric: () -> Unit,
     onOpenSettings: () -> Unit,
+    hasOverlayRoute: Boolean,
 ) {
     val destinations = remember { BottomBarDestination.visible() }
+    val componentsPageIndex = remember(destinations) { destinations.indexOf(BottomBarDestination.Components) }
+    val homePageIndex = remember(destinations) { destinations.indexOf(BottomBarDestination.Home).coerceAtLeast(0) }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { destinations.size })
     val scope = rememberCoroutineScope()
     // 首帧渲染完成后的空闲时段逐页预热其余主 Tab：把整页组合/measure 挪出切页动画，
@@ -463,15 +483,57 @@ private fun HomeShell(
             onTabRequestConsumed()
         }
     }
-    // 主界面返回：非首页 Tab 时回到主页，子页 / 首页交给 NavDisplay / 系统处理
-    val isBackEnabled by remember(mainState) {
-        derivedStateOf { mainState.selectedPage != 0 }
+    // 主界面返回：非首页 Tab 时回到主页；存在二级页 / 组件子页 / 选宿舍 Picker 时让给更上层处理。
+    val isBackEnabled by remember(mainState, hasOverlayRoute, componentSelection, componentsPageIndex) {
+        derivedStateOf {
+            !hasOverlayRoute &&
+                mainState.selectedPage != 0 &&
+                !(componentsPageIndex >= 0 &&
+                    mainState.selectedPage == componentsPageIndex &&
+                    componentSelection >= 0)
+        }
     }
-    val mainBackState = rememberNavigationEventState(NavigationEventInfo.None)
-    NavigationBackHandler(
+    val mainBackState = rememberPredictiveBackState()
+    val mainBackPreview = remember { Animatable(0f, visibilityThreshold = 0.001f) }
+    val reduceMotion = LocalReduceMotion.current
+    // 预测性返回跟手预览：当前 Tab 页随手势轻微缩小 / 淡化 / 右移，松手后弹性回弹或随切页收回。
+    val mainBackProgress: () -> Float = {
+        val live = mainBackState.liveProgressOrNull
+        if (live != null && !reduceMotion) live else mainBackPreview.value
+    }
+    PredictiveBackHandler(
+        enabled = isBackEnabled,
         state = mainBackState,
-        isBackEnabled = isBackEnabled,
-        onBackCompleted = { mainState.animateToPage(0) },
+        onBack = {
+            val gesture = mainBackState.takeGestureProgress()
+            if (gesture == null || reduceMotion) {
+                mainState.animateToPage(0)
+            } else {
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    mainBackPreview.snapTo(gesture)
+                    mainState.animateToPage(0)
+                    mainBackPreview.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                    )
+                }
+            }
+        },
+        onBackCancelled = {
+            val gesture = mainBackState.takeGestureProgress()
+            if (gesture != null && !reduceMotion) {
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    mainBackPreview.snapTo(gesture)
+                    mainBackPreview.animateTo(
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.86f,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    )
+                }
+            }
+        },
     )
 
     // 每个主 Tab 独立 ScrollBehavior
@@ -512,6 +574,9 @@ private fun HomeShell(
     val latestOnOpenAbout by rememberUpdatedState(onOpenAbout)
     val latestOnOpenBiometric by rememberUpdatedState(onOpenBiometric)
     val latestOnComponentSelectionChanged by rememberUpdatedState(onComponentSelectionChanged)
+    val latestOnComponentSourceChanged by rememberUpdatedState(onComponentSourceChanged)
+    val latestComponentSource by rememberUpdatedState(componentSource)
+    val latestComponentSelection by rememberUpdatedState(componentSelection)
     val stableOnOpenAccount: () -> Unit = remember { { latestOnOpenAccount() } }
     val stableOnOpenLogin: () -> Unit = remember { { latestOnOpenLogin() } }
     val stableOnOpenAppearance: () -> Unit = remember { { latestOnOpenAppearance() } }
@@ -521,25 +586,48 @@ private fun HomeShell(
     val stableOnOpenApi: () -> Unit = remember { { latestOnOpenApi() } }
     val stableOnOpenAbout: () -> Unit = remember { { latestOnOpenAbout() } }
     val stableOnOpenBiometric: () -> Unit = remember { { latestOnOpenBiometric() } }
-    val selectComponent: (Int) -> Unit = remember { { latestOnComponentSelectionChanged(it) } }
+    // 从组件分类列表进入子页：记录来源 = 组件列表，返回时回分类列表。
+    val selectComponent: (Int) -> Unit = remember {
+        {
+            latestOnComponentSourceChanged(COMPONENT_SOURCE_LIST)
+            latestOnComponentSelectionChanged(it)
+        }
+    }
+    // 从主页卡片进入组件子页：记录来源 = 主页，返回时清理选中项并切回主页 Tab。
+    val openComponentFromHome: (Int) -> Unit = remember(mainState, componentsPageIndex) {
+        { selection ->
+            latestOnComponentSourceChanged(COMPONENT_SOURCE_HOME)
+            latestOnComponentSelectionChanged(selection)
+            if (componentsPageIndex >= 0) mainState.animateToPage(componentsPageIndex)
+        }
+    }
+    // 组件二级页返回上一级：按来源入口退回（主页进入回主页，列表进入回分类列表）。
+    val exitComponentSubPage: () -> Unit = remember(mainState, homePageIndex) {
+        {
+            val fromHome = latestComponentSource == COMPONENT_SOURCE_HOME
+            latestOnComponentSelectionChanged(-1)
+            latestOnComponentSourceChanged(COMPONENT_SOURCE_LIST)
+            if (fromHome) mainState.animateToPage(homePageIndex)
+        }
+    }
     val openSettingsTab: () -> Unit = remember(mainState) { { mainState.animateToPage(3) } }
     val openSchedule: () -> Unit = remember(mainState) { { mainState.animateToPage(2) } }
-    val openCampusCard: () -> Unit = remember(mainState, selectComponent) {
-        {
-            selectComponent(0)
-            mainState.animateToPage(1)
-        }
-    }
-    val openElectricity: () -> Unit = remember(mainState, selectComponent) {
-        {
-            selectComponent(1)
-            mainState.animateToPage(1)
-        }
-    }
-    val openWater: () -> Unit = remember(mainState, selectComponent) {
-        {
-            selectComponent(2)
-            mainState.animateToPage(1)
+    val openCampusCard: () -> Unit = remember(openComponentFromHome) { { openComponentFromHome(0) } }
+    val openElectricity: () -> Unit = remember(openComponentFromHome) { { openComponentFromHome(1) } }
+    val openWater: () -> Unit = remember(openComponentFromHome) { { openComponentFromHome(2) } }
+
+    // 主 Tab 停稳/切换后校正状态：若组件选中项与 Pager 实际停稳页失配（如冷启动/恢复时
+    // 页面恢复到其它 Tab 或 Pager 页码未同步），清掉陈旧的二级页选中项，避免残留隐藏状态。
+    LaunchedEffect(pagerState, mainState, componentsPageIndex) {
+        snapshotFlow {
+            Triple(pagerState.settledPage, pagerState.isScrollInProgress, mainState.isNavigating)
+        }.collect { (settled, scrolling, navigating) ->
+            if (!scrolling && !navigating && componentsPageIndex >= 0) {
+                if (settled != componentsPageIndex && latestComponentSelection >= 0) {
+                    latestOnComponentSelectionChanged(-1)
+                    latestOnComponentSourceChanged(COMPONENT_SOURCE_LIST)
+                }
+            }
         }
     }
     val onExpandedHeight: (Int) -> Unit = remember {
@@ -615,7 +703,6 @@ private fun HomeShell(
             }
         }
         val navInnerPadding = if (showRail) 0.dp else bottomNavPadding
-        val componentsPageIndex = remember(destinations) { destinations.indexOf(BottomBarDestination.Components) }
         val componentSubPageActive by remember(pagerState, componentSelection, componentsPageIndex) {
             derivedStateOf {
                 componentSelection >= 0 &&
@@ -698,6 +785,19 @@ private fun HomeShell(
                             Box(
                                 Modifier
                                     .fillMaxSize()
+                                    .graphicsLayer {
+                                        // 主 Tab 预测性返回跟手预览（仅在当前非首页 Tab 上绘制，不触发重组）。
+                                        if (page != 0 && page == pagerState.currentPage) {
+                                            val p = mainBackProgress()
+                                            if (p > 0f) {
+                                                val scale = 1f - 0.05f * p
+                                                scaleX = scale
+                                                scaleY = scale
+                                                alpha = 1f - 0.18f * p
+                                                translationX = p * size.width * 0.06f
+                                            }
+                                        }
+                                    }
                                     .then(
                                         if (!showRail) Modifier
                                         else if (pagerState.currentPage == page) liveRailInsetModifier
@@ -731,6 +831,7 @@ private fun HomeShell(
                                         pagerPage = page,
                                         selected = componentSelection,
                                         onSelect = selectComponent,
+                                        onExitSubPage = exitComponentSubPage,
                                         cardScrollBehavior = cardScrollBehavior,
                                         electricScrollBehavior = electricScrollBehavior,
                                         waterScrollBehavior = waterScrollBehavior,

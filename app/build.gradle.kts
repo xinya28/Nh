@@ -78,6 +78,8 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // debug 与 release 使用不同 applicationId，避免两个版本互相覆盖安装。
+            applicationIdSuffix = ".debug"
         }
         release {
             isMinifyEnabled = true

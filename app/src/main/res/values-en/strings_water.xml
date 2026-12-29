@@ -29,6 +29,7 @@
     <string name="water_action_refresh">Refresh water code</string>
     <string name="water_action_getting">Getting…</string>
     <string name="water_action_acquire">Get water code</string>
+    <string name="water_action_reapply">Reapply for water code</string>
     <string name="water_action_campus_card_login">Go to sign in</string>
     <string name="water_action_open_official">Open official water page</string>
     <string name="water_action_copy_link">Copy link</string>
@@ -50,6 +51,9 @@
     <string name="water_confirm_remain_warning">\n\nReminder: only %1$d left today, so request only if needed.</string>
     <string name="water_cancel">Cancel</string>
     <string name="water_confirm_acquire">Confirm and get</string>
+    <string name="water_reapply_confirm_title">Reapply for a water code?</string>
+    <string name="water_reapply_confirm_desc">A new water code will be requested from the water service system%1$s%2$s. Your current water code will be replaced. This will only happen after you confirm.</string>
+    <string name="water_confirm_reapply">Confirm and reapply</string>
 
     <!-- 时间/倒计时 -->
     <string name="water_progress_duration_label">Time remaining</string>
