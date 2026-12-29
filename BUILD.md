@@ -57,6 +57,5 @@ GitHub Actions 发布构建通过 4 个 Secrets 注入：`RELEASE_KEYSTORE_BASE6
 - 标题：`版本号-versionCode`（如 `0.4.0-5`），pre 与正式一致。
 - 资产命名：预发布 `Nh_android_arm64_<versionCode>_release.apk` / `Nh_android_arm64_<versionCode>_debug.apk`；正式 Release 仅 `Nh_android_arm64_<versionCode>.apk`，**不放 debug 包**。
 - 预发布同一 tag 构建会先删除旧 prerelease 与旧 tag，只保留本次的两个 APK。
-- 正式 Release 可同时包含 release 与 debug 包；不稳定开发分支构建的产物放 prerelease。
 - Release 正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块；更新内容使用 `## 🚀 新增功能与优化` / `## 🐛 Bug 修复` 等 Emoji 子标题，条目以 `- 【模块】...` 开头；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」）。
 - 发版前在仓库根目录 `RELEASE_NOTES.md` 按 ClassIsland 风格写面向用户的更新内容（`## 🚀 新增功能与优化`、`## 🐛 Bug 修复`、`## ⚠️ 破坏性更改`、`## 🧹 改进`、`## 🗑️ 移除` 等子标题，条目 `- 【模块】...`；性能归改进，界面/交互只写“界面改进”或“交互改进”）；未写或为空时脚本自动过滤文档/内部工程类提交兜底。
