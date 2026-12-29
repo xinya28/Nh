@@ -9,6 +9,7 @@
 - 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
 - 当前状态：功能已实现、可编译安装；虚拟屏冒烟验证通过；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，签名仍为 debug keystore，无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
+- 校园 VPN：主分支当前隧道连接未完成（门户登录后连接 `Read timed out`，校园 VPN 项未勾选/未完成，见 [TASKS.md](TASKS.md)）；dev 分支已修复 L3IP 隧道（32 字节 SessionId + TLS 1.1 RC4-SHA）待真机验证。
 
 ## 2. 技术栈
 
