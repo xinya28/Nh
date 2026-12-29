@@ -12,6 +12,10 @@
 
 ## 本轮反馈（已完成）
 
+- [x] **旧 Release 按新规则重做 + 规则推送仓库**
+  - 将新 release 规则（workflow / release-notes.sh / AGENTS / BUILD / HANDOFF / TASKS）同步推送到 `main` 分支；`dev` 同步修正发布规范中旧描述。
+  - 旧正式 Release 全部按新规则重做标题、资产名与正文：`v1.1.0` → 标题 `1.1.0-2`、`v1.1.0+build.3` → `1.1.0+build.3-2`、`v1.1.0+build.4` → `1.1.0+build.4-2`；资产统一为 `Nh_android_arm64_2.apk`，并删除 build.4 的 debug 包；正文改为 ClassIsland 风格（Emoji 子标题、校验和与下载链接表、已通过测试平台）。
+
 - [x] **Release 标题、资产命名与正文格式调整**
   - 标题统一 `版本号-versionCode`（当前 `0.4.0-5`）；预发布资产 `Nh_android_arm64_<versionCode>_release.apk` / `Nh_android_arm64_<versionCode>_debug.apk`，正式 Release 仅 `Nh_android_arm64_<versionCode>.apk` 且不放 debug 包。
   - 正文格式参照 ClassIsland releases：预发布 `> [!caution]` 警告块、Emoji 子标题（`## 🚀 新增功能与优化` / `## 🐛 Bug 修复` 等）、条目 `- 【模块】...`、文末 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`；RELEASE_NOTES.md 已按新格式重写。
