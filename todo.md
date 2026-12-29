@@ -96,12 +96,9 @@
 
 ## 进行中
 
-- [ ] **「生物验证」改名为「生物识别」：中英文文案统一替换**
-  - 需求（用户已确认新名称）：设置里「生物验证」名称不合适，统一改名为「生物识别」。涉及 `values/strings_settings.xml` 的 `stg_biometric_title`（当前「生物验证」→「生物识别」）、`stg_biometric_switch_title`（启用生物验证）、`stg_biometric_status_unavailable`、`stg_biometric_verify_failed`、`stg_biometric_enabled_feedback` 等含「生物验证」字样的文案，以及 `values-en/strings_settings.xml` 对应的 `Biometric verification` 英文文案、OOBE 隐私说明里的相关字样；中英文同步替换。
-
-- [ ] **生物验证功能无法使用：排查并修复**
-  - 现象：用户反馈生物验证（设置 →「生物识别验证」开关 / `BiometricSettingsScreen`）无法使用（开启验证或进入时的系统验证门禁不生效/弹出失败，具体表现待用户补充）。
-  - 现状线索：`BiometricSettingsScreen.kt` 用平台 `BiometricPrompt.Builder(activity).setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)`（API 30+），`biometricHasBiometric` 只查 `BIOMETRIC_WEAK` 的 `canAuthenticate`；`BiometricGate.kt` 负责冷启动/后台回前台门禁（`CampusHelperApp` 包裹）。排查方向：`BiometricPrompt.Builder` 同时传 `DEVICE_CREDENTIAL` 时不允许再设 `setNegativeButtonText`/是否需要 `setConfirmationRequired`、在部分 ROM（ColorOS/Android 17）上平台 `BiometricPrompt` 与 `BiometricManager.canAuthenticate(BIOMETRIC_WEAK)` 返回值/权限差异、`runCatching { authenticate(...) }` 静默吞异常（失败直接 `onError` 无提示）、Activity 查找（`findActivityForBiometric`）是否返回 null、`BiometricGate` 状态读取与开关键 `biometric_enabled` 逻辑；需真机抓 logcat 与系统生物识别设置状态定位，确认开关可正常开启、再次进入/冷启动会正确触发系统生物验证。
+- [ ] **「生物识别」功能暂时隐藏（改名与修复均暂缓）**
+  - 需求（用户最终口径）：不改名、不修了，先把「生物验证/生物识别」这个功能暂时隐藏掉——设置页（`SettingsScreen.kt` 通用分组里 `stg_biometric_title` 那一条）不再显示入口，`BiometricSettingsScreen` 及 `BiometricGate` 冷启动/回前台门禁一并停用（不再弹系统验证），避免用户看到不可用的功能；代码保留不删，后续需要时可恢复显示。
+  - 现状线索：入口在 `ui/screens/SettingsScreen.kt`（约 271 行 `title = stringResource(R.string.stg_biometric_title)`，读 `campus_helper_prefs` 的 `biometric_enabled` 控制摘要）；`BiometricGate` 在 `ui/CampusHelperApp.kt` 包裹根内容；隐藏时注意已存 `biometric_enabled=true` 的旧用户也不要再触发门禁，中英文文案可保留。
 
 - [ ] **组件页新增独立分类「桌面小部件」（与校园卡/电表/用水码/VPN 分属不同分类）**
   - 需求（用户补充口径）：在「组件」Tab 添加叫「桌面小部件」的入口，但**不与校园卡、宿舍电表、用水码、校园 VPN 放在同一分类/同一卡片列表里**——要作为单独的一个分类（独立分组卡片/分类标题）展示，与现有功能分类区分开；点进去用于管理和添加桌面小组件（如现有电费组件 `ElectricWidgetProvider` / `electric_widget_info.xml` 及后续组件），提供添加到桌面/预览/说明等能力。
