@@ -35,7 +35,7 @@
 - [x] 发布：`.github/workflows/release.yml` + `release-notes.sh`，标题 `版本号-versionCode`，预发布资产 `Nh_android_arm64_<versionCode>_{release,debug}.apk`、正式仅 `Nh_android_arm64_<versionCode>.apk`，正文参照 ClassIsland 格式；发布签名（本地/CI 可选，缺失回退 debug）、版本号 0.6.0（versionCode 10）、release 保留诊断日志导出收尾完成。
 - [x] UI/交互整体移植 XMillet（主题系统与 `ui_*` 迁移、三档底栏与液态玻璃、模糊/菜单材质、取色定制、返回动画与预测性返回、玻璃顶栏与 `TopLayerHost`、OOBE/关于页光效、设置页重写、主题设置页）；删除旧 `ui/components/` 与 `Style*` 薄封装。
 - [x] 仓库脱敏：签名盐值与 UWC 口令移出源码，改由本地 `secrets.properties` 注入 `BuildConfig`；提交信息统一中文。
-- [ ] 校园 VPN：门户登录（图形验证码 / Radius 二次认证）、保存密码与自动登录（Keystore 加密）、自签名证书 TOFU 指纹固定与重置已完成；`CampusVpnService` 的 L3IP 隧道已修复为 32 字节 SessionId（`L3IP`+28×0）+ TLS 1.1 TLS_RSA_WITH_RC4_128_SHA，建 tun 前预解析服务器地址避免 DNS 死锁，tx 流仅转发本次分配 IP 的 IPv4 包（过滤 tun 的 IPv6/底层源地址杂包，避免服务端关闭 tx）；tun DNS 改为校内 DNS 列表（202.119.104.10 / 202.119.104.12 / 210.29.128.2，支持多 DNS 与分线路由 /32 路由），修复 VPN 下域名完全不解析；真实账号端到端上网体验待用户真机验证。
+- [ ] 校园 VPN：门户登录（图形验证码 / Radius 二次认证）、保存密码与自动登录（Keystore 加密）、自签名证书 TOFU 指纹固定与重置已完成；`CampusVpnService` 的 L3IP 隧道已修复为 32 字节 SessionId（`L3IP`+28×0）+ TLS 1.1 TLS_RSA_WITH_RC4_128_SHA，建 tun 前预解析服务器地址避免 DNS 死锁，tx 流仅转发本次分配 IP 的 IPv4 包（过滤 tun 的 IPv6/底层源地址杂包，避免服务端关闭 tx）；tun DNS 改为校内 DNS 列表（202.119.104.10 / 202.119.104.12 / 210.29.128.2，支持多 DNS 与分线路由 /32 路由）；新增本地 DNS 转发（`DnsForwarder.kt`，拦截 tun UDP/53 查询，经非 VPN 直连网络以 TCP DNS 并发查询校内+公网 DNS 后写回响应），修复 L3IP 网关不转发 UDP DNS 导致的域名完全不解析；真实账号端到端上网体验待用户真机验证。
 - [x] 设置与隐私：设置页重排为账号 / 通用 / 数据与隐私 / 高级四组；新增生物验证页与应用级生物验证门禁（冷启动/回前台验证、未通过遮挡内容并防截屏）；隐私与权限页分「隐私 / 权限」两分级（默认隐私）；通知设置页新增通知类型弹窗与可折叠组件通知（课程 / 电费提醒推送待实现）。
 - [x] 首页与组件交互：首页恢复 `PullToRefresh` 下拉刷新与右滑拉出校园码；组件分类页与二级页 spring 转场、子页按需懒组合且访问后常驻、二级页隐藏底栏；校园卡余额快照缓存与登录后自动刷新。
 - [x] 性能优化：异步配置加载、`LocalRootBackdrop` 复用主壳 backdrop、空闲感知预热与组件子页懒组合等（见 HANDOFF）。

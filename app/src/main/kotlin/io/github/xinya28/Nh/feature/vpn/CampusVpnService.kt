@@ -27,6 +27,8 @@ import java.net.Socket
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 enum class VpnPhase { DISCONNECTED, CONNECTING, CONNECTED, STOPPING, ERROR }
 
@@ -80,6 +82,16 @@ class CampusVpnService : VpnService() {
     @Volatile private var rxTls: L3ipTlsClient? = null
     @Volatile private var txTls: L3ipTlsClient? = null
     private var tunnelThread: Thread? = null
+
+    /** 当前连接的本地 DNS 转发器（stopTunnel 时关闭线程池）。 */
+    @Volatile private var dnsForwarder: DnsForwarder? = null
+
+    /** 写 tun 输出流的互斥锁：rxLoop 与本地 DNS 转发线程可能并发写。 */
+    private val tunWriteLock = Any()
+
+    /** 本地 DNS 转发线程池（有界，避免阻塞 tx/rx 线程）；按需创建，stopTunnel 时关闭。 */
+    private val dnsExecutorLock = Any()
+    private var dnsExecutor: ExecutorService? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -265,8 +277,13 @@ class CampusVpnService : VpnService() {
 
             val tunIn = FileInputStream(pfd.fileDescriptor)
             val tunOut = FileOutputStream(pfd.fileDescriptor)
+            val dnsForwarder = DnsForwarder(buildUpstreamServers(dnsServers))
+            this@CampusVpnService.dnsForwarder = dnsForwarder
 
-            Thread({ txLoop(host, port, serverAddr, token, ipRev, tunIn) }, "campus-vpn-tx").start()
+            Thread(
+                { txLoop(host, port, serverAddr, token, ipRev, tunIn, tunOut, dnsForwarder, mtu) },
+                "campus-vpn-tx",
+            ).start()
             Thread({ rxLoop(host, port, serverAddr, token, ipRev, tunOut) }, "campus-vpn-rx").start()
         } catch (e: Exception) {
             fail(getString(R.string.vpn_connect_failed, errDetail(e)))
@@ -310,7 +327,7 @@ class CampusVpnService : VpnService() {
                         VpnRuntime.log(getString(R.string.vpn_log_rx_non_ipv4, packet.size))
                         continue
                     }
-                    tunOut.write(packet)
+                    synchronized(tunWriteLock) { tunOut.write(packet) }
                 }
             } catch (e: Exception) {
                 if (!running) break
@@ -324,7 +341,17 @@ class CampusVpnService : VpnService() {
         }
     }
 
-    private fun txLoop(host: String, port: Int, address: InetAddress, token: ByteArray, ipRev: ByteArray, tunIn: FileInputStream) {
+    private fun txLoop(
+        host: String,
+        port: Int,
+        address: InetAddress,
+        token: ByteArray,
+        ipRev: ByteArray,
+        tunIn: FileInputStream,
+        tunOut: FileOutputStream,
+        dnsForwarder: DnsForwarder,
+        mtu: Int,
+    ) {
         var attempts = 0
         while (running && attempts < 5) {
             try {
@@ -358,6 +385,19 @@ class CampusVpnService : VpnService() {
                     val srcMatches = n >= 20 && buf[12] == selfIp[0] && buf[13] == selfIp[1] &&
                         buf[14] == selfIp[2] && buf[15] == selfIp[3]
                     if (version != 4 || !srcMatches) continue
+                    // UDP/53 DNS 查询改由本地 TCP DNS 转发器处理，不再写入 L3IP tx 流
+                    // （隧道转发 UDP DNS 无回包，会导致系统解析器完全拿不到结果）。
+                    val dnsQuery = DnsPacket.parseQuery(buf, n)
+                    if (dnsQuery != null) {
+                        val directNet = runCatching {
+                            DirectNetwork(this@CampusVpnService).selectDirectNetwork()
+                        }.getOrNull()
+                        if (directNet != null) {
+                            dispatchDnsQuery(directNet, dnsQuery, tunOut, dnsForwarder, mtu)
+                            continue
+                        }
+                        // 没有可用的非 VPN 直连网络时退回旧行为，把包交给隧道
+                    }
                     tls.write(buf.copyOf(n))
                 }
             } catch (e: Exception) {
@@ -369,6 +409,57 @@ class CampusVpnService : VpnService() {
                 if (attempts >= 5) fail(getString(R.string.vpn_tx_retry_limit))
                 else runCatching { Thread.sleep(1000) }
             }
+        }
+    }
+
+    /** 上游 DNS 顺序：tun 配置的校内 DNS 优先，再公网回退（去重保序）。 */
+    private fun buildUpstreamServers(dnsServers: List<String>): List<String> {
+        val ordered = LinkedHashSet<String>()
+        dnsServers.map { it.trim() }.filter { it.isNotEmpty() }.forEach { ordered.add(it) }
+        ordered.add("223.5.5.5")
+        ordered.add("114.114.114.114")
+        return ordered.toList()
+    }
+
+    private fun ensureDnsExecutor(): ExecutorService = synchronized(dnsExecutorLock) {
+        dnsExecutor?.takeIf { !it.isShutdown } ?: Executors.newFixedThreadPool(2) { r ->
+            Thread(r, "campus-vpn-dns").apply { isDaemon = true }
+        }.also { dnsExecutor = it }
+    }
+
+    private fun shutdownDnsExecutor() {
+        synchronized(dnsExecutorLock) {
+            runCatching { dnsExecutor?.shutdownNow() }
+            dnsExecutor = null
+        }
+    }
+
+    private fun dispatchDnsQuery(
+        network: android.net.Network,
+        query: DnsQuery,
+        tunOut: FileOutputStream,
+        forwarder: DnsForwarder,
+        mtu: Int,
+    ) {
+        val executor = runCatching { ensureDnsExecutor() }.getOrNull() ?: return
+        runCatching {
+            executor.execute {
+                try {
+                    if (!running) return@execute
+                    val response = forwarder.query(network, query.payload) { server, err ->
+                        VpnRuntime.log(
+                            getString(R.string.vpn_log_dns_forward_failed, server, err.javaClass.simpleName),
+                        )
+                    } ?: return@execute
+                    val packet = DnsPacket.buildResponse(query, response, mtu) ?: return@execute
+                    if (!running) return@execute
+                    synchronized(tunWriteLock) { tunOut.write(packet) }
+                } catch (e: Exception) {
+                    VpnRuntime.log(getString(R.string.vpn_log_dns_forward_failed, "-", errDetail(e)))
+                }
+            }
+        }.onFailure {
+            VpnRuntime.log(getString(R.string.vpn_log_dns_forward_failed, "-", errDetail(it)))
         }
     }
 
@@ -386,6 +477,8 @@ class CampusVpnService : VpnService() {
         runCatching { queryTls?.close() }; queryTls = null
         runCatching { rxTls?.close() }; rxTls = null
         runCatching { txTls?.close() }; txTls = null
+        shutdownDnsExecutor()
+        runCatching { dnsForwarder?.close() }; dnsForwarder = null
         runCatching { tun?.close() }; tun = null
         if (!keepError) {
             if (VpnRuntime.phase.value != VpnPhase.ERROR) VpnRuntime.phase.value = VpnPhase.DISCONNECTED

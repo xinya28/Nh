@@ -100,6 +100,12 @@
 
 ## 已完成（2026-12-30 第五轮修复，待用户验证）
 
+- [x] **校园 VPN 修 DNS 后反而完全不可用：什么都连不上**
+  - 现象（用户截图）：0.5.3 连接 VPN 后浏览器打开 IP 地址报 `ERR_PROXY_CONNECTION_FAILED`，什么都连不上。真机日志确认 tun 与 tx/rx 流均建立成功（`tun 已建立（MTU=1400, DNS=202.119.104.10, 202.119.104.12, 210.29.128.2, 路由=0.0.0.0/0）`）。
+  - 根因分析：① L3IP 网关转发 UDP DNS 一直无回包（0.5.2 用 114 与 0.5.3 用校内 DNS 同样解析失败），仅改 DNS 地址不能解决域名解析；② 代理错误 `ERR_PROXY_CONNECTION_FAILED` 与系统代理/此前其他 VPN（yumebox 含 `HttpProxy 127.0.0.1:7890`）切换有关，本应用未设置 HTTP 代理。
+  - 修复：新增 `feature/vpn/DnsForwarder.kt`，在 `CampusVpnService.txLoop` 中拦截 tun 的 IPv4 UDP/53 DNS 查询，不再写入 L3IP tx 流，而是经非 VPN 直连网络（`DirectNetwork.selectDirectNetwork()`）以 TCP DNS 并发发往全部上游（校内 DNS 202.119.104.10 / 202.119.104.12 / 210.29.128.2 + 公网 223.5.5.5 / 114.114.114.114），取最先成功响应构造 IPv4+UDP 包写回 tun（`tunWriteLock` 与 rxLoop 互斥）；无直连网络时退回原 tx 行为；没有直连网络或上游全失败时丢弃查询由客户端重试；新增 `vpn_log_dns_forward_failed` 中英文字符串（只记服务器与异常类型）；`stopTunnel` 关闭转发线程池。
+  - 验证：待用户真机验证（重点确认 VPN 下域名解析、校内外网站可访问，以及是否仍出现 `ERR_PROXY_CONNECTION_FAILED`——若仍出现代理错误，可能是 yumebox 等第三方 VPN 的代理残留，请反馈）。
+
 - [x] **主页「当前无课」与用水码数值字体要更大更粗**
   - 修复：`DataSummaryCard` 新增 `valueFontWeight` 参数（默认 `ExtraBold`），多行数值行高系数 1.15→1.1；`TodayCourseCard` 与 `WaterCodeCard` 的 `valueFontSize` 均改为 24sp 且显式 `FontWeight.ExtraBold`（原先 18sp/20sp），中英文一致。
   - 验证：待用户真机验证。

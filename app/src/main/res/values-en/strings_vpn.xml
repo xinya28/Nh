@@ -161,4 +161,5 @@
     <string name="vpn_log_tx_up">tx stream up</string>
     <string name="vpn_log_tx_closed">tx stream closed (attempt %1$d): %2$s</string>
     <string name="vpn_log_disconnected">Disconnected</string>
+    <string name="vpn_log_dns_forward_failed">Local DNS forward failed (upstream %1$s): %2$s</string>
 </resources>
