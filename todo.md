@@ -96,6 +96,11 @@
 
 ## 进行中
 
+- [ ] **校园码弹层弹出后：主页背景与弹层卡片背景都应有模糊效果**
+  - 现象（截图，04:52）：松手弹出「校园码」弹层后，背景只是半透明黑色遮罩（`Color.Black.copy(alpha = 0.45f)`）、主页内容仍清晰可见；弹窗卡片本身也是不透明 Card、没有模糊。
+  - 需求：弹层弹出后（1）背后主页内容应有模糊效果（类似右划预览时的实时背景模糊，随进度渐显），（2）弹层卡片自身背景也应是半透明模糊玻璃（`milletMiuixBlurEffect` / Miuix 玻璃材质），而不是纯色卡片。参考 `HomeSwipeQrPreview` 的 `SwipePreviewBackdropBlur` 用 `rootBackdrop` 采样实现。
+  - 现状线索：`DashboardScreen.HomeCampusCodeOverlay`（约 1144–1263 行）用的是平台 `Dialog`（`usePlatformDefaultWidth = false, decorFitsSystemWindows = false`）+ 全屏 `Box.background(Color.Black.copy(alpha = 0.45f))` + `Card`（Miuix Card，无模糊）；因为弹层在独立 `Dialog` 窗口里，采样主页的 `rootBackdrop` 可能拿不到内容，需改为页内遮罩层（放回根 Box、非 Dialog）或把 `rootBackdrop` / 录制层正确共享，实现实时背景模糊；同时卡片背景加 `milletMiuixBlurEffect`（尊重 `LocalBlurMode` 关闭模糊与减少动态效果）。
+
 - [ ] **主页右划校园码预览卡片的占位图标改为二维码图标（当前是卡包/银行卡图标）**
   - 现象（截图，04:42）：右划拉出预览卡片显示「松手显示校园码」，中间占位图标是 `AppSymbol.CampusCard`（Miuix `Symbol.BankCard`，看起来像卡包/银行卡），用户认为应为二维码图标。
   - 需求：把预览卡片中的占位图标换成二维码样式图标（在 `ui/icons/AppSymbol.kt` 新增 `QrCode` 符号，优先用 Miuix/内联矢量 QR 图标；替换 `DashboardScreen.HomeSwipeQrPreview` 中 `imageVector = AppSymbol.CampusCard` 的引用，约 1121 行附近的占位 Icon）；检查同一图标是否还用于其它不合适的位置（校园卡页面本身的图标保持卡类）。
