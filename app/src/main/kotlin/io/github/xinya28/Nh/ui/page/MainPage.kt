@@ -668,6 +668,9 @@ private fun HomeShell(
                             modifier = Modifier
                                 .fillMaxSize(),
                             beyondViewportPageCount = warmPages,
+                            // 组件二级页 / 选宿舍全屏页按二级页面处理：禁止横向滑动切换外层主 Tab，
+                            // 避免在二级页内左右滑动误切到主页/课表/设置。
+                            userScrollEnabled = !hideBottomBar,
                             overscrollEffect = null,
                             flingBehavior = PagerDefaults.flingBehavior(
                                 state = pagerState,

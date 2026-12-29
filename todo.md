@@ -12,6 +12,10 @@
 
 ## 本轮反馈（已完成）
 
+- [x] **组件二级页不能触发外层主 Tab 切换**
+  - 根因：组件子页内左右滑动时内层页面不消费横向手势，外层 MainPage `HorizontalPager` 会把手势当成主 Tab 切换（如 VPN 页左滑切到课表、右滑切到主页）。
+  - 修复：`MainPage` 在组件二级页/选宿舍全屏页（`hideBottomBar`）时设置 `HorizontalPager(userScrollEnabled = false)`；分类列表根页仍可左右滑动切主 Tab，主页卡片跳转组件子页等程序化跳页不受影响。
+  - 验证：虚拟屏 VPN、用水码子页左右滑动均停留在原页；返回分类列表后底栏恢复、左右滑动可正常切换主 Tab；主页点击用水码卡片仍能正确进入组件-用水码子页。
 - [x] **校园 VPN 页面无法下滑**
   - 根因：VpnScreen 嵌入组件 Tab 时自行新建了孤儿 `MiuixScrollBehavior`，其嵌套滚动在顶栏未绑定高度的情况下持续消费上滑手势，导致 LazyColumn 无法滚动且顶栏不折叠。
   - 修复：`VpnScreen` 新增 `scrollBehavior` 参数，嵌入时复用 `ComponentsScreen` 的 `vpnScrollBehavior`（独立页保留本地 fallback）；已验证上下滑动与顶栏折叠正常。
