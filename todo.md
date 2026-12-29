@@ -96,8 +96,8 @@
 
 ## 进行中
 
-- [ ] **「生物验证」改名：不应叫生物验证（新名称待用户确认）**
-  - 需求：用户认为设置里的「生物验证」名称不合适，要求改名。涉及 `values/strings_settings.xml` 的 `stg_biometric_title`（当前「生物验证」）、`stg_biometric_switch_title`（启用生物验证）、`stg_biometric_status_unavailable`、`stg_biometric_verify_failed`、`stg_biometric_enabled_feedback` 等含「生物验证」字样的文案，以及 `values-en/strings_settings.xml` 对应的 Biometric verification 英文文案、OOBE 隐私说明里的相关字样；新名称待用户确认（候选：「生物识别」「应用锁」「身份验证」等），确认后中英文同步替换。
+- [ ] **「生物验证」改名为「生物识别」：中英文文案统一替换**
+  - 需求（用户已确认新名称）：设置里「生物验证」名称不合适，统一改名为「生物识别」。涉及 `values/strings_settings.xml` 的 `stg_biometric_title`（当前「生物验证」→「生物识别」）、`stg_biometric_switch_title`（启用生物验证）、`stg_biometric_status_unavailable`、`stg_biometric_verify_failed`、`stg_biometric_enabled_feedback` 等含「生物验证」字样的文案，以及 `values-en/strings_settings.xml` 对应的 `Biometric verification` 英文文案、OOBE 隐私说明里的相关字样；中英文同步替换。
 
 - [ ] **生物验证功能无法使用：排查并修复**
   - 现象：用户反馈生物验证（设置 →「生物识别验证」开关 / `BiometricSettingsScreen`）无法使用（开启验证或进入时的系统验证门禁不生效/弹出失败，具体表现待用户补充）。
