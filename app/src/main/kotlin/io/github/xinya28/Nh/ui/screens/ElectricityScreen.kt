@@ -105,6 +105,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider as HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import io.github.xinya28.Nh.ui.util.ResetScrollOnInactive
 import androidx.compose.runtime.snapshotFlow
 
 /** 选宿舍中的一个可选项目（区或随园宿舍楼），附带接口 L1 的匹配名。 */
@@ -226,6 +227,13 @@ fun ElectricityScreen(
     val appContext = context.applicationContext
     val scope = rememberCoroutineScope()
     val screenActiveState = LocalScreenActive.current
+    val mainScrollState = rememberScrollState()
+    // 退出组件二级页后不保留上次滚动位置，下次进入从顶部开始。
+    ResetScrollOnInactive(
+        activeState = screenActiveState,
+        scrollBehavior = scrollBehavior,
+        scrollState = mainScrollState,
+    )
     val store = remember { ElectricStore(appContext) }
     ApiConfigStore.bind(appContext)
     val apiConfig by ApiConfigStore.state.collectAsState()
@@ -411,7 +419,7 @@ fun ElectricityScreen(
                 .scrollEndHaptic()
                 .overScrollTopAppBar(scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .verticalScroll(mainScrollState, overscrollEffect = null)
                 .padding(top = topContentPadding)
                 .padding(bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -607,7 +615,7 @@ fun ElectricityScreen(
             .scrollEndHaptic()
             .overScrollTopAppBar(scrollBehavior)
             .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .verticalScroll(rememberScrollState(), overscrollEffect = null)
+            .verticalScroll(mainScrollState, overscrollEffect = null)
             .padding(top = topContentPadding)
             .padding(bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(0.dp),

@@ -73,6 +73,8 @@ import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
+import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import io.github.xinya28.Nh.ui.util.ResetScrollOnInactive
 import io.github.xinya28.Nh.ui.util.SecureScreen
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
@@ -351,6 +353,12 @@ fun VpnScreen(
     val fallbackScrollBehavior = MiuixScrollBehavior()
     val activeScrollBehavior = scrollBehavior ?: fallbackScrollBehavior
     val listState = rememberLazyListState()
+    // 退出组件二级页后不保留上次滚动位置，下次进入从顶部开始。
+    ResetScrollOnInactive(
+        activeState = LocalScreenActive.current,
+        scrollBehavior = activeScrollBehavior,
+        lazyListState = listState,
+    )
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur && !embedded)
     val blurActive = backdrop != null

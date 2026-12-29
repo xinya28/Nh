@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -86,6 +87,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import io.github.xinya28.Nh.ui.util.ResetScrollOnInactive
 
 /**
  * 校园卡页：
@@ -119,6 +121,15 @@ fun CampusCardScreen(
     val controller = remember { CardController.shared(context) }
     val scope = rememberCoroutineScope()
     val state = controller.state
+    val listState = rememberLazyListState()
+    val plainScrollState = rememberScrollState()
+    // 退出组件二级页后不保留上次滚动位置，下次进入从顶部开始。
+    ResetScrollOnInactive(
+        activeState = LocalScreenActive.current,
+        scrollBehavior = scrollBehavior,
+        lazyListState = listState,
+        scrollState = plainScrollState,
+    )
     // 校园码区块默认折叠；状态提升到页面层级保存，避免 LazyColumn 回收 item 时丢失。
     // 组件 Tab 切换分段时 ComponentsScreen 的 when(selected) 会销毁本页组合，
     // 因此同时用进程内记忆兜底，回到校园卡分段时保持展开/收起状态。
@@ -142,7 +153,7 @@ fun CampusCardScreen(
                 .scrollEndHaptic()
                 .overScrollTopAppBar(scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .verticalScroll(plainScrollState, overscrollEffect = null)
                 .padding(top = topContentPadding)
                 .padding(bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -172,6 +183,7 @@ fun CampusCardScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .scrollEndHaptic()

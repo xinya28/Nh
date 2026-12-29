@@ -12,6 +12,11 @@
 
 ## 本轮反馈（已完成）
 
+- [x] **组件二级页退出后不保留上次滚动位置**
+  - 组件子页访问后常驻组合导致列表滚动位置与顶栏折叠状态保留；新增 `ui/util/ScrollReset.kt`（`ResetScrollOnInactive` / `ScrollBehavior.resetToTop`），在页面失活时记下待复位标记、重新进入时滚回顶部并复位顶栏状态。
+  - 接入校园卡（LazyColumn + 未配置列表）、宿舍电表（主滚动）、用水码（LazyListState）、校园 VPN（LazyListState）四个组件子页；退出再进入均从顶部开始且顶栏恢复展开。
+  - 验证：debug 构建安装，虚拟屏 VPN 页下滑后返回组件分类再进入，页面回到顶部、顶栏大标题展开正常。
+
 - [x] **旧 Release 按新规则重做 + 规则推送仓库**
   - 将新 release 规则（workflow / release-notes.sh / AGENTS / BUILD / HANDOFF / TASKS）同步推送到 `main` 分支；`dev` 同步修正发布规范中旧描述。
   - 旧正式 Release 全部按新规则重做标题、资产名与正文：`v1.1.0` → 标题 `1.1.0-2`、`v1.1.0+build.3` → `1.1.0+build.3-2`、`v1.1.0+build.4` → `1.1.0+build.4-2`；资产统一为 `Nh_android_arm64_2.apk`，并删除 build.4 的 debug 包；正文改为 ClassIsland 风格（Emoji 子标题、校验和与下载链接表、已通过测试平台）。

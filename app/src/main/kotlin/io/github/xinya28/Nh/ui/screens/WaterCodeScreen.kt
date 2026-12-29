@@ -85,6 +85,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import io.github.xinya28.Nh.ui.util.ResetScrollOnInactive
 
 /** 把剩余秒数格式化为 天/时:分:秒。 */
 internal fun formatWaterRemain(remainSec: Long): String {
@@ -186,6 +187,12 @@ fun WaterCodeScreen(
     val fallbackScrollBehavior = MiuixScrollBehavior()
     val activeScrollBehavior = scrollBehavior ?: fallbackScrollBehavior
     val listState = rememberLazyListState()
+    // 退出组件二级页后不保留上次滚动位置，下次进入从顶部开始。
+    ResetScrollOnInactive(
+        activeState = screenActiveState,
+        scrollBehavior = activeScrollBehavior,
+        lazyListState = listState,
+    )
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur && !embedded)
     val blurActive = backdrop != null
