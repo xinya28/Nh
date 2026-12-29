@@ -96,7 +96,14 @@
 
 ## 进行中
 
-- 暂无。
+- [ ] **校园 VPN 真机连接仍失败：tx 流重试次数超限**
+  - 现象：门户登录显示「已登录」，打开「连接校园 VPN」后开关为出错状态（无有效 VPN 连接），错误条提示「连接错误：tx 流重试次数超限」（`CampusVpnService.kt` attempts ≥ 5 触发，tx 流发 `05 00 00 00 + token + 8×00 + ipRev` 后未收到 `[0]==0x02` 应答）。
+  - 排查方向：上轮 L3IP（32 字节 SessionId + TLS1.1 RC4-SHA）改造只过了匿名脚本验证，未做真机端到端连通；需真机抓 logcat 核对 tx 流握手与帧格式（是否缺少前置认证步骤、token/ipRev 字节序与长度、SessionId/TWFID/token 传递），参考已逆向协议与 `/workspace/vpn_recon/rc4_fixed.py`。
+
+- [ ] **统一认证登录完成后一卡通不会自动登录 / 校园码报「签名不匹配」**
+  - 现象 1：刚在 OOBE/账号页完成统一身份认证登录（显示已登录、会话有效），主页右划校园码弹层直接报「签名不匹配」（仅「重试」「关闭」），一卡通（校园卡）不会随统一认证自动登录。
+  - 现象 2：登录后校园卡未自动建立 Easytong 会话，需要手动进入账号/校园卡页触发。
+  - 需求：统一认证登录成功（`AuthWebViewDialog` 拿到 `etToken/AccNum/Epid`）后自动调用 `CardController.loginWithWebToken` 建立校园卡会话并刷新快照；排查校园码二维码接口返回 `code=3 签名不匹配` 的签名问题（`EasytongClient` 的 Sign 计算/字段过滤/token 与密钥来源，对照 CARD_NOTES.md，检查是否与 BuildConfig 密钥或接口配置缺失有关），修复后校园码弹层可直接生成。
 
 ## 已完成（2026-12-29 本轮待办）
 
