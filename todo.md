@@ -96,6 +96,9 @@
 
 ## 进行中
 
+- [ ] **「生物验证」改名：不应叫生物验证（新名称待用户确认）**
+  - 需求：用户认为设置里的「生物验证」名称不合适，要求改名。涉及 `values/strings_settings.xml` 的 `stg_biometric_title`（当前「生物验证」）、`stg_biometric_switch_title`（启用生物验证）、`stg_biometric_status_unavailable`、`stg_biometric_verify_failed`、`stg_biometric_enabled_feedback` 等含「生物验证」字样的文案，以及 `values-en/strings_settings.xml` 对应的 Biometric verification 英文文案、OOBE 隐私说明里的相关字样；新名称待用户确认（候选：「生物识别」「应用锁」「身份验证」等），确认后中英文同步替换。
+
 - [ ] **生物验证功能无法使用：排查并修复**
   - 现象：用户反馈生物验证（设置 →「生物识别验证」开关 / `BiometricSettingsScreen`）无法使用（开启验证或进入时的系统验证门禁不生效/弹出失败，具体表现待用户补充）。
   - 现状线索：`BiometricSettingsScreen.kt` 用平台 `BiometricPrompt.Builder(activity).setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)`（API 30+），`biometricHasBiometric` 只查 `BIOMETRIC_WEAK` 的 `canAuthenticate`；`BiometricGate.kt` 负责冷启动/后台回前台门禁（`CampusHelperApp` 包裹）。排查方向：`BiometricPrompt.Builder` 同时传 `DEVICE_CREDENTIAL` 时不允许再设 `setNegativeButtonText`/是否需要 `setConfirmationRequired`、在部分 ROM（ColorOS/Android 17）上平台 `BiometricPrompt` 与 `BiometricManager.canAuthenticate(BIOMETRIC_WEAK)` 返回值/权限差异、`runCatching { authenticate(...) }` 静默吞异常（失败直接 `onError` 无提示）、Activity 查找（`findActivityForBiometric`）是否返回 null、`BiometricGate` 状态读取与开关键 `biometric_enabled` 逻辑；需真机抓 logcat 与系统生物识别设置状态定位，确认开关可正常开启、再次进入/冷启动会正确触发系统生物验证。
