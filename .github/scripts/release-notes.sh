@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 生成简洁的 GitHub Release 说明（更新内容 + 已通过测试平台）
-# 资产 SHA-256 由 GitHub Release assets 区自动显示，不在正文重复。
-# 用法: release-notes.sh <formal|prerelease> <tag> <version> <short_sha> <out_file> <apk_path> [apk_path...]
+# 生成 GitHub Release 说明（格式参照 ClassIsland releases）
+# - 预发布：顶部 [!caution] 警告块 + 更新内容 + 校验和与下载链接 + 已通过测试平台
+# - 正式版：更新内容 + 校验和与下载链接 + 已通过测试平台
+# 用法: release-notes.sh <formal|prerelease> <tag> <version> <version_code> <short_sha> <out_file> <apk_path> [apk_path...]
 # 在仓库根目录（已 checkout 且 fetch-depth: 0、含 tags）执行。
 # 更新内容：优先读取仓库根目录 RELEASE_NOTES.md（存在且非空时原样使用）；
-# 更新内容按需使用三级子标题 `### 更新`、`### 改进`、`### 修复`、`### 移除`（性能类改动归入改进，不归修复）；界面/交互类改动只写“界面改进”或“交互改进”，不展开细节。
-# 否则从上一 tag..HEAD 的提交记录中过滤非用户向提交（文档/发布规范/内部工程类等），兜底只保留功能性更新，
-# 不限制条数（简洁表述即可，优先保留用户可感知的功能/改进/修复），兜底条目自动置于 `### 更新` 子标题下。
+# 推荐使用 `## 🚀 新增功能与优化`、`## 🐛 Bug 修复`、`## ⚠️ 破坏性更改` 等子标题，
+# 条目以 `- 【模块】...` 开头（与 ClassIsland 风格一致）。
+# 否则从上一 tag..HEAD 的提交记录中过滤非用户向提交（文档/发布规范/内部工程类等），
+# 兜底只保留功能性更新并置于 `## 🚀 新增功能与优化` 下。
 # 「已通过测试平台」自动提取自 README.md 的「测试环境」章节；更新测试设备时只需改 README.md。
-# 所有仓库内路径均按脚本所在位置推导仓库根目录（.github/scripts/../..）。
 
 KIND="${1:?kind required: formal|prerelease}"
 TAG="${2:?tag required}"
 VERSION="${3:?version required}"
-SHORT_SHA="${4:?short_sha required}"
-OUT="${5:?out_file required}"
-shift 5
+VERSION_CODE="${4:?version_code required}"
+SHORT_SHA="${5:?short_sha required}"
+OUT="${6:?out_file required}"
+shift 6
 
 case "$KIND" in
   formal|prerelease) ;;
@@ -33,6 +35,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 README_PATH="${README_PATH:-${REPO_ROOT}/README.md}"
 NOTES_PATH="${RELEASE_NOTES_PATH:-${REPO_ROOT}/RELEASE_NOTES.md}"
+REPO_SLUG="${GITHUB_REPOSITORY:-xinya28/Nh}"
 
 UPDATES=""
 if [ -f "$NOTES_PATH" ] && [ -n "$(tr -d '[:space:]' < "$NOTES_PATH")" ]; then
@@ -54,8 +57,8 @@ else
   if [ -z "$UPDATES" ]; then
     UPDATES="- 常规维护与问题修复"
   fi
-  if ! printf '%s\n' "$UPDATES" | grep -q '^### '; then
-    UPDATES="$(printf '### 更新\n\n%s' "$UPDATES")"
+  if ! printf '%s\n' "$UPDATES" | grep -q '^## '; then
+    UPDATES="$(printf '## 🚀 新增功能与优化\n\n%s' "$UPDATES")"
   fi
 fi
 
@@ -86,20 +89,37 @@ mkdir -p "$(dirname "$OUT")"
 
 {
   if [ "$KIND" = "prerelease" ]; then
-    echo "> 测试构建，仅供测试。"
+    echo '> [!caution]'
+    echo '> # 警告！当前版本为预发布测试构建'
+    echo '>'
+    echo "> 当前版本 \`${VERSION}\`（${VERSION_CODE}）为开发测试构建，可能不稳定，仅供测试使用，请勿作为正式版本长期使用。正式版本请使用[稳定版](https://github.com/${REPO_SLUG}/releases/latest)。"
     echo
   fi
-  echo "## 更新内容"
-  echo
   echo "$UPDATES"
   echo
-  echo "## 已通过测试平台"
+  echo '---'
+  echo
+  echo '## 校验和与下载链接'
+  echo
+  echo '> [!important]'
+  echo '> 下载时请注意核对文件 SHA-256 是否正确。'
+  echo
+  echo '| 文件名 | SHA-256 |'
+  echo '| --- | --- |'
+  for apk in "$@"; do
+    name="$(basename "$apk")"
+    sha="$(sha256sum "$apk" | awk '{print toupper($1)}')"
+    url="https://github.com/${REPO_SLUG}/releases/download/${TAG}/${name}"
+    echo "| [${name}](${url}) | ${sha} |"
+  done
+  echo
+  echo '## 已通过测试平台'
   echo
   if [ -n "$TEST_PLATFORMS" ]; then
     echo "$TEST_PLATFORMS"
   else
-    echo "- 暂未记录（见仓库 README「测试环境」）"
+    echo '- 暂未记录（见仓库 README「测试环境」）'
   fi
 } > "$OUT"
 
-echo "Generated $OUT (kind=$KIND, tag=$TAG, version=$VERSION, sha=$SHORT_SHA, apks=$#)"
+echo "Generated $OUT (kind=$KIND, tag=$TAG, version=$VERSION, version_code=$VERSION_CODE, sha=$SHORT_SHA, apks=$#)"

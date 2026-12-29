@@ -12,6 +12,10 @@
 
 ## 本轮反馈（已完成）
 
+- [x] **Release 标题、资产命名与正文格式调整**
+  - 标题统一 `版本号-versionCode`（当前 `0.4.0-5`）；预发布资产 `Nh_android_arm64_<versionCode>_release.apk` / `Nh_android_arm64_<versionCode>_debug.apk`，正式 Release 仅 `Nh_android_arm64_<versionCode>.apk` 且不放 debug 包。
+  - 正文格式参照 ClassIsland releases：预发布 `> [!caution]` 警告块、Emoji 子标题（`## 🚀 新增功能与优化` / `## 🐛 Bug 修复` 等）、条目 `- 【模块】...`、文末 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`；RELEASE_NOTES.md 已按新格式重写。
+
 - [x] **预发布 Release 不累积历史文件**
   - 问题：`-pre-dev` 预发布每次构建追加新 APK，`v0.3.1-pre-dev` 累积 12 个资产。
   - 修复：workflow 发布前的 prerelease 步骤先删除同 tag 旧 release 与旧 tag 再上传，只保留本次 release+debug 两个 APK；清理旧的 `v0.3.1-pre-dev` prerelease；文档同步说明。
