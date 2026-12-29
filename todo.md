@@ -12,7 +12,7 @@
 
 ## 本轮反馈（已完成）
 
-- [x] **版本号推进并发布 pre**：版本号升至 `0.3.2`（versionCode 4），更新 AGENTS/HANDOFF/TASKS/BUILD/工作流示例与 RELEASE_NOTES，推送 `dev` 并触发 `v0.3.2-pre-dev` prerelease 构建。
+- [x] **版本号推进并发布 pre**：版本号按功能更新升次版本：`0.3.1` → `0.4.0`（versionCode 5，误发 0.3.2 已撤销），更新 AGENTS/HANDOFF/TASKS/BUILD/工作流示例与 RELEASE_NOTES，推送 `dev` 并触发 `v0.4.0-pre-dev` prerelease 构建。
 
 - [x] **组件二级页不能触发外层主 Tab 切换**
   - 根因：组件子页内左右滑动时内层页面不消费横向手势，外层 MainPage `HorizontalPager` 会把手势当成主 Tab 切换（如 VPN 页左滑切到课表、右滑切到主页）。

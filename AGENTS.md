@@ -12,15 +12,15 @@
 - 开始工作前先读 [todo.md](todo.md)；新增待办、拆分范围、阻塞与完成状态都先更新 `todo.md`，再动代码，方便跨 Agent 协作与避免重复修改同一项。
 - 改动完成并至少本地构建验证后，提交到 `dev` 并推送：`git add ... && git commit -m "中文说明" && git push origin dev`。
 - 推送后在 `dev` 分支构建 pre：
-  - GitHub CLI：`gh workflow run release.yml --ref dev -f tag=v0.3.2`
-  - 或 GitHub API：`POST /repos/xinya28/Nh/actions/workflows/release.yml/dispatches`，body `{"ref":"dev","inputs":{"tag":"v0.3.2"}}`
+  - GitHub CLI：`gh workflow run release.yml --ref dev -f tag=v0.4.0`
+  - 或 GitHub API：`POST /repos/xinya28/Nh/actions/workflows/release.yml/dispatches`，body `{"ref":"dev","inputs":{"tag":"v0.4.0"}}`
   - 或网页 Actions → `Build Release APK` → Run workflow，分支选 `dev`，tag 填当前版本号。
   - 非 `main` 分支会自动生成 prerelease：`vX.Y.Z-pre-dev`，不要手工建正式 Release。
 - 同一任务涉及多个 Agent 时，在 `todo.md` 条目下注明负责范围/文件，避免同时改共享文件；完成后注明验证结果。
 
 ## 硬性约定
 
-- 应用名 **NNU Helper**，包名 `io.github.xinya28.Nh`，Kotlin + Jetpack Compose，UI 统一使用 compose-miuix-ui + XMillet 移植框架；当前版本 `0.3.2`（versionCode 4）。
+- 应用名 **NNU Helper**，包名 `io.github.xinya28.Nh`，Kotlin + Jetpack Compose，UI 统一使用 compose-miuix-ui + XMillet 移植框架；当前版本 `0.4.0`（versionCode 5）。
 - 构建：`./gradlew --no-daemon :app:assembleDebug`（JDK 21、compileSdk 37）。
 - **密钥不入库**：签名盐值与 UWC 协议固定口令通过本地 `secrets.properties`（已 `.gitignore`）或同名环境变量在构建期注入 `BuildConfig`，不要写入源码、文档或提交。发布签名密钥库与配置 `keystore.properties`、`*.keystore`、`*.jks` 同样不入库（模板 `keystore.properties.example` 可入库）；CI 通过 GitHub Secrets 注入发布签名，未配置时回退 debug 签名。
 - **UI 统一使用 Miuix + XMillet**：

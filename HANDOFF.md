@@ -5,7 +5,7 @@
 ## 1. 项目概览
 
 - **NNU Helper**（仓库名 `Nh`）——南京师范大学 Android 校园助手：课表、校园卡、宿舍电费、生活用水码与校园 VPN。
-- 包名 `io.github.xinya28.Nh`；`versionName 0.3.2` / `versionCode 4`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
+- 包名 `io.github.xinya28.Nh`；`versionName 0.4.0` / `versionCode 5`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
 - 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
 - 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；校园 VPN 支持门户登录（保存密码/自动登录）+ 系统 VPN 隧道与证书指纹固定；通知设置页的通知权限/类型与组件通知布局已实现，但课程与电费提醒目前只保存偏好、尚未实现推送；生物验证开启后通过系统生物识别/锁屏凭据门禁保护应用前台访问（冷启动与回到前台均验证，未通过时遮挡内容并防截屏）；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。

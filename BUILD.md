@@ -52,8 +52,8 @@ GitHub Actions 发布构建通过 4 个 Secrets 注入：`RELEASE_KEYSTORE_BASE6
 
 ## 发布规范
 
-- 分支流程：所有改动先在 `dev` 分支开发、验证并提交推送（`git push origin dev`）；在 `dev` 触发 `Build Release APK` 工作流（`workflow_dispatch`，tag 用当前版本号）自动发布 prerelease（如 `v0.3.2-pre-dev`），稳定后再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发，也不要手工创建正式 Release。
-- 触发 pre 构建：Actions → `Build Release APK` → Run workflow（分支选 `dev`，tag 填当前版本号），或 `gh workflow run release.yml --ref dev -f tag=v0.3.2`；非 `main` 分支自动生成 prerelease（tag 追加 `-pre-<分支名>`）。
+- 分支流程：所有改动先在 `dev` 分支开发、验证并提交推送（`git push origin dev`）；在 `dev` 触发 `Build Release APK` 工作流（`workflow_dispatch`，tag 用当前版本号）自动发布 prerelease（如 `v0.4.0-pre-dev`），稳定后再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发，也不要手工创建正式 Release。
+- 触发 pre 构建：Actions → `Build Release APK` → Run workflow（分支选 `dev`，tag 填当前版本号），或 `gh workflow run release.yml --ref dev -f tag=v0.4.0`；非 `main` 分支自动生成 prerelease（tag 追加 `-pre-<分支名>`）。
 - 资产命名：`Nh-<versionName>-<commit短号7>-release.apk` / `Nh-<versionName>-<commit短号7>-debug.apk`。
 - 正式 Release 可同时包含 release 与 debug 包；不稳定开发分支构建的产物放 prerelease。
 - Release 正文：更新内容（功能性更新为主、不限条数）+ 已通过测试平台；资产 SHA-256 由 GitHub assets 显示，不在正文重复（测试平台自动取自 README「测试环境」，更新测试设备时同步维护该表）。
