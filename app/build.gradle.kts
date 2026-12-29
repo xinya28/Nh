@@ -56,8 +56,8 @@ android {
         applicationId = "io.github.xinya28.Nh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.5.1"
+        versionCode = 8
+        versionName = "0.5.2"
 
         buildConfigField("String", "NNU_SIGN_SECRET", secretField("NNU_SIGN_SECRET"))
         buildConfigField("String", "NNU_UWC_DES_KEY", secretField("NNU_UWC_DES_KEY"))
