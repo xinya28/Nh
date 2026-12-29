@@ -13,7 +13,7 @@
   - [x] 开启 R8 代码压缩与资源缩减（`proguard-rules.pro`），关闭 `DEBUGGABLE`；体积 18.5MB → 2.2MB，虚拟屏核心功能验证通过
   - [x] 正式发布签名：本地 `keystore.properties` / `NH_RELEASE_*` 环境变量配置与缺失回退 debug 签名完成
   - [ ] 在 GitHub 仓库配置签名 Secrets（RELEASE_KEYSTORE_BASE64 / RELEASE_KEYSTORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD；未配置时回退 debug 签名）
-  - [x] 版本号策略：当前 0.5.0（versionCode 6），发版递增 versionCode 与 versionName
+  - [x] 版本号策略：当前 0.5.1（versionCode 7），发版递增 versionCode 与 versionName
   - [x] release 隐藏调试入口，保留诊断日志导出与日志输出
 
 ### 中
@@ -31,7 +31,7 @@
 - [x] 校园卡统一认证 SSO；用水码查询修复与 5s 轮询（跟随前后台、配置缓存）。
 - [x] 电费：选宿舍 Miuix 逐级下拉、多宿舍管理、桌面小组件。
 - [x] 安全：Keystore 加密存储、禁备份、明文白名单、防截屏、敏感剪贴板标记、日志脱敏（`LogRedactor` + `AppLogger`）。
-- [x] 发布：`.github/workflows/release.yml` + `release-notes.sh`，标题 `版本号-versionCode`，预发布资产 `Nh_android_arm64_<versionCode>_{release,debug}.apk`、正式仅 `Nh_android_arm64_<versionCode>.apk`，正文参照 ClassIsland 格式；发布签名（本地/CI 可选，缺失回退 debug）、版本号 0.5.0（versionCode 6）、release 保留诊断日志导出收尾完成。
+- [x] 发布：`.github/workflows/release.yml` + `release-notes.sh`，标题 `版本号-versionCode`，预发布资产 `Nh_android_arm64_<versionCode>_{release,debug}.apk`、正式仅 `Nh_android_arm64_<versionCode>.apk`，正文参照 ClassIsland 格式；发布签名（本地/CI 可选，缺失回退 debug）、版本号 0.5.1（versionCode 7）、release 保留诊断日志导出收尾完成。
 - [x] UI/交互整体移植 XMillet（主题系统与 `ui_*` 迁移、三档底栏与液态玻璃、模糊/菜单材质、取色定制、返回动画与预测性返回、玻璃顶栏与 `TopLayerHost`、OOBE/关于页光效、设置页重写、主题设置页）；删除旧 `ui/components/` 与 `Style*` 薄封装。
 - [x] 仓库脱敏：签名盐值与 UWC 口令移出源码，改由本地 `secrets.properties` 注入 `BuildConfig`；提交信息统一中文。
 - [ ] 校园 VPN：门户登录（图形验证码 / Radius 二次认证）、保存密码与自动登录（Keystore 加密）、自签名证书 TOFU 指纹固定与重置已完成；`CampusVpnService` 的 L3IP 隧道已修复为 32 字节 SessionId（`L3IP`+28×0）+ TLS 1.1 TLS_RSA_WITH_RC4_128_SHA，待真机验证。
