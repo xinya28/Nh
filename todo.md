@@ -102,6 +102,7 @@
 
 - [x] **配置 GitHub Actions 发布签名 Secrets**
   - 在 GitHub 仓库写入 `RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`（使用本地 `release.keystore`，通过 API 加密写入，密钥不入库）；`release`（rc）包使用正式发布密钥签名（证书 SHA-256 `72:FD:D5:F2:E2:DB:D1:D1:92:D0:CB:1C:30:9E:BA:B4:EB:54:4F:F8:11:42:64:7F:5E:08:6B:77:9E:F0:50:0F`），`debug` 包保持 debug 签名。
+  - 验证：重新触发 `Build Release APK`（run 52535804112，dev `718f06c`）成功并更新 `v0.5.2-pre-dev`；下载产物用 `apksigner` 核对：release APK 证书 DN `CN=NNU Helper, OU=Dev, ...`、SHA-256 `72fdd5f2...ef0500f`（与本地 release.keystore 一致），debug APK 为 `CN=Android Debug` 签名；两包 SHA-256 与 Release 正文一致。
 
 - [x] **校园 VPN tx 流 Broken pipe（补充修复）**
   - 现象补充：0.5.1 修复 DNS 死锁后，真机仍很快出现 `tx 流断开：SocketException: Broken pipe` 并重试超限。
