@@ -103,6 +103,7 @@
 - [x] **固定 debug 签名**
   - 仓库根目录新增标准公开 `debug.keystore`（alias `androiddebugkey`，storepass/keypass `android`，RSA 2048，10000 天，证书 SHA-256 `5D:5D:38:B7:35:2F:29:F6:34:A5:AC:5C:81:1E:E7:C4:9F:61:A7:3D:04:C0:F4:58:A7:47:6E:11:0B:97:E2:7C`），`.gitignore` 增加 `!debug.keystore` 例外；`app/build.gradle.kts` 的 `signingConfigs.debug` 显式指向该文件，release 签名逻辑不变。
   - 验证：本地 `assembleDebug` / `assembleRelease` 通过，apksigner 核对 debug APK 证书 SHA-256 与 `debug.keystore` 一致，release APK 证书仍为 `72:FD:D5:F2:E2:DB:D1:D1:92:D0:CB:1C:30:9E:BA:B4:EB:54:4F:F8:11:42:64:7F:5E:08:6B:77:9E:F0:50:0F`。
+  - CI 验证：触发 `Build Release APK`（run 52538281802，dev `8172e0f`）成功并更新 `v0.5.2-pre-dev`（资产 `Nh_android_arm64_8_{release,debug}.apk`）；下载产物 apksigner 核对：debug APK 证书 SHA-256 `5d5d38b7352f29f634a5ac5c811ee7c49f61a73d04c0f458a7476e110b97e27c` 与仓库 `debug.keystore` 完全一致，release APK 证书 SHA-256 `72fdd5f2e2dbd1d192d0cb1c309ebab4eb544ff81142647f5e086b779ef0500f` 为正式发布密钥；两包 SHA-256（debug `4fa0df257397ee4b66c9a0bb60297a798629545bdf0ff4c5cfaa067315284b84`，release `f20d40293f1e2793a31f9d2b5209ee2b9ec773daa4a509daf0d627f53113e38a`）与 Release 正文表格一致。
 
 ## 已完成（2026-12-29 第三轮修复）
 
