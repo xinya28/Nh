@@ -96,7 +96,10 @@
 
 ## 进行中
 
-暂无。
+- [ ] **统一身份认证会话隔一段时间就过期：需要像南师 App 那样持久化保持登录**
+  - 现象（截图，0.5.4-11-rc，04:26）：主页 Hero 卡显示「会话已过期 \/ 账号 808953 已过期 \/ 校园卡会话正常 · 统一身份认证已过期，点击重新登录」；校园卡 Easytong 会话仍正常，但统一身份认证（CAS）会话隔一段时间就掉，需要频繁重新登录。
+  - 现状线索：`UnifiedAuth.AuthSessionStore` 只保存 `scheduleCookies`、`casUser`、`casTicket`、`casAttributes`（`unified_auth_prefs`，Keystore 加密）；统一认证密码不保存。`ScheduleApi` 有 CAS SSO 静默换票续期逻辑（会话失效时走 WebView 由 CAS SSO 自动跳转回跳），`ScheduleController` 在明确 `AUTH_EXPIRED` 时置 `sessionExpired=true`，Dashboard 依据 `scheduleState.sessionExpired` 显示「会话已过期」。CAS 侧 SSO Cookie（CASTGC 等）存活时间有限，或 `casTicket` 已失效而静默续期失败，导致过一段时间就判过期。
+  - 需求：研究南师 App（官方「南师」App）保持登录的机制，争取让 Nh 的统一身份认证会话也长期持久化——例如：持久化 CAS SSO 登录态/长期凭证（Keystore 加密保存，不落明文）、在会话临期前或打开应用时自动静默续期（CAS SSO 换票回写 Cookie \/ ticket）、避免把网络抖动误判为过期（只有明确 AUTH_EXPIRED 才清）、失效时自动尝试一次静默续期再提示重新登录；同时注意安全口径（不保存明文密码，凭据加密存储）。需真机验证长时间（跨天）不掉登录，校园卡/课表/用水码各功能在续期后仍正常。
 
 ## 已完成（2026-12-30 第五轮修复，待用户验证）
 
