@@ -12,6 +12,10 @@
 
 ## 本轮反馈（已完成）
 
+- [x] **校园 VPN 页面无法下滑**
+  - 根因：VpnScreen 嵌入组件 Tab 时自行新建了孤儿 `MiuixScrollBehavior`，其嵌套滚动在顶栏未绑定高度的情况下持续消费上滑手势，导致 LazyColumn 无法滚动且顶栏不折叠。
+  - 修复：`VpnScreen` 新增 `scrollBehavior` 参数，嵌入时复用 `ComponentsScreen` 的 `vpnScrollBehavior`（独立页保留本地 fallback）；已验证上下滑动与顶栏折叠正常。
+
 - [x] **VPN 无法登录 + 密码输入安全**
   - 根因：`auth_psw.js` 非 MITM（Android）路径提交原始图形验证码作为 `svpn_rand_code`，旧代码错误提交 md5；已改为提交原始验证码并补齐 Referer、Accept-Language 与 psw_config 响应头 TWFID 更新，密码 RSA 加密流程保持。
   - 门户密码与二次认证密码改用 Compose `BasicSecureTextField`（`KeyboardType.Password`、关闭自动纠错、系统密码遮蔽/禁止复制剪切，圆角卡片外观与 Miuix 一致）；保留保存密码/自动登录；独立 VPN 页启用防截屏。
