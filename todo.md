@@ -96,9 +96,9 @@
 
 ## 进行中
 
-- [ ] **组件页新增「桌面小部件」入口/分类**
-  - 需求：在「组件」Tab（`ComponentsScreen` 的 `ComponentCategoryList`，当前四个入口：校园卡、宿舍电表、用水码、校园 VPN）里添加一个叫「桌面小部件」的入口；点进去用于管理和添加桌面小组件（如现有电费组件 `ElectricWidgetProvider` / `electric_widget_info.xml`，以及后续可能新增的组件），提供添加到桌面/预览/说明等能力。
-  - 现状线索：`ComponentCategoryList` 的入口为 `ComponentEntryRow`（`onOpen(0..3)`，`selected` 索引驱动子页切换与 `composedMask` 懒组合）；新增入口需扩展索引与子页、图标与中英文文案（`main_component_*`，strings_theme.xml / values-en）；需要确认「桌面小部件」子页具体内容（列出可用小部件卡片、点击请求系统钉到桌面 `requestPinAppWidget` 或跳转桌面添加说明）。
+- [ ] **组件页新增独立分类「桌面小部件」（与校园卡/电表/用水码/VPN 分属不同分类）**
+  - 需求（用户补充口径）：在「组件」Tab 添加叫「桌面小部件」的入口，但**不与校园卡、宿舍电表、用水码、校园 VPN 放在同一分类/同一卡片列表里**——要作为单独的一个分类（独立分组卡片/分类标题）展示，与现有功能分类区分开；点进去用于管理和添加桌面小组件（如现有电费组件 `ElectricWidgetProvider` / `electric_widget_info.xml` 及后续组件），提供添加到桌面/预览/说明等能力。
+  - 现状线索：`ComponentCategoryList`（ComponentsScreen.kt）当前只有一张 `Card` 包 4 个 `ComponentEntryRow`（`onOpen(0..3)`，`selected` 索引驱动子页切换与 `composedMask` 懒组合）；需把「桌面小部件」拆成独立分类块（另起分类标题 + 独立 Card/入口，可放独立 section），新增索引/子页、图标与中英文文案（`main_component_*`，strings_theme.xml / values-en）；子页具体内容待确认（列出可用小部件卡片、点击 `requestPinAppWidget` 钉到桌面或跳转桌面添加说明）。
 
 - [ ] **每天 0:00–6:00 校园卡服务关闭：余额与登录状态都直接读缓存，不刷新不报掉登录**
   - 需求（用户更正）：每天 0 点到 6 点校园卡服务关闭使用，此期间**校园卡余额和登录状态都直接读缓存**（即视为已登录/正常，不发起网络请求、不刷新、不判过期），只展示最近一次缓存的余额/账号/卡号/最近交易等 `CardCacheSnapshot`；不要触发刷新失败提示，也不要把「登录已过期 / 会话已过期 / 掉登录」之类文案显示出来；6 点后恢复正常自动刷新与真实状态。
