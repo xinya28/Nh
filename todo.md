@@ -96,6 +96,10 @@
 
 ## 进行中
 
+- [ ] **主页右划校园码预览卡片的占位图标改为二维码图标（当前是卡包/银行卡图标）**
+  - 现象（截图，04:42）：右划拉出预览卡片显示「松手显示校园码」，中间占位图标是 `AppSymbol.CampusCard`（Miuix `Symbol.BankCard`，看起来像卡包/银行卡），用户认为应为二维码图标。
+  - 需求：把预览卡片中的占位图标换成二维码样式图标（在 `ui/icons/AppSymbol.kt` 新增 `QrCode` 符号，优先用 Miuix/内联矢量 QR 图标；替换 `DashboardScreen.HomeSwipeQrPreview` 中 `imageVector = AppSymbol.CampusCard` 的引用，约 1121 行附近的占位 Icon）；检查同一图标是否还用于其它不合适的位置（校园卡页面本身的图标保持卡类）。
+
 - [ ] **「生物识别」功能暂时隐藏（改名与修复均暂缓）**
   - 需求（用户最终口径）：不改名、不修了，先把「生物验证/生物识别」这个功能暂时隐藏掉——设置页（`SettingsScreen.kt` 通用分组里 `stg_biometric_title` 那一条）不再显示入口，`BiometricSettingsScreen` 及 `BiometricGate` 冷启动/回前台门禁一并停用（不再弹系统验证），避免用户看到不可用的功能；代码保留不删，后续需要时可恢复显示。
   - 现状线索：入口在 `ui/screens/SettingsScreen.kt`（约 271 行 `title = stringResource(R.string.stg_biometric_title)`，读 `campus_helper_prefs` 的 `biometric_enabled` 控制摘要）；`BiometricGate` 在 `ui/CampusHelperApp.kt` 包裹根内容；隐藏时注意已存 `biometric_enabled=true` 的旧用户也不要再触发门禁，中英文文案可保留。
