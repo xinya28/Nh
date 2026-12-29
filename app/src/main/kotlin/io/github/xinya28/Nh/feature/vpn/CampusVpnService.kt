@@ -320,9 +320,18 @@ class CampusVpnService : VpnService() {
                 tls.setReadTimeout(0)
                 VpnRuntime.log(getString(R.string.vpn_log_tx_up))
                 val buf = ByteArray(32768)
+                val selfIp = byteArrayOf(ipRev[3], ipRev[2], ipRev[1], ipRev[0])
                 while (running) {
                     val n = tunIn.read(buf)
-                    if (n > 0) tls.write(buf.copyOf(n))
+                    if (n <= 0) continue
+                    // 只转发源地址为本次分配 IP 的 IPv4 包：
+                    // 1) tun 接口会自动产生 IPv6 链路本地/MLD 包（L3IP 网关只支持 IPv4，收到会关闭连接）；
+                    // 2) VPN 刚建立时偶发残留底层网卡源地址的包，也不属于隧道流量。
+                    val version = (buf[0].toInt() and 0xFF) ushr 4
+                    val srcMatches = n >= 20 && buf[12] == selfIp[0] && buf[13] == selfIp[1] &&
+                        buf[14] == selfIp[2] && buf[15] == selfIp[3]
+                    if (version != 4 || !srcMatches) continue
+                    tls.write(buf.copyOf(n))
                 }
             } catch (e: Exception) {
                 if (!running) break

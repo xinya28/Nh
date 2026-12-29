@@ -98,6 +98,14 @@
 
 暂无。
 
+## 已完成（2026-12-29 第三轮修复）
+
+- [x] **校园 VPN tx 流 Broken pipe（补充修复）**
+  - 现象补充：0.5.1 修复 DNS 死锁后，真机仍很快出现 `tx 流断开：SocketException: Broken pipe` 并重试超限。
+  - 根因：日志抓到 Android tun 发出的前几个包是 IPv6 链路本地/MLD 包（`ver=6`，目的 `ff02::16`），以及 VPN 刚建立瞬间源地址仍是底层蜂窝网卡 `10.171.136.163` 的 IPv4 包；L3IP 网关只接受客户端隧道 IPv4 包，收到杂包后立即关闭 tx 连接，客户端下一次写包报 Broken pipe。用真实账号直接 TCP/TLS1.1 L3IP 测试时，仅发送合法 IPv4 包不会断开且能收到网关 SYN-ACK，对照确认。
+  - 修复：`CampusVpnService.txLoop` 仅转发 `version == 4` 且源 IP 等于本次 query-ip 分配 IP 的包，丢弃 tun 自动产生的 IPv6 与源地址不匹配的杂包。
+  - 验证：debug 包真实账号连接实测（过滤后）tx/rx 流保持约 1.5 分钟且无 Broken pipe，直到收到手动断开请求；协议层 Python 实测网关对合法 IPv4 TCP SYN 返回 SYN-ACK。
+
 ## 已完成（2026-12-29 第二轮修复）
 
 - [x] **校园 VPN 真机连接失败：tx 流重试次数超限**
