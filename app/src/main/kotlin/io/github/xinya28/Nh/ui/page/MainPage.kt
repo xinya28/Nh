@@ -99,6 +99,7 @@ import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import io.github.xinya28.Nh.ui.theme.UiThemeState
+import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.LocalBackdropActive
 import io.github.xinya28.Nh.ui.util.LocalBarCollapsedRailObstruction
@@ -116,6 +117,7 @@ import io.github.xinya28.Nh.ui.util.rememberPredictiveBackState
 import io.github.xinya28.Nh.ui.util.TopLayerHost
 import io.github.xinya28.Nh.ui.util.TopLayerState
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -558,10 +560,25 @@ private fun HomeShell(
     var miuixTopHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val pageTopPadding = with(density) { miuixTopHeightPx.toDp() }
-    val backdrop = rememberBlurBackdrop(enableBlur)
+    // 每个主 Tab 页各自持有一个独立 backdrop：Miuix LayerBackdrop 只有一个录制 GraphicsLayer
+    // 与一份 layerCoordinates，多个录制节点共用会在节点挂载/卸载切换时互相覆盖并清空坐标
+    // （旧页 onDetach 会把新页刚写入的坐标清成 null，导致底栏/顶栏采样为空而透明）。
+    // 各页互不共享、只在页面可见时录制，切换期间新旧两页各自录制自己那份。
+    val homeBackdrop = rememberBlurBackdrop(enableBlur)
+    val componentsBackdrop = rememberBlurBackdrop(enableBlur)
+    val scheduleBackdrop = rememberBlurBackdrop(enableBlur)
+    val settingsBackdrop = rememberBlurBackdrop(enableBlur)
+    val pageBackdrops = remember(homeBackdrop, componentsBackdrop, scheduleBackdrop, settingsBackdrop) {
+        listOf(homeBackdrop, componentsBackdrop, scheduleBackdrop, settingsBackdrop)
+    }
+    // 切页转场期间底栏需要横跨滑动中的两页，单一页面 backdrop 只能覆盖其中一半；
+    // 用包住整个 Pager 视口的独立 backdrop 录制两页合成后的画面，仅在转场期间录制，
+    // 停稳后立即撤销，避免常态额外 FBO 开销。Pager 内的模糊顶栏/预览采样的是各页自己的
+    // backdrop，与本 backdrop 不是同一对象，不会自采样。
+    val pagerBackdrop = rememberBlurBackdrop(enableBlur)
     val fallbackBackdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val homeBlurActive = homeBackdrop != null
+    val barColor = if (homeBlurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
     // 稳定化的页面回调，避免每次 HomeShell 重组都向子页面传新 lambda。
     val latestOnOpenAccount by rememberUpdatedState(onOpenAccount)
@@ -712,6 +729,22 @@ private fun HomeShell(
         }
         val hideBottomBar = componentSubPageActive || electricPickerOpen
         val componentsBottomPadding = if (componentSubPageActive) componentSubPageBottomPadding else navInnerPadding
+        // 主 Tab Pager 是否处于手动拖动/程序化切页/回弹未停稳状态（含 currentPage 已翻转但
+        // 偏移未归零的停稳瞬间），用于转场 backdrop 录制与底栏采样源切换，二者共用同一状态保证原子切换。
+        val pagerTransitioningState = remember(pagerState, mainState) {
+            derivedStateOf {
+                pagerState.isScrollInProgress ||
+                    mainState.isNavigating ||
+                    abs(pagerState.currentPageOffsetFraction) > 0.0001f
+            }
+        }
+        // 底栏采样源：转场中采样整视口转场 backdrop；停稳后采样停稳/当前页自己的 backdrop。
+        val bottomBarBackdropState = remember(pagerState, pagerBackdrop, pageBackdrops, pagerTransitioningState) {
+            derivedStateOf {
+                if (pagerTransitioningState.value) pagerBackdrop
+                else pageBackdrops.getOrNull(pagerState.currentPage)
+            }
+        }
         val railTitleAlpha: () -> Float = remember(showRail, glassRail, glassRailState) {
             val state = glassRailState
             if (showRail && glassRail && state != null) {
@@ -745,7 +778,11 @@ private fun HomeShell(
                     containerColor = MiuixTheme.colorScheme.surface,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { _ ->
-                    CompositionLocalProvider(LocalRootBackdrop provides if (!showRail) backdrop else null) {
+                    ActiveBackdropHost(
+                        backdrop = pagerBackdrop?.takeIf { !showRail },
+                        activeState = pagerTransitioningState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                     PagerScrollSemanticsGate(
                         pagerState = pagerState,
                         mainState = mainState,
@@ -773,12 +810,13 @@ private fun HomeShell(
                                     page == pagerState.settledPage
                                 }
                             }
-                            // 根 backdrop 录制活跃态：跟随当前最近可见页（currentPage），
-                            // 滚动/切页动画期间也持续录制，切页过半时录制源切到目标页；
-                            // 两侧页面各自完整录制，避免玻璃底栏按偏移坐标采样出发页已滑走的录制内容而透明。
+                            // 本页 backdrop 录制活跃态：页面只要在 Pager 视口内可见就录制
+                            // （停稳时仅当前页，拖动/切页动画期间滑动中的前后两页都录制）。
+                            // 每页使用独立 backdrop，不存在多节点争用同一 GraphicsLayer 的坐标竞态。
                             val backdropActiveState = remember(pagerState, page) {
                                 derivedStateOf {
-                                    page == pagerState.currentPage
+                                    val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                                    abs(position - page) < 1f
                                 }
                             }
                             val pageActive = pageActiveState.value
@@ -811,6 +849,8 @@ private fun HomeShell(
                                 CompositionLocalProvider(
                                     LocalScreenActive provides pageActiveState,
                                     LocalBackdropActive provides backdropActiveState,
+                                    LocalRootBackdrop provides
+                                        if (!showRail) pageBackdrops.getOrNull(page) else null,
                                 ) {
                                 when (destinations.getOrNull(page)) {
                                     BottomBarDestination.Home -> DashboardScreen(
@@ -874,8 +914,8 @@ private fun HomeShell(
                 TopBarOverlay(
                     pagerState = pagerState,
                     widthPx = widthPx,
-                    backdrop = backdrop,
-                    blurActive = blurActive,
+                    backdrop = homeBackdrop,
+                    blurActive = homeBlurActive,
                     barColor = barColor,
                     liveRailInsetModifier = liveRailInsetModifier,
                     homeScrollBehavior = homeScrollBehavior,
@@ -921,10 +961,11 @@ private fun HomeShell(
                     enter = slideInVertically { it } + fadeIn(),
                     exit = slideOutVertically { it } + fadeOut(),
                 ) {
+                    val bottomBarBackdrop = bottomBarBackdropState.value
                     BottomBarMiuix(
                         mainState = mainState,
-                        blurBackdrop = backdrop,
-                        backdrop = backdrop ?: fallbackBackdrop,
+                        blurBackdrop = bottomBarBackdrop,
+                        backdrop = bottomBarBackdrop ?: fallbackBackdrop,
                         destinations = destinations,
                     )
                 }

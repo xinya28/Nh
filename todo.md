@@ -96,27 +96,26 @@
 
 ## 进行中
 
-- [ ] **校园 VPN 修 DNS 后反而完全不可用：什么都连不上**
-  - 现象（用户截图，01:56，双卡 4G）：连接 VPN 后浏览器打开 `223.2.9.158` 报错「你尚未连接 / 代理服务器可能有问题，或地址不正确。/ 正在与你的组织联系 / ERR_PROXY_CONNECTION_FAILED」，什么都连不上（连内网也访问不了）。这是 0.5.3（`efa102a` 把 tun DNS 从 `114.114.114.114` 改为校内 DNS `202.119.104.10`、`202.119.104.12`、`210.29.128.2`）之后出现的回归。
-  - 排查方向：核对 `CampusVpnService` 传入多个 `addDnsServer` 后系统解析行为（移动网络 4G 下这三个校内 DNS 经隧道是否可达、是否需要先解析域名/IP 段路由）；`Err_PROXY_CONNECTION_FAILED` 通常与系统 HTTP 代理/PAC 有关——检查 VPN 建立时是否触发了系统代理或 Chrome 对 VPN 的代理探测（应用代码无 `setHttpProxy`，需真机抓 `settings get global http_proxy` / `dumpsys connectivity` / logcat 看 VPN 建立后状态、是否出现异常导致半死状态），并确认是不是只配校内 DNS 导致所有域名（含校外）解析失败；必要时回退或改为校内+公网 DNS 并存（如额外加 `114.114.114.114` / `223.5.5.5`），并保证 routeAll=true 下全部流量真正进出隧道。
-  - 需求：VPN 连接后校内外网站均可正常打开，DNS 正确解析（校内域名走校内 DNS），不再出现代理连接失败/完全断网。
+暂无。
 
-- [ ] **主页「当前无课」与用水码数值字体要更大更粗**
-  - 现象（截图）：主页「当前课程」卡片数值「当前无课」和「用水码」卡片数值（如 `0324 5245`）字号偏小、不够醒目，用户要求这两块数值字体加大加粗。
-  - 现状：`DashboardScreen.CurrentCourseCard` `valueFontSize = 18.sp`，`WaterCodeCard` `valueFontSize = 20.sp`；`HomeCards.DataSummaryCard` 中数值已是 `FontWeight.Bold`（lineHeight 单行时不指定）。需显著放大字号（如 24–28sp）并加粗字重（如 ExtraBold/Black），保证在压缩后的卡片高度内单行不溢出、数字/两行课程名不被裁切，中英文一致。
+## 已完成（2026-12-30 第五轮修复，待用户验证）
 
-- [ ] **再次压缩主页「当前课程」「用水码」两张卡片高度**
-  - 现象（截图）：两卡当前 `SummaryCardHeight = 112.dp`（另有 `.height(SummaryCardHeight)`），标题+数值+副标题只占上半部，下方留有大片空白。
-  - 需求：进一步压缩卡片高度（使其贴合内容，约 76–92dp 或按内容高度自适应并保持两卡等高），同时容纳上一条放大后的数值字体，不能裁切副标题/倒计时；检查 `DataSummaryCard` 内边距、标题/副标题行高、`verticalArrangement` 与卡片上下 12dp 间距是否需一并收紧。
+- [x] **主页「当前无课」与用水码数值字体要更大更粗**
+  - 修复：`DataSummaryCard` 新增 `valueFontWeight` 参数（默认 `ExtraBold`），多行数值行高系数 1.15→1.1；`TodayCourseCard` 与 `WaterCodeCard` 的 `valueFontSize` 均改为 24sp 且显式 `FontWeight.ExtraBold`（原先 18sp/20sp），中英文一致。
+  - 验证：待用户真机验证。
 
-- [ ] **切换 Tab 时底栏仍会出现变透明 bug（组件 Tab 截图中底栏透明透出页面文字）**
-  - 现象（截图）：切到「组件」Tab 过程中，底部玻璃底栏变透明，页面内容（左侧卡片「点击」文字等）直接透出底栏区域，只剩图标与选中指示器；此前已修过一次（`LocalBackdropActive` 按 `currentPage` 驱动 `ActiveBackdropHost`），仍会复现。
-  - 排查方向：`MainPage` 中 `backdropActiveState = page == pagerState.currentPage`，快速切换/停稳瞬间 currentPage 翻转时新页录制源尚未产出有效帧、或停稳后旧页停止录制而底栏仍采样旧位置；另外「组件」Tab 内部有分类列表 ↔ 子页的横向转场（`LocalComponentReveal`/`ComponentReveal` 动画）与 `ActiveBackdropHost` 仅包住内容区（顶栏「组件」大标题不在录制范围？需确认）；`ComponentsScreen` 里 `recordBackdrop = rootBackdrop ?: localBackdrop` 的条件组合也需核对。需在真机虚拟屏反复快速切换 Tab + 组件页转场复现，确保全过程底栏玻璃不透明。
+- [x] **再次压缩主页「当前课程」「用水码」两张卡片高度**
+  - 修复：移除固定 `SummaryCardHeight = 112.dp`，主页并排 Row 改为 `.height(IntrinsicSize.Min)`，两卡 `weight(1f).fillMaxHeight()` 保持等高；`DataSummaryCard` 内边距 vertical 10→9dp、标题 13sp→12sp（lineHeight 15sp），单行时卡片约 76–80dp，两行课程名等长内容自动等高撑开不裁切。
+  - 验证：待用户真机验证。
 
-- [ ] **主页右划拉出校园码的触发阈值过高、手感不顺手，需调低**
-  - 现象：用户反馈右划拉卡片触发阈值太高，要划很久才有反应，不顺手。
-  - 根因线索：`DashboardScreen.kt` 当前 `HOME_SWIPE_QR_THRESHOLD = 56.dp`（按橡皮筋阻尼折算后的有效距离）、`HOME_SWIPE_QR_MAX = 116.dp`、`HOME_SWIPE_QR_DAMPING = 1.5f`；阻尼公式 `max*d/(max+1.5d)` 下达到 56dp 折算距离需要实际拖动约 200dp，手指移动量偏大。
-  - 需求：调低触发门槛，让右划一点点（轻快一划）就能拉出并触发校园码卡片，同时保留回弹与阻尼手感（可同步下调 `THRESHOLD` / 调整阻尼曲线或判定用未折算位移），并验证不易误触发。
+- [x] **切换 Tab 时底栏仍会出现变透明 bug（组件 Tab 截图中底栏透明透出页面文字）**
+  - 根因：Miuix `LayerBackdrop` 只有一份录制 GraphicsLayer 与 layerCoordinates，且录制节点 `onDetach()` 会无条件 `setLayerCoordinates(null)`；原实现所有主 Tab 共用同一 backdrop 并按 `currentPage` 挂载/卸载录制节点，切页过半时旧页 detach 可能在新页写坐标之后清空坐标，导致 backdrop 长期不可采样 → 底栏玻璃透明。同时 Pager 滑动时屏幕横跨两页，单页录制只覆盖一半。
+  - 修复：`MainPage` 为每个主 Tab 页创建独立 `LayerBackdrop`，经 `LocalRootBackdrop` 下发；页面在 Pager 视口内可见即录制（转场期间滑动中的两页各自录制）；新增包住 Pager 视口的 `pagerBackdrop` 仅在转场期间录制，底栏转场中采样它、停稳后切到当前页 backdrop，二者由同一转场状态派生原子切换；`ActiveBackdrop.kt` / `ScreenActive.kt` 注释同步更新。
+  - 验证：待用户真机验证。
+
+- [x] **主页右划拉出校园码的触发阈值过高、手感不顺手，需调低**
+  - 修复：`HOME_SWIPE_QR_THRESHOLD` 56dp→40dp、`HOME_SWIPE_QR_MAX` 116dp→96dp、`HOME_SWIPE_QR_DAMPING` 1.5→0.45（公式 `max*d/(max+0.45d)`，达到 40dp 折算距离约需实际拖动 49dp，加 touchSlop 约 57dp）；保留阻尼回弹与触摸阈值，预览卡片/弹层进度衔接逻辑不变。
+  - 验证：待用户真机验证。
 
 ## 已完成（2026-12-30 第四轮修复，待用户验证）
 

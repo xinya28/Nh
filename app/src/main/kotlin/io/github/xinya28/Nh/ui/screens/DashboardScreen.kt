@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -134,23 +135,23 @@ private const val CARD_AUTO_REFRESH_MAX_AGE_MS = 10 * 60_000L
 
 /**
  * 首页右滑显示校园码：松手触发的有效右滑距离阈值（按橡皮筋阻尼折算后的距离）。
- * 取最大拉出距离的一半左右（约 48%），即卡片只拉出约一半就触发松手提示/弹出，
- * 避免用户几乎把卡片完全拉出才达到阈值。
+ * 取最大拉出距离的约 42%（40dp / 96dp），配合较线性阻尼，手指轻快右划约 55–60dp
+ * 即可拉出并触发校园码卡片，同时保留 touchSlop 与阻尼避免误触发。
  */
-private val HOME_SWIPE_QR_THRESHOLD = 56.dp
+private val HOME_SWIPE_QR_THRESHOLD = 40.dp
 
 /** 右滑预览的最大拉出距离上限：阻尼曲线渐近于此值，避免拖出屏幕过远。 */
-private val HOME_SWIPE_QR_MAX = 116.dp
+private val HOME_SWIPE_QR_MAX = 96.dp
 
 /** 右滑阻尼系数：越大越沉。折算公式初始斜率为 1 / (1 + DAMPING)。 */
-private const val HOME_SWIPE_QR_DAMPING = 1.5f
+private const val HOME_SWIPE_QR_DAMPING = 0.45f
 
 /** 预览卡片与弹层卡片共用的左侧滑入行程，保证松手时两者位置连续衔接。 */
 private val HOME_SWIPE_PREVIEW_SLIDE_DISTANCE = 332.dp
 
 /**
- * 橡皮筋阻尼：起步也不是完全 1:1 跟手（初始斜率约 0.67），越往后阻力越大并渐近 [max]，
- * 手感更沉、更实，避免松垮的轻飘拖动。
+ * 橡皮筋阻尼：起步接近跟手（初始斜率约 0.69），越往后阻力越大并渐近 [max]，
+ * 保留回弹与阻尼手感，同时不至于需要拖动过长距离才能达到触发阈值。
  */
 private fun rubberBandSwipe(distance: Float, max: Float): Float {
     if (distance <= 0f || max <= 0f) return 0f
@@ -329,9 +330,6 @@ private fun shortErrorText(message: String?, fallback: String): String {
     return if (line.length > 28) line.take(28) + "…" else line
 }
 
-/** 两张统计小卡的固定高度：替代 IntrinsicSize.Min 等高测量，避免测量期反复 intrinsic 传递。 */
-private val SummaryCardHeight = 112.dp
-
 /**
  * 「当前课程」小卡：把 ticker / 课程倒计时 derivedStateOf 收敛到叶子，
  * 每秒只重组这张卡，不波及整页 LazyColumn。
@@ -384,8 +382,9 @@ private fun TodayCourseCard(
         summary = summary,
         onClick = onClick,
         modifier = modifier,
-        valueFontSize = 18.sp,
+        valueFontSize = 24.sp,
         valueMaxLines = 2,
+        valueFontWeight = FontWeight.ExtraBold,
     )
 }
 
@@ -472,7 +471,8 @@ private fun WaterCodeCard(
         summary = waterCardSummary,
         onClick = onClick,
         modifier = modifier,
-        valueFontSize = 20.sp,
+        valueFontSize = 24.sp,
+        valueFontWeight = FontWeight.ExtraBold,
     )
 }
 
@@ -861,7 +861,7 @@ fun DashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(SummaryCardHeight),
+                        .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     TodayCourseCard(

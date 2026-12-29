@@ -175,6 +175,7 @@ fun StatusHeroCard(
  * @param summary 非空时在数值下方显示一行/两行精简说明（12sp）。
  * @param valueFontSize 数值字号，较长文本（如课程名、水码）可适当缩小。
  * @param valueMaxLines 数值最大行数，默认 1 行。
+ * @param valueFontWeight 数值字重，默认 ExtraBold 以保证数值醒目。
  */
 @Composable
 fun DataSummaryCard(
@@ -186,6 +187,7 @@ fun DataSummaryCard(
     summary: String? = null,
     valueFontSize: TextUnit = 26.sp,
     valueMaxLines: Int = 1,
+    valueFontWeight: FontWeight = FontWeight.ExtraBold,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -196,7 +198,7 @@ fun DataSummaryCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -204,8 +206,8 @@ fun DataSummaryCard(
             ) {
                 Text(
                     text = title,
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
@@ -217,8 +219,8 @@ fun DataSummaryCard(
                         text = value,
                         modifier = Modifier.weight(1f, fill = false),
                         fontSize = valueFontSize,
-                        lineHeight = if (valueMaxLines > 1) (valueFontSize.value * 1.15f).sp else TextUnit.Unspecified,
-                        fontWeight = FontWeight.Bold,
+                        lineHeight = if (valueMaxLines > 1) (valueFontSize.value * 1.1f).sp else TextUnit.Unspecified,
+                        fontWeight = valueFontWeight,
                         color = colorScheme.onSurface,
                         maxLines = valueMaxLines,
                         overflow = TextOverflow.Ellipsis,
