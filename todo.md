@@ -96,6 +96,10 @@
 
 ## 进行中
 
+- [ ] **生物验证功能无法使用：排查并修复**
+  - 现象：用户反馈生物验证（设置 →「生物识别验证」开关 / `BiometricSettingsScreen`）无法使用（开启验证或进入时的系统验证门禁不生效/弹出失败，具体表现待用户补充）。
+  - 现状线索：`BiometricSettingsScreen.kt` 用平台 `BiometricPrompt.Builder(activity).setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)`（API 30+），`biometricHasBiometric` 只查 `BIOMETRIC_WEAK` 的 `canAuthenticate`；`BiometricGate.kt` 负责冷启动/后台回前台门禁（`CampusHelperApp` 包裹）。排查方向：`BiometricPrompt.Builder` 同时传 `DEVICE_CREDENTIAL` 时不允许再设 `setNegativeButtonText`/是否需要 `setConfirmationRequired`、在部分 ROM（ColorOS/Android 17）上平台 `BiometricPrompt` 与 `BiometricManager.canAuthenticate(BIOMETRIC_WEAK)` 返回值/权限差异、`runCatching { authenticate(...) }` 静默吞异常（失败直接 `onError` 无提示）、Activity 查找（`findActivityForBiometric`）是否返回 null、`BiometricGate` 状态读取与开关键 `biometric_enabled` 逻辑；需真机抓 logcat 与系统生物识别设置状态定位，确认开关可正常开启、再次进入/冷启动会正确触发系统生物验证。
+
 - [ ] **组件页新增独立分类「桌面小部件」（与校园卡/电表/用水码/VPN 分属不同分类）**
   - 需求（用户补充口径）：在「组件」Tab 添加叫「桌面小部件」的入口，但**不与校园卡、宿舍电表、用水码、校园 VPN 放在同一分类/同一卡片列表里**——要作为单独的一个分类（独立分组卡片/分类标题）展示，与现有功能分类区分开；点进去用于管理和添加桌面小组件（如现有电费组件 `ElectricWidgetProvider` / `electric_widget_info.xml` 及后续组件），提供添加到桌面/预览/说明等能力。
   - 现状线索：`ComponentCategoryList`（ComponentsScreen.kt）当前只有一张 `Card` 包 4 个 `ComponentEntryRow`（`onOpen(0..3)`，`selected` 索引驱动子页切换与 `composedMask` 懒组合）；需把「桌面小部件」拆成独立分类块（另起分类标题 + 独立 Card/入口，可放独立 section），新增索引/子页、图标与中英文文案（`main_component_*`，strings_theme.xml / values-en）；子页具体内容待确认（列出可用小部件卡片、点击 `requestPinAppWidget` 钉到桌面或跳转桌面添加说明）。
