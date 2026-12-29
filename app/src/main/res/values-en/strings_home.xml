@@ -43,6 +43,7 @@
     <string name="home_api_configured_nnu">Configured (NNU)</string>
     <string name="home_version">Version</string>
     <string name="home_device_model">Device model</string>
+    <string name="home_device_model_summary">%1$s (%2$s · Android %3$s)</string>
     <string name="home_about_nh">About NNU Helper</string>
     <string name="home_about_nh_summary">Version info · Open-source licenses · Repository</string>
     <string name="home_qr_pull_hint">Keep swiping right to show campus code</string>

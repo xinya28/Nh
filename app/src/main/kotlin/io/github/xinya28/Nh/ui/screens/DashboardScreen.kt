@@ -88,6 +88,8 @@ import io.github.xinya28.Nh.ui.component.StatusHeroCard
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.AboutPhoneUtils
+import io.github.xinya28.Nh.ui.util.AppStrings
+import io.github.xinya28.Nh.ui.util.AppVersion
 import io.github.xinya28.Nh.ui.util.SecureScreen
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
@@ -574,6 +576,15 @@ fun DashboardScreen(
         }
     }
     val deviceModel = remember { AboutPhoneUtils.getDeviceModel() }
+    val deviceModelSummary = remember(deviceModel) {
+        AppStrings.get(
+            R.string.home_device_model_summary,
+            deviceModel,
+            AboutPhoneUtils.getAbi(),
+            AboutPhoneUtils.getAndroidRelease(),
+        )
+    }
+    val appVersionLabel = remember { AppVersion.label }
     // 稳定回调引用：避免携带不稳定 lambda 导致卡片无法跳过重组。
     val latestOpenAccount = rememberUpdatedState(onOpenAccount)
     val latestOpenSchedule = rememberUpdatedState(onOpenSchedule)
@@ -788,7 +799,7 @@ fun DashboardScreen(
                         },
                         startAction = {
                             Icon(
-                                imageVector = AppSymbol.Info,
+                                imageVector = AppSymbol.Chip,
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 8.dp).size(24.dp),
                                 tint = scheme.onBackground,
@@ -798,10 +809,10 @@ fun DashboardScreen(
                     )
                     BasicComponent(
                         title = stringResource(R.string.home_device_model),
-                        summary = deviceModel,
+                        summary = deviceModelSummary,
                         startAction = {
                             Icon(
-                                imageVector = AppSymbol.Info,
+                                imageVector = AppSymbol.Device,
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 8.dp).size(24.dp),
                                 tint = scheme.onBackground,
@@ -810,7 +821,7 @@ fun DashboardScreen(
                     )
                     BasicComponent(
                         title = stringResource(R.string.home_about_nh),
-                        summary = stringResource(R.string.home_about_nh_summary),
+                        summary = appVersionLabel,
                         startAction = {
                             Icon(
                                 imageVector = AppSymbol.Info,

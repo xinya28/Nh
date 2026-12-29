@@ -43,6 +43,7 @@
     <string name="home_api_configured_nnu">已配置（NNU）</string>
     <string name="home_version">版本</string>
     <string name="home_device_model">设备型号</string>
+    <string name="home_device_model_summary">%1$s (%2$s · Android %3$s)</string>
     <string name="home_about_nh">关于 Nh</string>
     <string name="home_about_nh_summary">版本信息 · 开源许可 · 开源地址</string>
     <string name="home_qr_pull_hint">继续右滑显示校园码</string>

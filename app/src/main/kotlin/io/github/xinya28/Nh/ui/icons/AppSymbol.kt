@@ -8,6 +8,8 @@ import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.MyDevice
+import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
 import top.yukonga.miuix.kmp.icon.symbol.Repair1
@@ -38,6 +40,10 @@ object AppSymbol {
     val Wallet: ImageVector by lazy { MiuixIcons.Symbol.Wallet.toImageVector() }
     val Settings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
     val Info: ImageVector by lazy { MiuixIcons.Symbol.Info.toImageVector() }
+    /** 设备型号：手机图标（与 XMillet 首页设备型号一致）。 */
+    val Device: ImageVector by lazy { MiuixIcons.Symbol.MyDevice.toImageVector() }
+    /** 接口配置：小芯片（CPU/chip）图标。 */
+    val Chip: ImageVector by lazy { MiuixIcons.Symbol.Processor.toImageVector() }
     val Privacy: ImageVector by lazy { MiuixIcons.Symbol.PrivacySecurity.toImageVector() }
     val Notifications: ImageVector by lazy { MiuixIcons.Symbol.Notifications.toImageVector() }
     val Theme: ImageVector by lazy { MiuixIcons.Symbol.Theme.toImageVector() }

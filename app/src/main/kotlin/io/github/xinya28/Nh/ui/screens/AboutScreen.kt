@@ -84,6 +84,7 @@ import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.util.AboutPhoneUtils
+import io.github.xinya28.Nh.ui.util.AppVersion
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -260,7 +261,7 @@ private fun AboutMainPage(
     // Logo 采样 [logoBackdrop]，卡片采样受开关控制的 [backdrop]（同一实例，只录一次）。
     val barBackdrop = rememberBlurBackdrop(LocalEnableBlur.current)
 
-    val versionLabel = remember { "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})" }
+    val versionLabel = remember { AppVersion.label }
     val deviceModel = remember { AboutPhoneUtils.getDeviceModel() }
     val androidVersion = remember { AboutPhoneUtils.getAndroidVersion() }
     val osVersion = remember { AboutPhoneUtils.getOsVersion() }

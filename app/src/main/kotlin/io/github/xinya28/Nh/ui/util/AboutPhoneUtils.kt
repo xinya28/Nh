@@ -68,10 +68,18 @@ object AboutPhoneUtils {
         marketName.ifEmpty { Build.MODEL }
     }
 
-    private val cachedAndroidVersion: String by lazy {
+    private val cachedAndroidRelease: String by lazy {
         val release = getProp("ro.build.version.release")
-        val finalRelease = release.ifEmpty { Build.VERSION.RELEASE }
-        "$finalRelease (API ${Build.VERSION.SDK_INT})"
+        release.ifEmpty { Build.VERSION.RELEASE }
+    }
+
+    private val cachedAndroidVersion: String by lazy {
+        "$cachedAndroidRelease (API ${Build.VERSION.SDK_INT})"
+    }
+
+    /** 主 ABI（如 arm64-v8a），用于首页设备型号副标题的架构信息。 */
+    private val cachedAbi: String by lazy {
+        Build.SUPPORTED_ABIS.firstOrNull()?.takeIf { it.isNotBlank() } ?: "arm64-v8a"
     }
 
     private val cachedOsVersion: String by lazy {
@@ -96,6 +104,12 @@ object AboutPhoneUtils {
     fun getDeviceModel(): String = cachedDeviceModel
 
     fun getAndroidVersion(): String = cachedAndroidVersion
+
+    /** 不含 API 级别的 Android 版本号（如 17）。 */
+    fun getAndroidRelease(): String = cachedAndroidRelease
+
+    /** 主 ABI 架构（如 arm64-v8a）。 */
+    fun getAbi(): String = cachedAbi
 
     fun getOsVersion(): String = cachedOsVersion
 }
