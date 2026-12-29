@@ -251,7 +251,12 @@ class VpnLoginClient(
         val nextAuth = xmlTag(xml, "NextAuth") ?: "-1"
         val nextService = xmlTag(xml, "NextService") ?: ""
         val errorCode = xmlTag(xml, "ErrorCode") ?: xmlTag(xml, "errorCode")
-        val message = xmlTag(xml, "Message") ?: xmlTag(xml, "message")
+        val rawMessage = xmlTag(xml, "Message") ?: xmlTag(xml, "message")
+        val message = rawMessage
+            ?.replace("<![CDATA[", "")
+            ?.replace("]]>", "")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
         val xmlTwfid = xmlTag(xml, "TwfID")
         if (!xmlTwfid.isNullOrBlank()) twfid = xmlTwfid
         val succText = xml.contains("radius auth succ", true) || xml.contains("Auth suc", true)
@@ -260,7 +265,12 @@ class VpnLoginClient(
             ok -> if (isRadius) context.getString(R.string.vpn_login_success_radius) else context.getString(R.string.vpn_login_success)
             nextService.contains("sms", true) -> context.getString(R.string.vpn_login_need_sms, nextService)
             nextService.contains("radius", true) || nextAuth == "1" -> context.getString(R.string.vpn_login_need_radius, nextService)
-            !errorCode.isNullOrBlank() -> context.getString(R.string.vpn_login_failed_with_code, errorCodeMessage(errorCode), errorCode, message ?: "")
+            !errorCode.isNullOrBlank() -> context.getString(
+                R.string.vpn_login_failed_with_code,
+                errorCodeMessage(errorCode, message),
+                errorCode,
+                message ?: "",
+            )
             else -> context.getString(R.string.vpn_login_failed_http, httpCode, xml.take(120).replace('\n', ' '))
         }
         return LoginResult(
@@ -328,13 +338,22 @@ class VpnLoginClient(
         fun xmlTag(xml: String, tag: String): String? =
             Regex("<$tag>(.*?)</$tag>", RegexOption.DOT_MATCHES_ALL).find(xml)?.groupValues?.get(1)?.trim()
 
-        fun errorCodeMessage(code: String): String = when (code) {
-            "20026" -> AppStrings.get(R.string.vpn_err_session_timeout)
-            "20049" -> AppStrings.get(R.string.vpn_err_missing_params)
-            "20023" -> AppStrings.get(R.string.vpn_err_bad_credentials)
-            "20010" -> AppStrings.get(R.string.vpn_err_bad_captcha)
-            "20001" -> AppStrings.get(R.string.vpn_err_account_disabled)
-            else -> AppStrings.get(R.string.vpn_err_server)
+        fun errorCodeMessage(code: String, message: String? = null): String {
+            val msg = message.orEmpty()
+            return when {
+                code == "20026" -> AppStrings.get(R.string.vpn_err_session_timeout)
+                code == "20049" -> AppStrings.get(R.string.vpn_err_missing_params)
+                // 实测南师大门户：20023 的 Message 为 CAPTCHA incorrect（验证码错误）。
+                code == "20023" -> AppStrings.get(R.string.vpn_err_bad_captcha)
+                code == "20010" -> AppStrings.get(R.string.vpn_err_bad_credentials)
+                code == "20001" -> AppStrings.get(R.string.vpn_err_account_disabled)
+                msg.contains("captcha", true) || msg.contains("验证码") ->
+                    AppStrings.get(R.string.vpn_err_bad_captcha)
+                msg.contains("password", true) || msg.contains("user", true) ||
+                    msg.contains("密码") || msg.contains("用户名") ->
+                    AppStrings.get(R.string.vpn_err_bad_credentials)
+                else -> AppStrings.get(R.string.vpn_err_server)
+            }
         }
     }
 }
