@@ -100,6 +100,9 @@
 
 ## 已完成（2026-12-29 第三轮修复）
 
+- [x] **配置 GitHub Actions 发布签名 Secrets**
+  - 在 GitHub 仓库写入 `RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`（使用本地 `release.keystore`，通过 API 加密写入，密钥不入库）；`release`（rc）包使用正式发布密钥签名（证书 SHA-256 `72:FD:D5:F2:E2:DB:D1:D1:92:D0:CB:1C:30:9E:BA:B4:EB:54:4F:F8:11:42:64:7F:5E:08:6B:77:9E:F0:50:0F`），`debug` 包保持 debug 签名。
+
 - [x] **校园 VPN tx 流 Broken pipe（补充修复）**
   - 现象补充：0.5.1 修复 DNS 死锁后，真机仍很快出现 `tx 流断开：SocketException: Broken pipe` 并重试超限。
   - 根因：日志抓到 Android tun 发出的前几个包是 IPv6 链路本地/MLD 包（`ver=6`，目的 `ff02::16`），以及 VPN 刚建立瞬间源地址仍是底层蜂窝网卡 `10.171.136.163` 的 IPv4 包；L3IP 网关只接受客户端隧道 IPv4 包，收到杂包后立即关闭 tx 连接，客户端下一次写包报 Broken pipe。用真实账号直接 TCP/TLS1.1 L3IP 测试时，仅发送合法 IPv4 包不会断开且能收到网关 SYN-ACK，对照确认。

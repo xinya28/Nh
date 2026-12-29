@@ -8,7 +8,7 @@
 - 包名 `io.github.xinya28.Nh`；`versionName 0.5.2` / `versionCode 8`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
 - 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
-- 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；校园 VPN 门户登录可用（保存密码/自动登录 + 证书指纹固定），L3IP 隧道修复为 32 字节 SessionId + TLS 1.1 RC4-SHA，并修复建 tun 后域名解析死锁导致的 tx 流重试失败（待真机端到端验证）；统一认证登录后校园卡会话改由应用级作用域自动建立；通知设置页的通知权限/类型与组件通知布局已实现，但课程与电费提醒目前只保存偏好、尚未实现推送；生物验证开启后通过系统生物识别/锁屏凭据门禁保护应用前台访问（冷启动与回到前台均验证，未通过时遮挡内容并防截屏）；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
+- 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；校园 VPN 门户登录可用（保存密码/自动登录 + 证书指纹固定），L3IP 隧道修复为 32 字节 SessionId + TLS 1.1 RC4-SHA，并修复建 tun 后域名解析死锁导致的 tx 流重试失败（待真机端到端验证）；统一认证登录后校园卡会话改由应用级作用域自动建立；通知设置页的通知权限/类型与组件通知布局已实现，但课程与电费提醒目前只保存偏好、尚未实现推送；生物验证开启后通过系统生物识别/锁屏凭据门禁保护应用前台访问（冷启动与回到前台均验证，未通过时遮挡内容并防截屏）；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（GitHub 仓库已配置 4 个 release 签名 Secrets，CI release 包使用正式发布密钥签名、debug 包保持 debug 签名；本地缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
 
 ## 2. 技术栈
 
@@ -43,7 +43,7 @@ am force-stop io.github.xinya28.Nh
 - aarch64 上 `build-tools/*/aapt2` 为 x86-64 ELF，AGP 会自动拉取 `linux_arm64` 版到缓存。
 - `miuix-blur` 声明 minSdk 33，Manifest 已用 `<uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur"/>` 放行。
 - **密钥注入**：`app/build.gradle.kts` 从根目录 `secrets.properties`（或同名环境变量）读取 `NNU_SIGN_SECRET`、`NNU_UWC_DES_KEY`、`NNU_UWC_MERCHANT_KEY` 生成 `BuildConfig`；`ApiPresets.kt`、`UwcClient.kt` 仅引用 `BuildConfig`。缺失时对应预设为空，电费/用水码不可用。`secrets.properties`、`local.properties`、`toolchain.env`、`*NOTES.md` 均不入库。
-- **发布签名**：优先读取根目录 `keystore.properties`（`storeFile` / `storePassword` / `keyAlias` / `keyPassword`，模板见 `keystore.properties.example`），否则读取 `NH_RELEASE_STORE_FILE` / `NH_RELEASE_STORE_PASSWORD` / `NH_RELEASE_KEY_ALIAS` / `NH_RELEASE_KEY_PASSWORD` 环境变量；四项齐全且密钥库存在时启用 release 签名，否则回退 debug 签名并输出提示。CI 通过 Secrets（`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）注入，未配置时回退 debug。`keystore.properties`、`*.keystore`、`*.jks` 不入库。
+- **发布签名**：优先读取根目录 `keystore.properties`（`storeFile` / `storePassword` / `keyAlias` / `keyPassword`，模板见 `keystore.properties.example`），否则读取 `NH_RELEASE_STORE_FILE` / `NH_RELEASE_STORE_PASSWORD` / `NH_RELEASE_KEY_ALIAS` / `NH_RELEASE_KEY_PASSWORD` 环境变量；四项齐全且密钥库存在时启用 release 签名，否则回退 debug 签名并输出提示。CI 通过 Secrets（`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）注入，GitHub 仓库已配置（release 包使用发布密钥签名，证书 SHA-256 见 BUILD.md；debug 包保持 debug 签名，由 CI runner 自动生成 debug keystore），未配置时回退 debug。`keystore.properties`、`*.keystore`、`*.jks` 不入库。
 - 首次构建约 3 分钟，增量约 20–30 秒；建议 `--no-daemon`。
 
 ## 4. 代码地图

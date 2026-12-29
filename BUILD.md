@@ -50,6 +50,8 @@ keyPassword=<密钥库密码>
 
 GitHub Actions 发布构建通过 4 个 Secrets 注入：`RELEASE_KEYSTORE_BASE64`（keystore 的 base64 编码）、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`；`RELEASE_KEYSTORE_BASE64` 为空时跳过并回退 debug 签名。
 
+当前 GitHub 仓库已配置上述 4 个 Secrets：release（rc）包由正式发布密钥签名（证书 SHA-256：`72:FD:D5:F2:E2:DB:D1:D1:92:D0:CB:1C:30:9E:BA:B4:EB:54:4F:F8:11:42:64:7F:5E:08:6B:77:9E:F0:50:0F`）；debug 包保持 debug 签名（CI 每次构建由 runner 自动生成 debug keystore，仅用于测试，不保证跨版本覆盖安装）。
+
 `keystore.properties`、`*.keystore`、`*.jks` 均不入库，请自行妥善备份密钥库与密码。
 
 ## 发布规范
