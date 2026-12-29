@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.1.0)'
+        description: 'Release tag (e.g. v0.4.0)'
         required: true
-        default: 'v1.1.0'
+        default: 'v0.4.0'
       prerelease:
         description: 'Publish as prerelease (auto true on non-main branch)'
         required: false
@@ -29,6 +29,18 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Resolve build mode
+        id: mode
+        run: |
+          IS_PRERELEASE=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.prerelease }}" = "true" ] || [ "${GITHUB_REF_NAME}" != "main" ]; then
+              IS_PRERELEASE=true
+            fi
+          fi
+          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRERELEASE"
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -45,11 +57,26 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-37.2" "build-tools;37.0.0" "platform-tools"
 
-      - name: Use official Gradle distribution
+      - name: Configure release signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          sed -i 's#^distributionUrl=.*#distributionUrl=https\:\/\/services.gradle.org\/distributions\/gradle-9.9.4-bin.zip#' gradle/wrapper/gradle-wrapper.properties
-          grep distributionUrl gradle/wrapper/gradle-wrapper.properties
-          chmod +x gradlew
+          set -euo pipefail
+          if [ -z "${RELEASE_KEYSTORE_BASE64:-}" ]; then
+            echo "未配置 RELEASE_KEYSTORE_BASE64，release 构建将回退 debug 签名"
+            exit 0
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > release.keystore
+          {
+            echo "storeFile=release.keystore"
+            echo "storePassword=$RELEASE_KEYSTORE_PASSWORD"
+            echo "keyAlias=$RELEASE_KEY_ALIAS"
+            echo "keyPassword=$RELEASE_KEY_PASSWORD"
+          } > keystore.properties
+          chmod 600 release.keystore keystore.properties
 
       - name: Build release APK
         env:
@@ -59,6 +86,7 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Build debug APK
+        if: steps.mode.outputs.is_prerelease == 'true'
         run: ./gradlew --no-daemon :app:assembleDebug
 
       - name: Collect APKs and generate release notes
@@ -66,8 +94,9 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
-          if [ -z "$VERSION" ]; then
-            echo "Failed to read versionName from app/build.gradle.kts" >&2
+          VERSION_CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts | head -1)
+          if [ -z "$VERSION" ] || [ -z "$VERSION_CODE" ]; then
+            echo "Failed to read versionName/versionCode from app/build.gradle.kts" >&2
             exit 1
           fi
           BASE_TAG="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
@@ -76,14 +105,10 @@ jobs:
             exit 1
           fi
           SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          IS_PRERELEASE="${{ steps.mode.outputs.is_prerelease }}"
 
-          # 不稳定开发分支或手动勾选 prerelease 时发布 prerelease
-          IS_PRERELEASE=false
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ "${{ inputs.prerelease }}" = "true" ] || [ "${GITHUB_REF_NAME}" != "main" ]; then
-              IS_PRERELEASE=true
-            fi
-          fi
+          # 发布标题统一为「版本号-versionCode」
+          RELEASE_NAME="${VERSION}-${VERSION_CODE}"
 
           if [ "$IS_PRERELEASE" = "true" ]; then
             # 非 main 分支附加分支名，避免不同分支 prerelease tag 冲突
@@ -94,23 +119,28 @@ jobs:
               TAG="${BASE_TAG}-pre"
             fi
             RELEASE_KIND="prerelease"
-            RELEASE_NAME="NNU Helper ${TAG}"
+            RELEASE_APK="Nh_android_arm64_${VERSION_CODE}_release.apk"
+            DEBUG_APK="Nh_android_arm64_${VERSION_CODE}_debug.apk"
           else
             TAG="$BASE_TAG"
             RELEASE_KIND="formal"
-            RELEASE_NAME="NNU Helper ${TAG}"
+            RELEASE_APK="Nh_android_arm64_${VERSION_CODE}.apk"
+            DEBUG_APK=""
           fi
-
-          RELEASE_APK="Nh-${VERSION}-${SHORT_SHA}-release.apk"
-          DEBUG_APK="Nh-${VERSION}-${SHORT_SHA}-debug.apk"
 
           rm -rf dist
           mkdir -p dist/apk
           cp app/build/outputs/apk/release/app-release.apk "dist/apk/${RELEASE_APK}"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/apk/${DEBUG_APK}"
+          APKS=("dist/apk/${RELEASE_APK}")
+          FILES="dist/apk/${RELEASE_APK}"
+          if [ "$RELEASE_KIND" = "prerelease" ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/apk/${DEBUG_APK}"
+            APKS+=("dist/apk/${DEBUG_APK}")
+            FILES="${FILES}"$'\n'"dist/apk/${DEBUG_APK}"
+          fi
 
-          bash .github/scripts/release-notes.sh "$RELEASE_KIND" "$TAG" "$VERSION" "$SHORT_SHA" \
-            dist/release-notes.md "dist/apk/${RELEASE_APK}" "dist/apk/${DEBUG_APK}"
+          bash .github/scripts/release-notes.sh "$RELEASE_KIND" "$TAG" "$VERSION" "$VERSION_CODE" "$SHORT_SHA" \
+            dist/release-notes.md "${APKS[@]}"
 
           {
             echo "tag=$TAG"
@@ -118,21 +148,36 @@ jobs:
             echo "release_name=$RELEASE_NAME"
             echo "is_prerelease=$IS_PRERELEASE"
             echo "version=$VERSION"
+            echo "version_code=$VERSION_CODE"
             echo "short_sha=$SHORT_SHA"
             echo "release_apk=$RELEASE_APK"
             echo "debug_apk=$DEBUG_APK"
+            echo "files<<EOF"
+            echo "$FILES"
+            echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
           ls -lR dist
+
+      - name: Replace existing prerelease for same tag
+        # 预发布每次只保留本次构建的 release+debug 两个 APK：同一 tag 已有 prerelease 时先删除旧 release 与旧 tag，
+        # 避免每次 dev 构建都把新 APK 追加进同一个 release 里越堆越多。
+        if: steps.prepare.outputs.is_prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.prepare.outputs.tag }}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release delete "$TAG" --repo "${{ github.repository }}" --yes --cleanup-tag
+          fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: ${{ steps.prepare.outputs.release_name }}
           body_path: dist/release-notes.md
-          files: |
-            dist/apk/${{ steps.prepare.outputs.release_apk }}
-            dist/apk/${{ steps.prepare.outputs.debug_apk }}
+          files: ${{ steps.prepare.outputs.files }}
           prerelease: ${{ steps.prepare.outputs.is_prerelease }}
           fail_on_unmatched_files: true
