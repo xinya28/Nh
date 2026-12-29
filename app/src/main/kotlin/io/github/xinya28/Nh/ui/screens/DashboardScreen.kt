@@ -119,19 +119,27 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import io.github.xinya28.Nh.ui.util.milletMiuixBlurEffect
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 
 /** 首页自动刷新：定时检查各数据源是否过期（校园卡 10 分钟内不重复请求；电费 6 小时；课表 12 小时）。 */
 private const val HOME_REFRESH_INTERVAL_MS = 60_000L
 private const val CARD_AUTO_REFRESH_MAX_AGE_MS = 10 * 60_000L
 
-/** 首页右滑显示校园码：松手触发的有效右滑距离阈值（已按阻尼系数折算后的距离）。 */
-private val HOME_SWIPE_QR_THRESHOLD = 110.dp
+/** 首页右滑显示校园码：松手触发的有效右滑距离阈值（按橡皮筋阻尼折算后的距离）。 */
+private val HOME_SWIPE_QR_THRESHOLD = 72.dp
 
-/** 右滑距离阻尼系数：手指实际右滑距离折算为预览卡片拉出距离的比例。 */
-private const val HOME_SWIPE_DAMPING = 0.6f
+/** 右滑预览的最大拉出距离上限：阻尼曲线渐近于此值，避免拖出屏幕过远。 */
+private val HOME_SWIPE_QR_MAX = 184.dp
 
-/** 右滑预览的最大拉出距离上限，避免拖出屏幕过远。 */
-private val HOME_SWIPE_QR_MAX = 220.dp
+/**
+ * 橡皮筋阻尼：起步阶段 1:1 跟手，越往后阻力越大并渐近 [max]（类似 iOS 越界回弹），
+ * 避免固定比例阻尼造成的「拖不动 / 发涩」感。
+ */
+private fun rubberBandSwipe(distance: Float, max: Float): Float {
+    if (distance <= 0f || max <= 0f) return 0f
+    return max * distance / (max + distance)
+}
 
 /** 右滑预览出现时刷新二维码的节流间隔（与校园码页 10s 节流一致，避免反复滑动重复请求）。 */
 private const val HOME_SWIPE_QR_REFRESH_THROTTLE_MS = 10_000L
@@ -582,12 +590,12 @@ fun DashboardScreen(
     val openAbout: () -> Unit = remember { { latestOpenAbout.value() } }
     val openWater: () -> Unit = remember { { latestOpenWater.value() } }
 
+    // 外层容器：预览层与弹层放在根 backdrop 录制范围之外，避免模糊采样自采样。
+    Box(modifier = Modifier.fillMaxSize().background(surfaceColor)) {
     ActiveBackdropHost(
         backdrop = rootBackdrop,
         activeState = screenActiveState,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(surfaceColor),
+        modifier = Modifier.fillMaxSize(),
     ) {
         // 前景层：承载右滑手势识别；命中水平右滑后消费事件，阻止外层 HorizontalPager 抢走手势。
         Box(
@@ -638,8 +646,7 @@ fun DashboardScreen(
                             }
                             if (started) {
                                 change.consume()
-                                val damped = ((dx - touchSlop).coerceAtLeast(0f) * HOME_SWIPE_DAMPING)
-                                    .coerceAtMost(maxSwipe)
+                                val damped = rubberBandSwipe((dx - touchSlop).coerceAtLeast(0f), maxSwipe)
                                 swipePxState.floatValue = damped
                                 val armed = damped >= threshold
                                 if (armed != swipeArmedState.value) swipeArmedState.value = armed
@@ -819,6 +826,7 @@ fun DashboardScreen(
         }
         }
         }
+    }
 
         // 右滑预览：随拖动进度从左侧拉出的校园码卡片（不拦截触摸事件）
         HomeSwipeQrPreview(
@@ -828,6 +836,7 @@ fun DashboardScreen(
             cardConfigured = cardConfigured,
             cardController = cardController,
             thresholdPx = swipeThresholdPx,
+            backdrop = rootBackdrop,
             onRefresh = { scope.launch { cardController.refreshQr(force = true) } },
         )
 
@@ -848,7 +857,7 @@ fun DashboardScreen(
             )
         }
     }
-}
+    }
 
 /**
  * 首页右滑过程中的校园码预览层：
@@ -865,6 +874,7 @@ private fun HomeSwipeQrPreview(
     cardConfigured: Boolean,
     cardController: CardController,
     thresholdPx: Float,
+    backdrop: LayerBackdrop?,
     onRefresh: () -> Unit,
 ) {
     if (!visibleState.value) return
@@ -878,6 +888,20 @@ private fun HomeSwipeQrPreview(
         armedState.value -> stringResource(R.string.home_qr_pull_release_hint)
         else -> stringResource(R.string.home_qr_pull_hint)
     }
+    // 拉出卡片时背景逐渐模糊（跟随拖动进度渐显）；无 backdrop 或关闭模糊时退化为半透明遮罩。
+    val blurModifier = if (backdrop != null) {
+        Modifier.milletMiuixBlurEffect(backdrop = backdrop, enabled = true, blurRadius = 30f)
+    } else {
+        Modifier.background(scheme.surface.copy(alpha = 0.55f))
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                alpha = (swipePxState.value / thresholdPx).coerceIn(0f, 1f)
+            }
+            .then(blurModifier),
+    )
     Box(
         modifier = Modifier
             .fillMaxSize()
