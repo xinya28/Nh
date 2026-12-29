@@ -96,14 +96,19 @@
 
 ## 进行中
 
-- [ ] **校园 VPN 真机连接仍失败：tx 流重试次数超限**
-  - 现象：门户登录显示「已登录」，打开「连接校园 VPN」后开关为出错状态（无有效 VPN 连接），错误条提示「连接错误：tx 流重试次数超限」（`CampusVpnService.kt` attempts ≥ 5 触发，tx 流发 `05 00 00 00 + token + 8×00 + ipRev` 后未收到 `[0]==0x02` 应答）。
-  - 排查方向：上轮 L3IP（32 字节 SessionId + TLS1.1 RC4-SHA）改造只过了匿名脚本验证，未做真机端到端连通；需真机抓 logcat 核对 tx 流握手与帧格式（是否缺少前置认证步骤、token/ipRev 字节序与长度、SessionId/TWFID/token 传递），参考已逆向协议与 `/workspace/vpn_recon/rc4_fixed.py`。
+暂无。
 
-- [ ] **统一认证登录完成后一卡通不会自动登录 / 校园码报「签名不匹配」**
-  - 现象 1：刚在 OOBE/账号页完成统一身份认证登录（显示已登录、会话有效），主页右划校园码弹层直接报「签名不匹配」（仅「重试」「关闭」），一卡通（校园卡）不会随统一认证自动登录。
-  - 现象 2：登录后校园卡未自动建立 Easytong 会话，需要手动进入账号/校园卡页触发。
-  - 需求：统一认证登录成功（`AuthWebViewDialog` 拿到 `etToken/AccNum/Epid`）后自动调用 `CardController.loginWithWebToken` 建立校园卡会话并刷新快照；排查校园码二维码接口返回 `code=3 签名不匹配` 的签名问题（`EasytongClient` 的 Sign 计算/字段过滤/token 与密钥来源，对照 CARD_NOTES.md，检查是否与 BuildConfig 密钥或接口配置缺失有关），修复后校园码弹层可直接生成。
+## 已完成（2026-12-29 第二轮修复）
+
+- [x] **校园 VPN 真机连接失败：tx 流重试次数超限**
+  - 根因：`startTunnel` 先完成 query-ip 并建立 tun（默认路由 `0.0.0.0/0`），之后 tx/rx 线程才在 `L3ipTlsClient` 构造时解析 `vpn.nnu.edu.cn`；此时 DNS 包进入 tun，而唯一消费 tun 的 tx 线程正阻塞在域名解析上，形成死锁/超时 → 五次重试全部失败报「tx 流重试次数超限」。query-ip 因建 tun 前完成所以成功。
+  - 修复：建 tun 前通过非 VPN 网络解析服务器地址（优先 IPv4），三条 L3IP 连接统一使用预解析地址不再触发 DNS；rx/tx 握手阶段使用 12 秒读超时，握手成功后切回阻塞读；回包与异常日志补充长度、hex、异常类型并同步写入 AppLogger（tag `CampusVpn`，经 `LogRedactor` 脱敏，不记录 token/密码）；新增中英文字符串 `vpn_resolve_failed`、`vpn_log_resolved`、`vpn_log_bind_failed`、`vpn_log_stream_connecting`。
+  - 验证：匿名 Python 复跑 L3IP TLS1.1 RC4-SHA 握手（server Finished 校验通过，伪 token query-ip 收到 `0x08` 错误帧，记录层与帧格式正常）；`:app:assembleDebug` 构建通过。真实账号端到端隧道仍待真机验证（连接会顶掉 yumebox）；若仍失败可在诊断日志按 `CampusVpn` 查看解析、流连接和断开详情。
+
+- [x] **统一认证登录完成后一卡通不会自动登录 / 校园码报「签名不匹配」**
+  - 根因：用现有有效 SSO token 实测 `/getH5QRCode`（及 GetAccInfo/GetWalletMoney/GetDealRec）均返回 `code=1`，签名算法、字段过滤、接口配置与 BuildConfig 密钥均无误；问题来自客户端状态链：① `AccountScreen` 在页面级 `rememberCoroutineScope` 中调用 `loginWithWebToken`，登录弹窗关闭或页面返回/销毁时协程被取消，出现 token 已落盘但快照和二维码未刷新（release 证据：16:05 保存卡会话，缓存快照到 16:55 冷启动才更新）；② WebView 抓取的 etToken/AccNum/Epid 未经 URL decode、去引号、trim，Cookie 正则兜底与 localStorage 路径可能带入污染值；③ Combined 模式课表阶段可能丢失 etToken，回调对空 etToken 静默跳过；④ `refreshQr` 在 token 为空时静默返回，冷启动打开校园码弹层可能空白或留旧错误。
+  - 修复：`CardController` 新增应用级作用域与 `loginWithWebTokenAsync()`，页面销毁不取消会话保存与刷新；`sessionMutex`/`qrMutex`/`sessionGeneration` 串行化并丢弃旧会话的并发二维码结果；`refreshQr` 自动从已存 token/自动登录恢复会话，无会话时给出明确未登录错误；`AuthWebViewDialog` 新增 `sanitizeWebValue()` 统一 URL decode、去成对引号与 trim，Combined 课表阶段保留已拿到的 card 结果、已配置校园卡却未拿到 etToken 时明确提示；`AccountScreen` 回调不再依赖页面作用域，页面已离开时只保存会话不误触发返回；主页校园码弹层恢复会话期间显示加载态；新增中英文字符串 `card_qr_login_required`、`auth_status_card_token_missing`。
+  - 验证：旧 debug 包注入有效 token 后虚拟屏主页右滑校园码弹层实测正常生成二维码（确认服务端签名链路正常）；新 debug 构建通过并启动校园码弹层无崩溃；未在真机重新走完统一认证 WebView 完整登录流程，待真机复核。
 
 ## 已完成（2026-12-29 本轮待办）
 

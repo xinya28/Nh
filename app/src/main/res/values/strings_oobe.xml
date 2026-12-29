@@ -108,6 +108,7 @@
     <string name="auth_status_card_logging_in">已获取校园卡会话，正在登录…</string>
     <string name="auth_status_schedule_session_ok">已获取课表登录会话</string>
     <string name="auth_status_schedule_session_ok_dots">已获取课表登录会话…</string>
+    <string name="auth_status_card_token_missing">未获取到校园卡会话，请返回重试</string>
     <string name="auth_title_unified">统一身份认证</string>
     <string name="auth_action_close">关闭</string>
     <string name="auth_action_refresh">刷新</string>

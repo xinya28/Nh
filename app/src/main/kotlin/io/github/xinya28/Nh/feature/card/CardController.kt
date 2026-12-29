@@ -9,7 +9,11 @@ import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -78,6 +82,19 @@ class CardController(private val context: Context) {
     /** 防止 refresh/refreshQr 并发遇到会话过期时重复静默重登。 */
     private val reloginMutex = Mutex()
 
+    /** 串行化会话写入（统一认证 / 密码登录）与二维码请求，避免并发覆盖。 */
+    private val sessionMutex = Mutex()
+    private val qrMutex = Mutex()
+
+    /** 会话代次：每次切换/清空会话递增，用于丢弃并发请求返回的旧会话结果。 */
+    private var sessionGeneration = 0
+
+    /**
+     * 应用级作用域：统一认证回调写入 etToken 并刷新不随页面销毁/返回而取消。
+     * 页面协程被取消后，会话仍会完整保存并完成一次真实刷新。
+     */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     /** 接口配置可能刚变更：同步配置状态（由页面在配置变化时调用）。 */
     fun refreshConfig() {
         val now = ApiConfigStore.isFeatureConfigured(context, ApiFeature.CARD)
@@ -125,6 +142,7 @@ class CardController(private val context: Context) {
         val savedPwd = saved[2]
         val savedStudent = saved[3].orEmpty()
         if (savedToken.isNotBlank() && savedAcc.isNotBlank()) {
+            if (token != savedToken || accNum != savedAcc) sessionGeneration++
             token = savedToken
             accNum = savedAcc
             epid = store.epid()
@@ -218,6 +236,7 @@ class CardController(private val context: Context) {
             isScp = sys.isScp,
             sysParams = sys,
         )
+        sessionGeneration++
         token = result.token
         accNum = result.accNum
         epid = result.epid
@@ -250,8 +269,16 @@ class CardController(private val context: Context) {
     /**
      * 统一认证 WebView 完成后写入的 etToken 会话。
      * 不保存查询密码（若之前已保存密码则保持不变），仅持久化 etToken/AccNum/EPID。
+     * 由应用级作用域调用（[loginWithWebTokenAsync]）时，页面销毁也不会中断保存与刷新。
      */
     suspend fun loginWithWebToken(etToken: String, accNumRaw: String, epidRaw: String?) {
+        // 串行化多次统一认证回调，避免旧会话刷新覆盖新 token。
+        sessionMutex.withLock {
+            loginWithWebTokenLocked(etToken, accNumRaw, epidRaw)
+        }
+    }
+
+    private suspend fun loginWithWebTokenLocked(etToken: String, accNumRaw: String, epidRaw: String?) {
         // 不因已有 loading/refreshing 直接返回：统一认证刚完成时必须用新 token 建会话并强制刷新。
         state = state.copy(loading = true, refreshing = false, error = null, notice = null)
         started = true
@@ -260,18 +287,24 @@ class CardController(private val context: Context) {
             if (newToken.isBlank()) {
                 throw EasytongException.LoginFailed(AppStrings.get(R.string.card_no_session_obtained))
             }
+            val disk = withContext(Dispatchers.IO) {
+                Triple(
+                    runCatching { store.cachedAccNum() }.getOrDefault(""),
+                    runCatching { store.epid() }.getOrNull(),
+                    runCatching { store.studentId() }.getOrDefault(""),
+                )
+            }
             token = newToken
             // accNum 回退链：回调参数 → 当前状态 → 明文缓存账号 → 学号。
-            val cachedAcc = runCatching { store.cachedAccNum() }.getOrDefault("")
             val fallbackAcc = state.accNum.trim()
-                .ifBlank { cachedAcc.trim() }
+                .ifBlank { disk.first.trim() }
                 .ifBlank { state.studentId.trim() }
             accNum = accNumRaw.trim().ifBlank { fallbackAcc }
-            epid = epidRaw?.trim()?.takeIf { it.isNotBlank() }
-                ?: runCatching { store.epid() }.getOrNull()
-            val sid = state.studentId.ifBlank { accNum.ifBlank { store.studentId() } }
+            epid = epidRaw?.trim()?.takeIf { it.isNotBlank() } ?: disk.second
+            val sid = state.studentId.ifBlank { accNum.ifBlank { disk.third } }
             if (accNum.isBlank()) accNum = sid
-            store.saveSession(sid, null, token, epid, accNum)
+            sessionGeneration++
+            withContext(Dispatchers.IO) { store.saveSession(sid, null, token, epid, accNum) }
             // 新会话切换账号：清掉旧快照与二维码，等待下方刷新写入新数据。
             runCatching { store.clearCacheSnapshot() }
             qrState = CardQrState()
@@ -292,6 +325,20 @@ class CardController(private val context: Context) {
         } catch (e: Exception) {
             state = state.copy(loading = false, refreshing = false, error = friendlyError(e))
         }
+    }
+
+    /**
+     * 在控制器应用级作用域内执行统一认证会话写入与刷新，调用方页面/作用域销毁不会取消。
+     * [onFinished] 在主线程回调最终状态，仅在调用页面仍存活时用于更新提示。
+     */
+    fun loginWithWebTokenAsync(
+        etToken: String,
+        accNumRaw: String,
+        epidRaw: String?,
+        onFinished: ((CardUiState) -> Unit)? = null,
+    ): Job = appScope.launch {
+        loginWithWebToken(etToken, accNumRaw, epidRaw)
+        onFinished?.invoke(state)
     }
 
     suspend fun refresh(silent: Boolean = false, force: Boolean = false) {
@@ -360,9 +407,46 @@ class CardController(private val context: Context) {
         }
     }
 
+    /** 二维码入口先确保内存会话可用：空白时尝试从已存凭据恢复，失败返回 false。 */
+    private suspend fun ensureSessionForQr(): Boolean {
+        refreshConfig()
+        if (state.loggedIn && token.isNotBlank() && accNum.isNotBlank()) return true
+        val saved = withContext(Dispatchers.IO) {
+            arrayOf(store.token(), store.accNum(), store.epid(), store.studentId())
+        }
+        val savedToken = saved[0].orEmpty()
+        val savedAcc = saved[1].orEmpty()
+        if (savedToken.isNotBlank() && savedAcc.isNotBlank()) {
+            if (token != savedToken || accNum != savedAcc) sessionGeneration++
+            token = savedToken
+            accNum = savedAcc
+            epid = saved[2]
+            started = true
+            state = state.copy(
+                loggedIn = true,
+                accNum = accNum,
+                studentId = state.studentId.ifBlank { saved[3].orEmpty() },
+            )
+            return true
+        }
+        // 还没有 token 但保存了查询密码：尝试走一次自动登录恢复会话。
+        if (!started && state.configured) {
+            start()
+            if (state.loggedIn && token.isNotBlank() && accNum.isNotBlank()) return true
+        }
+        return state.loggedIn && token.isNotBlank() && accNum.isNotBlank()
+    }
+
     /** 一卡通二维码刷新：获取新码；内容属于敏感信息，不写日志。 */
     suspend fun refreshQr(force: Boolean = false) {
-        if (!state.loggedIn || token.isBlank() || accNum.isBlank()) return
+        if (!state.configured) return
+        if (!ensureSessionForQr()) {
+            val message = AppStrings.get(R.string.card_qr_login_required)
+            if (qrState.error != message || qrState.loading || qrState.code != null) {
+                qrState = CardQrState(error = message)
+            }
+            return
+        }
         if (qrState.loading) return
         // 节流：已有有效二维码且 10 秒内刚刷新过时跳过（避免快速来回切 Tab 重复请求）；手动刷新可 force。
         val current = qrState
@@ -376,16 +460,49 @@ class CardController(private val context: Context) {
             qrState = qrState.copy(loading = true, error = null)
         }
         try {
-            val r = withSessionRetry { client.getH5QrCode(accNum, token) }
-            val prev = qrState
-            val now = System.currentTimeMillis()
-            if (prev.code == r.code && prev.error == null && !prev.loading) return
-            qrState = prev.copy(
-                code = r.code,
-                loading = false,
-                error = null,
-                updatedMs = now,
-            )
+            var attempts = 0
+            while (true) {
+                val usedToken = token
+                val usedAcc = accNum
+                val generation = sessionGeneration
+                if (usedToken.isBlank() || usedAcc.isBlank()) {
+                    qrState = CardQrState(error = AppStrings.get(R.string.card_qr_login_required))
+                    return
+                }
+                val r = try {
+                    qrMutex.withLock {
+                        withSessionRetry { client.getH5QrCode(accNum, token) }
+                    }
+                } catch (e: EasytongException.SessionExpired) {
+                    // 并发登录已切换会话（或已静默重登）时，基于新会话重试一次。
+                    if (attempts < 1 && sessionGeneration != generation &&
+                        token.isNotBlank() && accNum.isNotBlank()
+                    ) {
+                        attempts++
+                        continue
+                    }
+                    throw e
+                }
+                if (sessionGeneration != generation) {
+                    // 请求期间会话被替换：丢弃旧结果，改用新会话重试一次。
+                    if (attempts < 1 && token.isNotBlank() && accNum.isNotBlank()) {
+                        attempts++
+                        continue
+                    }
+                    if (qrState.loading) qrState = qrState.copy(loading = false)
+                    return
+                }
+                val prev = qrState
+                val now = System.currentTimeMillis()
+                if (prev.code == r.code && prev.error == null && !prev.loading) return
+                qrState = prev.copy(
+                    code = r.code,
+                    loading = false,
+                    error = null,
+                    updatedMs = now,
+                )
+                return
+            }
         } catch (e: CancellationException) {
             if (qrState.loading) qrState = qrState.copy(loading = false)
             throw e
@@ -442,6 +559,7 @@ class CardController(private val context: Context) {
 
     private fun expireSession(message: String) {
         clearSessionOnly()
+        sessionGeneration++
         qrState = CardQrState()
         CardQrBitmapCache.clear()
         state = state.copy(
@@ -461,6 +579,7 @@ class CardController(private val context: Context) {
 
     fun logout() {
         store.logout()
+        sessionGeneration++
         token = ""
         epid = null
         accNum = ""

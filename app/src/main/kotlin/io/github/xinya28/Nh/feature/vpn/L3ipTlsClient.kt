@@ -8,6 +8,7 @@ import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 import java.math.BigInteger
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.KeyFactory
@@ -59,6 +60,12 @@ class L3ipTlsClient(
     useL3ipSessionId: Boolean = true,
     /** 建 socket 后、connect 前回调（Android 里用于 VpnService.protect / Network.bindSocket 防止回环）。 */
     preConnect: ((Socket) -> Unit)? = null,
+    /**
+     * 预先在非 VPN 网络（或 VPN 建立前）解析好的服务器地址。
+     * 校园 VPN 建立 tun（默认路由 0.0.0.0/0）后再调用 InetAddress.getByName 会走 tun 内的 DNS，
+     * 而 tx 流尚未把 tun 数据送出去，导致 DNS 死锁/超时；因此由调用方提前解析并传入。
+     */
+    resolvedAddress: InetAddress? = null,
 ) : AutoCloseable {
 
     val host: String = host
@@ -95,7 +102,8 @@ class L3ipTlsClient(
         socket.soTimeout = readTimeoutMs
         socket.tcpNoDelay = true
         preConnect?.invoke(socket)
-        socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
+        val address = resolvedAddress ?: InetAddress.getByName(host)
+        socket.connect(InetSocketAddress(address, port), connectTimeoutMs)
         input = socket.getInputStream()
         output = socket.getOutputStream()
 
@@ -495,6 +503,11 @@ class L3ipTlsClient(
             coff += clen
         }
         return certs
+    }
+
+    /** 调整后续读取超时（毫秒）；握手完成后 rx\/tx 流改为 0 表示阻塞等待。 */
+    fun setReadTimeout(timeoutMs: Int) {
+        socket.soTimeout = timeoutMs
     }
 
     /** 写入一条应用数据（L3IP 帧）记录。 */

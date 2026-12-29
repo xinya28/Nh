@@ -83,6 +83,10 @@
     <string name="vpn_query_ip_reply_too_short">query-ip response too short: %1$d</string>
     <string name="vpn_rx_handshake_bad_reply">Invalid rx handshake response: %1$s</string>
     <string name="vpn_tx_handshake_bad_reply">Invalid tx handshake response: %1$s</string>
+    <string name="vpn_resolve_failed">Failed to resolve server address (%1$s): %2$s</string>
+    <string name="vpn_log_resolved">Resolved %1$s to %2$s</string>
+    <string name="vpn_log_bind_failed">Failed to bind direct network: %1$s</string>
+    <string name="vpn_log_stream_connecting">%1$s stream connect attempt %2$d…</string>
     <string name="vpn_establish_null">VpnService.Builder.establish() returned null (permission not granted or another VPN is active)</string>
 
     <!-- L3ipTlsClient -->

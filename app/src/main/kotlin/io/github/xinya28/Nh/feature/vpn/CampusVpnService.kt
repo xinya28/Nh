@@ -13,6 +13,7 @@ import android.os.ParcelFileDescriptor
 import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.MainActivity
 import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.net.DirectNetwork
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.update
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.Socket
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,9 +38,19 @@ object VpnRuntime {
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs
 
-    fun log(msg: String) {
+    private fun append(msg: String) {
         val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         _logs.update { (it + "[$ts] $msg").takeLast(200) }
+    }
+
+    fun log(msg: String) {
+        append(msg)
+        AppLogger.i("CampusVpn", msg)
+    }
+
+    fun error(msg: String) {
+        append(msg)
+        AppLogger.e("CampusVpn", msg)
     }
 
     fun reset() {
@@ -130,19 +143,55 @@ class CampusVpnService : VpnService() {
             }
     }
 
-    private fun makePreConnect(): (Socket) -> Unit {
-        val net = underlyingNetwork()
+    private fun makePreConnect(net: android.net.Network? = underlyingNetwork()): (Socket) -> Unit {
         return { socket ->
-            runCatching { protect(socket) }.onFailure { VpnRuntime.log(getString(R.string.vpn_log_protect_failed, it.message)) }
-            if (net != null) runCatching { net.bindSocket(socket) }
+            runCatching { protect(socket) }.onFailure {
+                VpnRuntime.log(getString(R.string.vpn_log_protect_failed, errDetail(it)))
+            }
+            if (net != null) runCatching { net.bindSocket(socket) }.onFailure {
+                VpnRuntime.log(getString(R.string.vpn_log_bind_failed, errDetail(it)))
+            }
         }
+    }
+
+    private fun errDetail(e: Throwable): String = "${e.javaClass.simpleName}: ${e.message ?: ""}"
+
+    private fun replyHex(reply: ByteArray): String =
+        "len=${reply.size} " + reply.take(16).joinToString("") { "%02x".format(it) }
+
+    /**
+     * 在 VPN 建立前通过非 VPN 网络解析服务器地址（优先 IPv4）。
+     * 不能在 tun 建立后再解析：默认路由 0.0.0.0/0 会把 DNS 包送进 tun，而 tx 流此时尚未建立，形成死锁。
+     */
+    private fun resolveServerAddress(host: String): InetAddress {
+        val net = underlyingNetwork()
+        if (net != null) {
+            val viaNet = runCatching { net.getAllByName(host).toList() }.getOrNull()
+            val picked = viaNet?.firstOrNull { it is Inet4Address } ?: viaNet?.firstOrNull()
+            if (picked != null) return picked
+        }
+        val addrs = try {
+            InetAddress.getAllByName(host)
+        } catch (e: Exception) {
+            throw IOException(getString(R.string.vpn_resolve_failed, host, errDetail(e)), e)
+        }
+        return addrs.firstOrNull { it is Inet4Address } ?: addrs.firstOrNull()
+            ?: throw IOException(getString(R.string.vpn_resolve_failed, host, "no address"))
     }
 
     private fun startTunnel(host: String, port: Int, token: ByteArray, mtu: Int, dns: String, routeAll: Boolean) {
         try {
+            val serverAddr = resolveServerAddress(host)
+            VpnRuntime.log(getString(R.string.vpn_log_resolved, host, serverAddr.hostAddress ?: "?"))
             VpnRuntime.log(getString(R.string.vpn_log_connecting_query_ip, host, port))
             val pre = makePreConnect()
-            val q = L3ipTlsClient(host, port, connectTimeoutMs = 10000, readTimeoutMs = 12000, preConnect = pre)
+            val q = L3ipTlsClient(
+                host, port,
+                connectTimeoutMs = 10000,
+                readTimeoutMs = HANDSHAKE_TIMEOUT_MS,
+                preConnect = pre,
+                resolvedAddress = serverAddr,
+            )
             queryTls = q
             val qMsg = ByteArray(64)
             token.copyInto(qMsg, 4)
@@ -150,7 +199,7 @@ class CampusVpnService : VpnService() {
             q.write(qMsg)
             val reply = q.read()
             if (reply.isEmpty() || reply[0].toInt() != 0x00) {
-                throw IOException(getString(R.string.vpn_query_ip_bad_reply, reply.take(16).joinToString("") { "%02x".format(it) }))
+                throw IOException(getString(R.string.vpn_query_ip_bad_reply, replyHex(reply)))
             }
             if (reply.size < 8) throw IOException(getString(R.string.vpn_query_ip_reply_too_short, reply.size))
             val ip = reply.copyOfRange(4, 8)
@@ -190,10 +239,10 @@ class CampusVpnService : VpnService() {
             val tunIn = FileInputStream(pfd.fileDescriptor)
             val tunOut = FileOutputStream(pfd.fileDescriptor)
 
-            Thread({ txLoop(host, port, token, ipRev, tunIn) }, "campus-vpn-tx").start()
-            Thread({ rxLoop(host, port, token, ipRev, tunOut) }, "campus-vpn-rx").start()
+            Thread({ txLoop(host, port, serverAddr, token, ipRev, tunIn) }, "campus-vpn-tx").start()
+            Thread({ rxLoop(host, port, serverAddr, token, ipRev, tunOut) }, "campus-vpn-rx").start()
         } catch (e: Exception) {
-            fail(getString(R.string.vpn_connect_failed, e.message ?: ""))
+            fail(getString(R.string.vpn_connect_failed, errDetail(e)))
         }
     }
 
@@ -205,18 +254,27 @@ class CampusVpnService : VpnService() {
         return m
     }
 
-    private fun rxLoop(host: String, port: Int, token: ByteArray, ipRev: ByteArray, tunOut: FileOutputStream) {
+    private fun rxLoop(host: String, port: Int, address: InetAddress, token: ByteArray, ipRev: ByteArray, tunOut: FileOutputStream) {
         var attempts = 0
         while (running && attempts < 5) {
             try {
+                VpnRuntime.log(getString(R.string.vpn_log_stream_connecting, "rx", attempts + 1))
                 val pre = makePreConnect()
-                val tls = L3ipTlsClient(host, port, connectTimeoutMs = 10000, readTimeoutMs = 0, preConnect = pre)
+                val tls = L3ipTlsClient(
+                    host, port,
+                    connectTimeoutMs = 10000,
+                    readTimeoutMs = HANDSHAKE_TIMEOUT_MS,
+                    preConnect = pre,
+                    resolvedAddress = address,
+                )
                 rxTls = tls
                 tls.write(frame(0x06, token, ipRev))
                 val reply = tls.read()
                 if (reply.isEmpty() || reply[0].toInt() != 0x01) {
-                    throw IOException(getString(R.string.vpn_rx_handshake_bad_reply, reply.take(16).joinToString("") { "%02x".format(it) }))
+                    throw IOException(getString(R.string.vpn_rx_handshake_bad_reply, replyHex(reply)))
                 }
+                // 握手完成后的 rx 流改为阻塞等待服务器推送数据
+                tls.setReadTimeout(0)
                 VpnRuntime.log(getString(R.string.vpn_log_rx_up))
                 while (running) {
                     val packet = tls.read()
@@ -230,7 +288,7 @@ class CampusVpnService : VpnService() {
             } catch (e: Exception) {
                 if (!running) break
                 attempts++
-                VpnRuntime.log(getString(R.string.vpn_log_rx_closed, attempts, e.message))
+                VpnRuntime.log(getString(R.string.vpn_log_rx_closed, attempts, errDetail(e)))
                 runCatching { rxTls?.close() }
                 rxTls = null
                 if (attempts >= 5) fail(getString(R.string.vpn_rx_retry_limit))
@@ -239,18 +297,27 @@ class CampusVpnService : VpnService() {
         }
     }
 
-    private fun txLoop(host: String, port: Int, token: ByteArray, ipRev: ByteArray, tunIn: FileInputStream) {
+    private fun txLoop(host: String, port: Int, address: InetAddress, token: ByteArray, ipRev: ByteArray, tunIn: FileInputStream) {
         var attempts = 0
         while (running && attempts < 5) {
             try {
+                VpnRuntime.log(getString(R.string.vpn_log_stream_connecting, "tx", attempts + 1))
                 val pre = makePreConnect()
-                val tls = L3ipTlsClient(host, port, connectTimeoutMs = 10000, readTimeoutMs = 0, preConnect = pre)
+                val tls = L3ipTlsClient(
+                    host, port,
+                    connectTimeoutMs = 10000,
+                    readTimeoutMs = HANDSHAKE_TIMEOUT_MS,
+                    preConnect = pre,
+                    resolvedAddress = address,
+                )
                 txTls = tls
                 tls.write(frame(0x05, token, ipRev))
                 val reply = tls.read()
                 if (reply.isEmpty() || reply[0].toInt() != 0x02) {
-                    throw IOException(getString(R.string.vpn_tx_handshake_bad_reply, reply.take(16).joinToString("") { "%02x".format(it) }))
+                    throw IOException(getString(R.string.vpn_tx_handshake_bad_reply, replyHex(reply)))
                 }
+                // 握手完成后的 tx 流保持阻塞写
+                tls.setReadTimeout(0)
                 VpnRuntime.log(getString(R.string.vpn_log_tx_up))
                 val buf = ByteArray(32768)
                 while (running) {
@@ -260,7 +327,7 @@ class CampusVpnService : VpnService() {
             } catch (e: Exception) {
                 if (!running) break
                 attempts++
-                VpnRuntime.log(getString(R.string.vpn_log_tx_closed, attempts, e.message))
+                VpnRuntime.log(getString(R.string.vpn_log_tx_closed, attempts, errDetail(e)))
                 runCatching { txTls?.close() }
                 txTls = null
                 if (attempts >= 5) fail(getString(R.string.vpn_tx_retry_limit))
@@ -271,7 +338,7 @@ class CampusVpnService : VpnService() {
 
     private fun fail(message: String) {
         VpnRuntime.lastError.value = message
-        VpnRuntime.log(message)
+        VpnRuntime.error(message)
         VpnRuntime.phase.value = VpnPhase.ERROR
         stopTunnel(keepError = true)
     }
@@ -343,6 +410,7 @@ class CampusVpnService : VpnService() {
         const val EXTRA_ROUTE_ALL = "route_all"
         private const val NOTIF_CHANNEL = "campus_vpn"
         private const val NOTIF_ID = 0x5650
+        private const val HANDSHAKE_TIMEOUT_MS = 12000
 
         fun startIntent(
             context: Context,

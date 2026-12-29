@@ -160,6 +160,33 @@ private fun standardUserAgent(context: Context, configured: String): String {
 }
 
 private fun hostOf(url: String): String = runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
+
+/**
+ * 清洗从 Cookie / localStorage 抓到的 etToken、AccNum、Epid：
+ * 去掉首尾空白与成对引号（JSON 字符串或 Cookie 带引号场景），并尝试一次 URL decode。
+ * 保留字面 '+'（先用 %2B 占位，避免 decode 把 '+' 当空格）。
+ */
+private fun sanitizeWebValue(raw: String?): String {
+    var v = raw.orEmpty().trim()
+    if (v.equals("null", ignoreCase = true) || v.equals("undefined", ignoreCase = true)) return ""
+    fun stripQuotes(input: String): String {
+        var s = input.trim()
+        if (s.length >= 2 &&
+            ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'")))
+        ) {
+            s = s.substring(1, s.length - 1).trim()
+        }
+        return s
+    }
+    v = stripQuotes(v)
+    if (v.contains('%')) {
+        val decoded = runCatching {
+            java.net.URLDecoder.decode(v.replace("+", "%2B"), "UTF-8")
+        }.getOrNull()
+        if (decoded != null) v = stripQuotes(decoded)
+    }
+    return v
+}
 @Suppress("DEPRECATION")
 private fun applySecureWebSettings(webView: WebView, userAgent: String) {
     webView.settings.apply {
@@ -326,6 +353,7 @@ private fun UnifiedAuthWebViewDialogImpl(
     }
     var combinedCardResult by remember { mutableStateOf<AuthWebResult?>(null) }
     var combinedScheduleStartedAt by remember { mutableStateOf(0L) }
+    var cardTokenMissingShown by remember { mutableStateOf(false) }
     val scheduleHost = remember {
         hostOf(endpoints.scheduleServiceUrl).ifBlank { hostOf(initialUrl) }.lowercase().removePrefix("www.")
     }
@@ -349,7 +377,7 @@ private fun UnifiedAuthWebViewDialogImpl(
             }
             var c=document.cookie||'';
             var m=c.match(/(?:^|;\s*)etToken=([^;]*)/);
-            out.cookieToken=m?decodeURIComponent(m[1]):'';
+            try{out.cookieToken=m?decodeURIComponent(m[1]):'';}catch(e){out.cookieToken=m?m[1]:'';}
             try{
               var html=document.documentElement,body=document.body;
               var ch=html?getComputedStyle(html):null, cb=body?getComputedStyle(body):null;
@@ -385,17 +413,21 @@ private fun UnifiedAuthWebViewDialogImpl(
         val inBusiness = cardHosts.any { h -> h.isNotBlank() && (host == h || host.endsWith(".$h")) }
         if (!inBusiness) return null
         val cookie = cardCookie()
-        val cookieToken = Regex("(?:^|;\\s*)etToken=([^;]+)", RegexOption.IGNORE_CASE)
-            .find(cookie)?.groupValues?.getOrNull(1).orEmpty()
-        val cookieAcc = Regex("(?:^|;\\s*)AccNum=([^;]+)", RegexOption.IGNORE_CASE)
-            .find(cookie)?.groupValues?.getOrNull(1).orEmpty()
-        val finalToken = token.ifBlank { cookieToken }
-        val finalAcc = acc.ifBlank { cookieAcc }
+        val cookieToken = sanitizeWebValue(
+            Regex("(?:^|;\\s*)etToken=([^;]+)", RegexOption.IGNORE_CASE)
+                .find(cookie)?.groupValues?.getOrNull(1).orEmpty()
+        )
+        val cookieAcc = sanitizeWebValue(
+            Regex("(?:^|;\\s*)AccNum=([^;]+)", RegexOption.IGNORE_CASE)
+                .find(cookie)?.groupValues?.getOrNull(1).orEmpty()
+        )
+        val finalToken = sanitizeWebValue(token).ifBlank { cookieToken }
+        val finalAcc = sanitizeWebValue(acc).ifBlank { cookieAcc }
         if (finalToken.isBlank()) return null
         return AuthWebResult(
             etToken = finalToken,
             accNum = finalAcc,
-            epid = ep,
+            epid = sanitizeWebValue(ep),
             cookies = cookie,
         )
     }
@@ -423,6 +455,17 @@ private fun UnifiedAuthWebViewDialogImpl(
 
     fun completeCombined(card: AuthWebResult?, cookie: String) {
         if (completed) return
+        // 已配置校园卡但未拿到 etToken：绝不静默当成成功跳过校园卡登录。
+        if (cardConfigured && card?.etToken.isNullOrBlank()) {
+            if (!cardTokenMissingShown) {
+                cardTokenMissingShown = true
+                val msg = AppStrings.get(R.string.auth_status_card_token_missing)
+                loadError = msg
+                status = msg
+                loading = false
+            }
+            return
+        }
         completed = true
         status = AppStrings.get(
             if (cookie.isNotBlank()) R.string.auth_status_schedule_session_ok
@@ -487,11 +530,11 @@ private fun UnifiedAuthWebViewDialogImpl(
                 val o = JSONObject(text)
                 val href = o.optString("href")
                 val ls = o.optJSONObject("ls")
-                val token = o.optString("cookieToken").ifBlank {
-                    ls?.optString("etToken").orEmpty()
+                val token = sanitizeWebValue(o.optString("cookieToken")).ifBlank {
+                    sanitizeWebValue(ls?.optString("etToken"))
                 }
-                val acc = ls?.optString("AccNum").orEmpty()
-                val ep = ls?.optString("Epid").orEmpty()
+                val acc = sanitizeWebValue(ls?.optString("AccNum"))
+                val ep = sanitizeWebValue(ls?.optString("Epid"))
                 val result = makeWebViewResult(href, token, acc, ep) ?: return@runCatching
                 if (mode == AuthWebMode.Combined) {
                     if (completed || combinedStage != 0) return@runCatching

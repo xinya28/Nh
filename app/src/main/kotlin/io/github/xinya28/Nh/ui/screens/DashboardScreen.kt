@@ -588,9 +588,13 @@ fun DashboardScreen(
     SecureScreen(enabled = showQrOverlay)
 
     // 校园码弹层：显示期间立即强制刷新一次，并在前台 STARTED 下每 60 秒刷新；关闭或离开自动取消。
-    LaunchedEffect(showQrOverlay, cardConfigured, cardState.loggedIn, lifecycleOwner) {
-        if (!showQrOverlay || !cardConfigured || !cardState.loggedIn) return@LaunchedEffect
+    LaunchedEffect(showQrOverlay, cardConfigured, cardState.loggedIn, cardState.accNum, lifecycleOwner) {
+        if (!showQrOverlay || !cardConfigured) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // 冷启动尚未加载已存会话时先恢复会话，再生成二维码；无会话时 refreshQr 会给出明确未登录错误。
+            if (!cardController.state.loggedIn) {
+                cardController.ensureFresh(maxAgeMs = 0L)
+            }
             cardController.refreshQr(force = true)
             while (true) {
                 delay(60_000L)
@@ -1279,6 +1283,16 @@ private fun HomeCampusCodeOverlayBody(
     }
     val cardState = controller.state
     if (!cardState.loggedIn) {
+        // 冷启动恢复会话/自动登录进行中：显示加载态而不是直接闪「登录后显示」。
+        if (cardState.loading || cardState.refreshing || controller.qrState.loading) {
+            CampusQrCard(
+                code = null,
+                loading = true,
+                error = null,
+                onRefresh = { scope.launch { controller.refreshQr(force = true) } },
+            )
+            return
+        }
         Text(
             text = stringResource(R.string.home_qr_pull_need_login),
             fontSize = 14.sp,

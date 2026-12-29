@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,13 @@ fun AccountScreen(
     val scheduleExpired = scheduleState.sessionExpired && scheduleLoggedIn
     var showLogin by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    // 防止登录完成回调与手动关闭重复触发返回。
+    val returnedAfterLogin = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val screenAlive = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { screenAlive.set(false) } }
+    fun goBackAfterLogin() {
+        if (returnAfterLogin && returnedAfterLogin.compareAndSet(false, true)) onBack()
+    }
 
     val displayStudentId = state.studentId.ifBlank { cardStore.studentId() }
     val displayNickname = state.nickname
@@ -327,37 +335,55 @@ contentScrolledSignal = { scrollState.value > 0 },
                 mode = AuthWebMode.Combined,
                 onResult = { result ->
                     showLogin = false
-                    scope.launch {
-                        if (result.cookies.isNotBlank()) scheduleController.saveSession(result.cookies)
-                        if (result.etToken.isNotBlank()) {
-                            // loginWithWebToken 内部会等待一次真实校园卡快照刷新完成后再返回。
-                            cardController.loginWithWebToken(result.etToken, result.accNum, result.epid)
+                    if (result.cookies.isNotBlank()) {
+                        scope.launch { scheduleController.saveSession(result.cookies) }
+                    }
+                    val cardConfigured = cardController.state.configured
+                    if (result.etToken.isNotBlank()) {
+                        // 由控制器应用级作用域接管保存 token 与刷新：即使页面立即返回/销毁，
+                        // 也不会取消 loginWithWebToken，避免「token 已存但校园卡未刷新」。
+                        cardController.loginWithWebTokenAsync(result.etToken, result.accNum, result.epid) { cardState ->
                             val sid = result.accNum.trim()
-                                .ifBlank { cardController.state.accNum.trim() }
-                                .ifBlank { cardController.state.studentId.trim() }
-                            if (sid.isNotBlank() && cardController.state.loggedIn) {
+                                .ifBlank { cardState.accNum.trim() }
+                                .ifBlank { cardState.studentId.trim() }
+                            if (sid.isNotBlank() && cardState.loggedIn) {
                                 state.saveAccount(studentId = sid, nickname = state.nickname)
                             }
+                            // 用户在等待校园卡刷新期间已离开本页：会话仍已保存，但不再更新提示或触发返回。
+                            if (!screenAlive.get()) return@loginWithWebTokenAsync
+                            val cardError = cardState.error
+                            val cardOk = cardState.loggedIn && cardError.isNullOrBlank()
+                            val scheduleOk = scheduleController.state.loggedIn || authStore.scheduleLoggedIn()
+                            actionFeedback = when {
+                                cardOk && scheduleOk ->
+                                    context.getString(R.string.stg_login_success_feedback)
+                                cardError?.isNotBlank() == true ->
+                                    cardError
+                                cardOk && !scheduleOk ->
+                                    context.getString(R.string.stg_login_partial_feedback)
+                                else -> context.getString(R.string.stg_login_partial_feedback)
+                            }
+                            // 从其它页面的「前往登录」进入时，登录流程结束后自动回到来源页面。
+                            goBackAfterLogin()
                         }
-                        val cardError = cardController.state.error
-                        val cardOk = cardController.state.loggedIn && cardError.isNullOrBlank()
-                        val scheduleOk = scheduleController.state.loggedIn || authStore.scheduleLoggedIn()
-                        actionFeedback = when {
-                            cardOk && scheduleOk ->
-                                context.getString(R.string.stg_login_success_feedback)
-                            cardError?.isNotBlank() == true ->
-                                cardError
-                            cardOk && !scheduleOk ->
-                                context.getString(R.string.stg_login_partial_feedback)
-                            else -> context.getString(R.string.stg_login_partial_feedback)
+                    } else if (cardConfigured) {
+                        // 已配置校园卡但回调未拿到 etToken：明确提示，不静默跳过。
+                        actionFeedback = context.getString(R.string.auth_status_card_token_missing)
+                        goBackAfterLogin()
+                    } else {
+                        scope.launch {
+                            val scheduleOk = scheduleController.state.loggedIn || authStore.scheduleLoggedIn()
+                            actionFeedback = context.getString(
+                                if (scheduleOk) R.string.stg_login_success_feedback
+                                else R.string.stg_login_partial_feedback
+                            )
+                            goBackAfterLogin()
                         }
-                        // 从其它页面的「前往登录」进入时，登录流程结束后自动回到来源页面。
-                        if (returnAfterLogin) onBack()
                     }
                 },
                 onDismiss = {
                     showLogin = false
-                    if (returnAfterLogin) onBack()
+                    goBackAfterLogin()
                 },
             )
         }

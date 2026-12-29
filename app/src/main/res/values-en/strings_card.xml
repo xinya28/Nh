@@ -69,4 +69,5 @@
     <string name="card_no_qr_code">The server did not return a campus card QR code</string>
     <string name="card_session_expired_http401">Session expired (HTTP 401)</string>
     <string name="card_response_parse_failed">Failed to parse the response</string>
+    <string name="card_qr_login_required">Sign in with unified authentication to view the campus code</string>
 </resources>

@@ -83,6 +83,10 @@
     <string name="vpn_query_ip_reply_too_short">query-ip 回复过短: %1$d</string>
     <string name="vpn_rx_handshake_bad_reply">rx 握手回复异常: %1$s</string>
     <string name="vpn_tx_handshake_bad_reply">tx 握手回复异常: %1$s</string>
+    <string name="vpn_resolve_failed">解析服务器地址失败（%1$s）：%2$s</string>
+    <string name="vpn_log_resolved">服务器 %1$s 解析为 %2$s</string>
+    <string name="vpn_log_bind_failed">绑定直连网络失败: %1$s</string>
+    <string name="vpn_log_stream_connecting">%1$s 流连接尝试 %2$d…</string>
     <string name="vpn_establish_null">VpnService.Builder.establish() 返回 null（未获授权或被其它 VPN 占用）</string>
 
     <!-- L3ipTlsClient -->

@@ -108,6 +108,7 @@
     <string name="auth_status_card_logging_in">Campus card session acquired. Signing in…</string>
     <string name="auth_status_schedule_session_ok">Schedule session acquired</string>
     <string name="auth_status_schedule_session_ok_dots">Schedule session acquired…</string>
+    <string name="auth_status_card_token_missing">Campus card session was not obtained, please go back and try again</string>
     <string name="auth_title_unified">Unified Authentication</string>
     <string name="auth_action_close">Close</string>
     <string name="auth_action_refresh">Refresh</string>
