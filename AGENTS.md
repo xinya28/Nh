@@ -37,7 +37,7 @@
 - **只适配普通手机布局**，不测试平板 / 折叠屏 / 阔屏，不新增相关适配承诺。
 - **遵守 HANDOFF「踩过的坑」**：模糊顶栏不得进入 `layerBackdrop` / `popupBackdrop` 录制范围（RenderThread 递归崩溃）；切换预测性返回需 `Activity.recreate()`；默认底栏为 Miuix 玻璃（1），注意旧默认值一次性迁移；宽屏侧栏默认值区分新装与升级；`MiuixScrollBehavior` 每 Tab 独立；`OverlayDialog` 真机不显示，确认弹层用 `GlassBottomSheet` / `MiuixConfirmDialog` 或页内遮罩。
 - 不要提交 `*NOTES.md`、`local.properties`、`toolchain.env`、`secrets.properties`、任何 token / 密钥 / 账号信息；不要在 remote URL 带 token。
-- **版本号**：纯修复 / 小改动只升修订号（如 0.5.3 → 0.5.4），不要随便升次版本号（0.x.0）或大版本；仅在用户明确要求或重大功能更新时才升次版本号；`versionCode` 每次发版递增。
+- **版本号**（用户 2026-12-30 定）：三段 `x.y.z`——重大更新推第一位（`x`），功能性更新推第二位（`y`），其他更新（修复 / 小改动）只推第三位（`z`）；不要随便推大版本；`versionCode` 每次发版递增。
 - **发布规范**：标题统一为 `版本号-versionCode`（如 `0.5.4-11`）；预发布资产命名 `Nh_android_arm64_<versionCode>_release.apk` 与 `Nh_android_arm64_<versionCode>_debug.apk`，正式 Release 资产命名 `Nh_android_arm64_<versionCode>.apk`（**正式 Release 不放 debug 包**）；不稳定开发分支产物走 `prerelease`，同一 tag 每次构建先删除旧 prerelease/tag，只保留本次的 release+debug 两个 APK。正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块，更新内容使用 `## 🚀 新增功能与优化`、`## 🐛 Bug 修复`、`## ⚠️ 破坏性更改`、`## 🧹 改进`、`## 🗑️ 移除` 等 Emoji 子标题，条目以 `- 【模块】...` 开头；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」，更新设备时同步维护）。发版前在 `RELEASE_NOTES.md` 按上述格式写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述；性能类归入改进/优化；界面/交互类只写“界面改进”或“交互改进”；为空时脚本自动过滤文档/内部工程类提交兜底。流程见 `.github/workflows/release.yml` 与 `.github/scripts/release-notes.sh`。
 - **日志**：保留 `LogRedactor` 脱敏与调试页导出/分享前安全提示；新增日志必须走 `AppLogger`，不得绕过脱敏。
 - 改动后至少构建一次；界面改动在设备验证并看 `logcat -b crash` 与 `dumpsys gfxinfo`。
