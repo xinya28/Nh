@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 首页 -->
-    <string name="home_today_course">今日课程</string>
+    <string name="home_today_course">当前课程</string>
     <string name="home_no_current_course">当前无课</string>
+    <string name="home_course_starts_in">距上课%1$s</string>
+    <string name="home_course_ends_in">距下课%1$s</string>
     <string name="home_water_code">用水码</string>
     <string name="home_water_checking">查询中</string>
     <string name="home_water_need_login">需登录</string>
     <string name="home_water_no_code">无码</string>
     <string name="home_water_not_configured">用水码接口未配置</string>
-    <string name="home_water_summary_usable">可用 %1$d 次 · %2$s</string>
+    <string name="home_water_summary_usable">剩%1$d次·%2$s</string>
     <string name="home_water_expired">已过期</string>
-    <string name="home_water_valid_until">有效至 %1$s</string>
     <string name="home_water_querying">正在查询…</string>
     <string name="home_water_sign_in_card">请先登录校园卡</string>
     <string name="home_water_daily_limit">今日获取次数已用完</string>

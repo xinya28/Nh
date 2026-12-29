@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Home -->
-    <string name="home_today_course">Today\'s classes</string>
+    <string name="home_today_course">Current class</string>
     <string name="home_no_current_course">No class right now</string>
+    <string name="home_course_starts_in">Starts in %1$s</string>
+    <string name="home_course_ends_in">Ends in %1$s</string>
     <string name="home_water_code">Water code</string>
     <string name="home_water_checking">Checking</string>
     <string name="home_water_need_login">Sign in required</string>
     <string name="home_water_no_code">No code</string>
     <string name="home_water_not_configured">Water code API not configured</string>
     <string name="home_water_expired">Expired</string>
-    <string name="home_water_valid_until">Valid until %1$s</string>
     <string name="home_water_querying">Checking…</string>
     <string name="home_water_sign_in_card">Sign in to your campus card first</string>
     <string name="home_water_daily_limit">No more requests left today</string>

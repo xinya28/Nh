@@ -95,9 +95,9 @@ import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -207,22 +207,97 @@ private fun parsePeriodRanges(periods: List<SchedulePeriod>): List<PeriodRange> 
         PeriodRange(p.index, start, end)
     }
 
+/** 某门课在当天的时间区间（秒）：覆盖起止节次（含课内跨节次间休）。 */
+private class CourseSession(
+    val course: ScheduleCourse,
+    val startSecond: Int,
+    val endSecond: Int,
+)
+
+/** 当前课程小卡状态：正在上课 / 当天下一门课 / 当天无课。 */
+private enum class CurrentCoursePhase { None, Upcoming, InClass }
+
+private data class CurrentCourseSnapshot(
+    val name: String? = null,
+    val phase: CurrentCoursePhase = CurrentCoursePhase.None,
+    val remainSeconds: Long = 0L,
+)
+
 /**
- * 当前正在上的课程：用真实 currentWeek（而非用户浏览的 week）取今天课程，
- * 按 periods 的起止时间判断当前节次，再取 startPeriod 排序第一门覆盖该节次的课程。
- * periods 为空或无法解析时间时返回 null。
+ * 按真实 currentWeek（而非用户浏览的 week）预计算每天课程的时间区间：
+ * 每门课取 startPeriod..endPeriod 覆盖节次的最小开始与最大结束分钟，转换为当天秒数。
+ * 节次时间无法解析时返回空表。
  */
-private fun currentCourseAt(
+private fun buildCourseSessions(
     state: ScheduleUiState,
-    periods: List<PeriodRange>,
-    now: LocalDateTime,
-): ScheduleCourse? {
-    if (periods.isEmpty()) return null
-    val minute = now.hour * 60 + now.minute
-    val activePeriod = periods.firstOrNull { minute in it.start..it.end }?.index ?: return null
-    return state.todayCourses(state.currentWeek, now.dayOfWeek.value)
-        .firstOrNull { activePeriod in it.startPeriod..it.endPeriod }
+    periodRanges: List<PeriodRange>,
+): Map<Int, List<CourseSession>> {
+    if (periodRanges.isEmpty()) return emptyMap()
+    return (1..7).associateWith { day ->
+        state.todayCourses(state.currentWeek, day)
+            .mapNotNull { course ->
+                val ranges = periodRanges.filter { it.index in course.startPeriod..course.endPeriod }
+                if (ranges.isEmpty()) return@mapNotNull null
+                val startMin = ranges.minOf { it.start }
+                val endMin = ranges.maxOf { it.end }
+                if (endMin <= startMin) return@mapNotNull null
+                CourseSession(course, startMin * 60, endMin * 60)
+            }
+            .sortedBy { it.startSecond }
+    }
 }
+
+/**
+ * 当前时刻的课程快照：优先取正在上的课程（startSec <= nowSec < endSec，含课内间休），
+ * 否则取当天下一门尚未开始的课程；都没有则返回 None。
+ */
+private fun currentCourseSnapshot(
+    sessions: List<CourseSession>,
+    nowSecond: Int,
+    displayName: (ScheduleCourse) -> String,
+): CurrentCourseSnapshot {
+    val active = sessions.firstOrNull { nowSecond >= it.startSecond && nowSecond < it.endSecond }
+    if (active != null) {
+        return CurrentCourseSnapshot(
+            name = displayName(active.course),
+            phase = CurrentCoursePhase.InClass,
+            remainSeconds = (active.endSecond - nowSecond).toLong(),
+        )
+    }
+    val upcoming = sessions.firstOrNull { it.startSecond > nowSecond }
+    if (upcoming != null) {
+        return CurrentCourseSnapshot(
+            name = displayName(upcoming.course),
+            phase = CurrentCoursePhase.Upcoming,
+            remainSeconds = (upcoming.startSecond - nowSecond).toLong(),
+        )
+    }
+    return CurrentCourseSnapshot()
+}
+
+/** 课程倒计时：固定两位的 `xx时xx分xx秒`（小时超过 99 自然显示三位）。 */
+private fun formatCourseCountdown(seconds: Long): String {
+    val total = seconds.coerceAtLeast(0L)
+    val h = total / 3600L
+    val m = (total % 3600L) / 60L
+    val s = total % 60L
+    return String.format(Locale.ROOT, "%02d时%02d分%02d秒", h, m, s)
+}
+
+/** 用水码剩余时间：`xxhxxmxxs`（小时超过 99 自然显示三位）。 */
+private fun formatWaterCountdown(seconds: Long): String {
+    val total = seconds.coerceAtLeast(0L)
+    val h = total / 3600L
+    val m = (total % 3600L) / 60L
+    val s = total % 60L
+    return String.format(Locale.ROOT, "%02dh%02dm%02ds", h, m, s)
+}
+
+/** 用水码小卡的剩余时间快照：仅在有码时组合，基于 ticker 每秒更新。 */
+private data class WaterCountdownInfo(
+    val expired: Boolean,
+    val remainSeconds: Long,
+)
 
 /** 校园卡更新时间格式：MM-dd HH:mm（本地时区）。 */
 private val CardUpdatedFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
@@ -240,8 +315,8 @@ private fun shortErrorText(message: String?, fallback: String): String {
 private val SummaryCardHeight = 128.dp
 
 /**
- * 「今日课程」小卡：把 ticker / 当前课程 derivedStateOf 收敛到叶子，
- * 当前课程变化时只重组这张卡，不波及整页 LazyColumn。
+ * 「当前课程」小卡：把 ticker / 课程倒计时 derivedStateOf 收敛到叶子，
+ * 每秒只重组这张卡，不波及整页 LazyColumn。
  */
 @Composable
 private fun TodayCourseCard(
@@ -254,27 +329,41 @@ private fun TodayCourseCard(
     val scheduleState = scheduleController.state
     val periodRanges = remember(scheduleState.periods) { parsePeriodRanges(scheduleState.periods) }
     val scheduleReady = scheduleConfigured && scheduleState.loggedIn && scheduleState.periods.isNotEmpty()
-    val currentCourseName by remember(scheduleConfigured, scheduleState, periodRanges) {
+    val sessionsByDay = remember(scheduleState, periodRanges) {
+        buildCourseSessions(scheduleState, periodRanges)
+    }
+    val courseSnapshot by remember(scheduleReady, scheduleState, sessionsByDay) {
         derivedStateOf {
-            if (!scheduleConfigured || !scheduleState.loggedIn || scheduleState.periods.isEmpty()) {
-                null
+            if (!scheduleReady) {
+                CurrentCourseSnapshot()
             } else {
                 val now = Instant.ofEpochMilli(ticker.value)
                     .atZone(ZoneId.systemDefault())
                     .toLocalDateTime()
-                currentCourseAt(scheduleState, periodRanges, now)
-                    ?.let { scheduleState.displayName(it) }
+                currentCourseSnapshot(
+                    sessions = sessionsByDay[now.dayOfWeek.value].orEmpty(),
+                    nowSecond = now.toLocalTime().toSecondOfDay(),
+                    displayName = { scheduleState.displayName(it) },
+                )
             }
         }
     }
+    val snapshot = courseSnapshot
     val currentCourseText = if (!scheduleReady) {
         "--"
     } else {
-        currentCourseName ?: stringResource(R.string.home_no_current_course)
+        snapshot.name ?: stringResource(R.string.home_no_current_course)
+    }
+    val countdownText = formatCourseCountdown(snapshot.remainSeconds)
+    val summary = when (snapshot.phase) {
+        CurrentCoursePhase.InClass -> stringResource(R.string.home_course_ends_in, countdownText)
+        CurrentCoursePhase.Upcoming -> stringResource(R.string.home_course_starts_in, countdownText)
+        CurrentCoursePhase.None -> null
     }
     DataSummaryCard(
         title = stringResource(R.string.home_today_course),
         value = currentCourseText,
+        summary = summary,
         onClick = onClick,
         modifier = modifier,
         valueFontSize = 20.sp,
@@ -283,7 +372,7 @@ private fun TodayCourseCard(
 }
 
 /**
- * 「用水码」小卡：过期状态基于 ticker 的 derivedStateOf 仅在过期翻转时重组，
+ * 「用水码」小卡：基于 ticker 的 derivedStateOf 在叶子内每秒更新剩余时间，
  * 不在根作用域用 System.currentTimeMillis() 采样或每秒整页重组。
  */
 @Composable
@@ -295,9 +384,22 @@ private fun WaterCodeCard(
 ) {
     val waterCode = waterState.code
     val waterExpireAt = waterState.expireAtMillis
-    val waterExpired by remember(waterCode, waterExpireAt) {
+    val waterCountdown by remember(waterCode, waterExpireAt) {
         derivedStateOf {
-            waterCode != null && (waterExpireAt == null || ticker.value >= waterExpireAt)
+            if (waterCode == null) {
+                null
+            } else {
+                val now = ticker.value
+                if (waterExpireAt == null || now >= waterExpireAt) {
+                    WaterCountdownInfo(expired = true, remainSeconds = 0L)
+                } else {
+                    // 剩余毫秒向上取整到秒，避免最后一秒提前显示 00h00m00s
+                    WaterCountdownInfo(
+                        expired = false,
+                        remainSeconds = (waterExpireAt - now + 999L) / 1000L,
+                    )
+                }
+            }
         }
     }
     val waterValue = when {
@@ -311,16 +413,17 @@ private fun WaterCodeCard(
     val waterCardSummary = when {
         !waterState.configured -> stringResource(R.string.home_water_not_configured)
         waterCode != null -> {
-            val expireText = if (waterExpired) {
+            val countdown = waterCountdown
+            val timeText = if (countdown == null || countdown.expired) {
                 stringResource(R.string.home_water_expired)
             } else {
-                stringResource(R.string.home_water_valid_until, ElectricStore.formatTime(waterExpireAt ?: 0L))
+                formatWaterCountdown(countdown.remainSeconds)
             }
-            val usableTimes = waterState.usableTimes?.takeIf { it > 0 }
+            val usableTimes = waterState.usableTimes
             if (usableTimes != null) {
-                stringResource(R.string.home_water_summary_usable, usableTimes, expireText)
+                stringResource(R.string.home_water_summary_usable, usableTimes, timeText)
             } else {
-                expireText
+                timeText
             }
         }
         waterState.loading -> stringResource(R.string.home_water_querying)
@@ -358,7 +461,7 @@ private fun WaterCodeCard(
 /**
  * 主页（第一页）：照搬 millet HomeScreenMiuix / KernelSU HomeMiuix 的卡片布局：
  * - StatusCard（状态大卡，绿 / 黄 / 灰三态）；
- * - 两张并排 DataSummaryCard（今日课程·当前正在上的课程 / 用水码）；
+ * - 两张并排 DataSummaryCard（当前课程·上下课倒计时 / 用水码）；
  * - Card + BasicComponent（宿舍电费、校园卡余额，无右侧箭头、整行可点击）；
  * - Card + BasicComponent（接口配置、版本，无右侧箭头）；
  * - 下拉刷新（Miuix PullToRefresh）与前台自动刷新（首次进入 / 回到前台 / 每 60 秒检查）；
@@ -412,10 +515,10 @@ fun DashboardScreen(
         }
     }
 
-    // 低开销时钟：仅两个时间相关小卡在各自叶子通过 derivedStateOf 读取，每 15 秒刷新当前课程/水码过期状态
+    // 低开销时钟：仅两个时间相关小卡在各自叶子通过 derivedStateOf 读取，每秒刷新当前课程与水码倒计时
     val screenActiveState = LocalScreenActive.current
     val rootBackdrop = LocalRootBackdrop.current
-    val ticker = rememberTickerMillis(15_000L) { screenActiveState.value }
+    val ticker = rememberTickerMillis(1_000L) { screenActiveState.value }
 
     // 电费缓存变化（电费页刷新 / 小组件刷新 / 首页自动刷新）时即时重读
     var electricRevision by remember { mutableIntStateOf(0) }
@@ -731,7 +834,7 @@ fun DashboardScreen(
                 }
             }
 
-            // 2. 统计看板卡片组（今日课程·当前课程 / 用水码，并排两卡等高）
+            // 2. 统计看板卡片组（当前课程 / 用水码，并排两卡等高）
             item(key = "summary") {
                 Row(
                     modifier = Modifier
