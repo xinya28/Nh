@@ -101,6 +101,11 @@
   - 现状线索：桌面图标为矢量 `app/src/icon/<abi><build>/res/drawable/ic_launcher_foreground.xml`（`108x108` viewport，`#FF0078D7` 圆角蓝底 + 白色字形路径，`ic_launcher_monochrome.xml` 同步）与 `app/src/main/res/drawable/ic_launcher.xml`、`ic_oobe_logo.xml`；四个 flavor（`arm64Debug`/`arm64Release`/`arm32Debug`/`arm32Release`）各一份，需统一修改；当前字形由 pathData 绝对坐标写死（如 x≈31.9~76.1、y≈28.3~79.7），视觉偏右、各行字形左右边界/基线未对齐。
   - 需求：把图标里的字形整体左移一点点（并校正各行字形左右边界与基线对齐，113 / Nh / NNU Helper 三行），重新生成/校正 pathData 使视觉重心居中；同步四个 flavor 的 foreground / monochrome 与 `ic_oobe_logo.xml`（如同样式）；真机桌面检查自适应图标遮罩下视觉居中。
 
+- [ ] **桌面图标标记微调：debug 扳手往右上角靠；32 位右下角斜线改为贯穿边界的长线并更靠右下角**
+  - 扳手（debug 变体 `arm64Debug` \/ `arm32Debug` 的 `ic_launcher_foreground.xml` 与 `ic_launcher_monochrome.xml`，镂空子路径 `M 72.32 33.92 L 66.53 28.13 C ...`，bbox x≈58.15–72.57、y≈22.22–36.52）：整体向右上角平移（建议 Δx≈+9~10、Δy≈-6），仍保持留在蓝底圆角方块内（圆角 r=18，右上角圆心 (78,30)、边界弧 (78,12)→(96,30)），不要压到「113」等字形；四个 flavor 中带扳手的文件同步。
+  - 右下角斜线（32 位变体 `arm32Release` \/ `arm32Debug`，子路径 `M 68.56 86.56 L 82.56 72.56 L 80.44 70.44 L 66.44 84.44 Z`，45°、长≈19.8、垂直厚 3、x+y≈150.9–155.1）：改为「贯穿边界」的长斜线而不是浮在里面的短线段——沿 45° 方向延伸，两端贴到圆角方块边界（右下角圆心 (78,78)、r=18，边界弧 (96,78)→(78,96)），整体再往右下角落靠（线族 x+y 中心约 174~176，如内侧线 x+y=172 与外侧线 x+y≈176.2，两端分别在右侧边/弧线与下侧边/弧线上截断）；厚度保持 ~3，四个 flavor 对应文件与 monochrome 同步。
+  - 注意：图标是单个 `fillType=evenOdd` 的 path（蓝底 `#FF0078D7` 圆角方块 + 镂空字形/标记），任何子路径若伸出圆角方块外会因奇偶规则被填成蓝色，所以新斜线\/扳手多边形所有顶点必须留在圆角方块内部（贴边不越界），并换算成 pathData 写回 XML。
+
 - [ ] **32 位（armeabi-v7a）版本无法正常运行：检查并适配**
   - 现象（用户补充）：32 位版本**启动后无画面、黑屏**（能装能启动但屏幕全黑，没有 UI 渲染）；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
   - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
