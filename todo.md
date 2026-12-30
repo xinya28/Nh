@@ -100,13 +100,12 @@
 
 ## 已完成（2026-12-31 第十二轮：桌面图标改用 OOBE Logo 与版本标记，待用户验证）
 
-- [x] **桌面应用图标改用 OOBE Logo，并按版本加标记（只改 launcher 图标，不动 OOBE/关于页 Logo）**
-  - 图标主体直接用 OOBE 的 `ic_oobe_logo.xml`（白色圆角方块镂空 113/Nh/Nihonium/286 路径），在 108x108 自适应图标中按 0.62 缩放居中（约 52x52，处于安全区圆内）；
-  - 背景色 `#FF8799E9`：混自用户三张关于页截图的 Logo 主色 `#69B2EC`（蓝）、`#B38CE3`（紫）、`#7B8DEE`（蓝紫）；页面背景混合色 `#1E2658` 留存参考；
-  - debug 变体图标右上角加小扳手（Material build 扳手路径，镂空显示背景色，14×14）；32 位 armeabi-v7a 变体图标右下角加 45° 右斜线（与字体同色 = 镂空显示背景色，长 20、宽 3）；
+- [x] **桌面应用图标改用 OOBE Logo 换色铺满，并按版本加标记（只改 launcher 图标，不动 OOBE/关于页 Logo）**
+  - 图标主体直接用 OOBE 的 `ic_oobe_logo.xml`（113/Nh/Nihonium/286 镂空圆角方块路径），按 108 视口原尺寸铺满自适应图标（不再 0.62 缩放留边，避免桌面图标出现外圈边框）；前景浅紫 `#FFB78CE5`、背景深紫 `#FF3B2254`（按用户给的浅紫 Logo + 深紫字体效果图换色，字体与版本标记为镂空显示深紫底色）；原混合色方案 `#FF8799E9`（`#69B2EC`/`#B38CE3`/`#7B8DEE` 混色）已按用户要求替换；
+  - debug 变体图标右上角加小扳手（Material build 扳手路径，镂空显示字体色，14×14）；32 位 armeabi-v7a 变体图标右下角加 45° 右斜线（与字体同色 = 镂空显示深紫底，长 20、宽 3）；标记位置略向内收（扳手 -2.5,+1.5、斜线 -2.5,-2.5），避免全尺寸铺满后被启动器圆角蒙版裁切；
   - 打包方式从 `splits.abi` 改为 productFlavor（`flavorDimensions += "abi"`：`arm64` / `arm32`，各自 `ndk.abiFilters`），通过 `androidComponents.onVariants` 为每个变体挂载 `src/icon/<variant>/res` 的 `ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml`；4 个变体：`arm64Release`（基础）、`arm64Debug`（+扳手）、`arm32Release`（+斜线）、`arm32Debug`（+扳手+斜线）；`main/res` 移除 foreground/monochrome（由变体提供），`ic_oobe_logo.xml` 未改；
   - 产物路径随 flavor 变为 `app/build/outputs/apk/{arm64,arm32}/{debug,release}/app-{arm64,arm32}-{debug,release}.apk`，workflow 收集路径同步；版本 0.6.5 → 0.6.6（versionCode 17 → 18）；
-  - 验证：本地 `:app:assembleDebug` 与 `:app:assembleRelease` 均通过（arm64Debug 含 `lib/arm64-v8a`、arm32Debug 含 `lib/armeabi-v7a`，versionCode 18 / 0.6.6）；release 包 arm64/arm32 均用正式发布证书签名（`72fdd5f2…`），apktool 解包确认 arm64Release 的 `ic_launcher_foreground` 为基础样式、arm32Release 多出 45° 斜线子路径（arm64Debug 含扳手，arm32Debug 扳手+斜线），`ic_launcher_background=#ff8799e9`；已安装 arm64-v8a release 到设备（0.6.6 / 18）；CI run `52800792503` 已触发（GitHub runner 排队中，完成后自动发布 `v0.6.6-pre-dev`）；待用户确认桌面图标。
+  - 验证：本地 `:app:assembleArm64Release`、`:app:assembleArm32Release`、`:app:assembleDebug` 均通过（arm64Debug 含 `lib/arm64-v8a`、arm32Debug 含 `lib/armeabi-v7a`，versionCode 18 / 0.6.6）；release 包 arm64/arm32 均用正式发布证书签名（`72fdd5f2…`），aapt2 解包确认 foreground `#ffb78ce5` 且无 scale group（按 108 视口原尺寸），`ic_launcher_background=#ff3b2254`、monochrome 为白色；arm64Release 仅基础样式、arm64Debug 含右上角扳手、arm32Release 含右下角 45° 斜线、arm32Debug 两者都有（标记位置已内收避免蒙版裁切）；本地预览 `/data/local/tmp/preview_new2.png` 确认桌面圆角蒙版下图标满铺无外圈边框；已安装 arm64-v8a release 到设备（0.6.6 / 18）；待用户确认桌面图标。`
 
 ## 已完成（2026-12-30 第十一轮：修复掉登录与 CAS SSO 续期，待用户验证）
 
