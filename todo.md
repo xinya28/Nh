@@ -96,7 +96,10 @@
 
 ## 进行中
 
-暂无。
+- [ ] **校园 VPN 的 DNS 走的是校外/直连网络而非校内解析，导致校内域名无法解析**
+  - 现象：VPN 已连通，但学校内部网址解析不了（校外域名正常）——用户判断 DNS 实际走的是校外 DNS，而不是学校自己的 DNS。
+  - 根因（代码可证）：`CampusVpnService.txLoop` 拦截 tun 的 UDP/53 DNS 查询后，用 `DirectNetwork.selectDirectNetwork()` 取**非 VPN 的物理网络**，交给 `DnsForwarder` 通过 `network.socketFactory` 直接发 TCP DNS；`buildUpstreamServers` 把 `223.5.5.5`、`114.114.114.114` 与校内 DNS 一起**并发**查询、谁先回包用谁——物理网络（4G/外网）下校内 DNS `202.119.104.10/12`、`210.29.128.2` 往往不可达/无响应，于是公网 DNS 先返回（校内域名得到 NXDOMAIN 或错误结果），校内域名解析失败。
+  - 需求：DNS 解析必须走校内 DNS 并真正经 VPN 隧道（或确认经隧道转发 TCP DNS 可行），不能并发竞速让公网 DNS 抢答；方案方向：① DNS 查询改走隧道内的 TCP（如经 L3IP tx 流向校内 DNS 的 TCP 53 建立连接，若网关支持）；② 或直连查校内 DNS 时只允许校内 DNS 权威解析校内域名（公网 DNS 仅对非校内域名兜底，或先问校内 DNS 再决定回退）；③ 校内域名（nnu.edu.cn / njnu.edu.cn 及校内 IP 段）强制只由校内 DNS 解析，禁止公网 DNS 抢占；④ 确认 L3IP 网关对 UDP DNS 无回包的原因是否可绕过（如 TCP DNS 走 tx 流）。修好后验证校内外域名均可正常解析。
 
 ## 已完成（2026-12-30 第六轮检查与修复，待用户验证）
 
