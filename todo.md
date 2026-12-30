@@ -106,7 +106,7 @@
   - debug 变体图标右上角加小扳手（Material build 扳手路径，镂空显示背景色，14×14）；32 位 armeabi-v7a 变体图标右下角加 45° 右斜线（与字体同色 = 镂空显示背景色，长 20、宽 3）；
   - 打包方式从 `splits.abi` 改为 productFlavor（`flavorDimensions += "abi"`：`arm64` / `arm32`，各自 `ndk.abiFilters`），通过 `androidComponents.onVariants` 为每个变体挂载 `src/icon/<variant>/res` 的 `ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml`；4 个变体：`arm64Release`（基础）、`arm64Debug`（+扳手）、`arm32Release`（+斜线）、`arm32Debug`（+扳手+斜线）；`main/res` 移除 foreground/monochrome（由变体提供），`ic_oobe_logo.xml` 未改；
   - 产物路径随 flavor 变为 `app/build/outputs/apk/{arm64,arm32}/{debug,release}/app-{arm64,arm32}-{debug,release}.apk`，workflow 收集路径同步；版本 0.6.5 → 0.6.6（versionCode 17 → 18）；
-  - 验证：本地 `:app:assembleDebug` 通过（arm64Debug 含 `lib/arm64-v8a`、arm32Debug 含 `lib/armeabi-v7a`，均 versionCode 18 / 0.6.6）；aapt2 确认两 APK 的 `ic_launcher_foreground` 内容不同（arm32 多斜线子路径）；预览图核对四种图标样式；待 CI 构建与用户真机验证。
+  - 验证：本地 `:app:assembleDebug` 与 `:app:assembleRelease` 均通过（arm64Debug 含 `lib/arm64-v8a`、arm32Debug 含 `lib/armeabi-v7a`，versionCode 18 / 0.6.6）；release 包 arm64/arm32 均用正式发布证书签名（`72fdd5f2…`），apktool 解包确认 arm64Release 的 `ic_launcher_foreground` 为基础样式、arm32Release 多出 45° 斜线子路径（arm64Debug 含扳手，arm32Debug 扳手+斜线），`ic_launcher_background=#ff8799e9`；已安装 arm64-v8a release 到设备（0.6.6 / 18）；CI run `52800792503` 已触发（GitHub runner 排队中，完成后自动发布 `v0.6.6-pre-dev`）；待用户确认桌面图标。
 
 ## 已完成（2026-12-30 第十一轮：修复掉登录与 CAS SSO 续期，待用户验证）
 
