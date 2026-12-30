@@ -8,8 +8,9 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** 从 tun 读出的 UDP/53 DNS 查询（已剥离 IP 头与 UDP 头）。 */
@@ -21,62 +22,97 @@ internal data class DnsQuery(
     val payload: ByteArray,
 )
 
+/** 公网兜底 DNS：只用于非校内域名的直连回退。 */
+private val DEFAULT_PUBLIC_SERVERS = listOf("223.5.5.5", "114.114.114.114")
+
 /**
- * 本地 DNS 转发器：把 tun 里发往系统 DNS（UDP/53）的查询，
- * 通过非 VPN 直连网络以 TCP DNS 发到上游服务器，再构造 UDP 响应包写回 tun。
- *
- * 背景：L3IP 隧道对 UDP DNS 无回包，系统解析器拿不到结果导致域名完全不解析；
- * 而 TCP 直连 IP 是通的，因此统一改走非 VPN 网络的 TCP DNS（长度前缀帧）。
- * 多个上游并发竞速（先到先用），避免某个不可达 DNS 逐个超时拖慢解析。
+ * 本地 DNS 转发器：
+ * 1) 优先走 VPN 隧道：DNS 查询原样写入 L3IP tx 流，rx 流收到回包后照常写回 tun（系统解析器直接拿到应答）；
+ *    本类负责登记等待中的查询，并从 rx 流回包中按「DNS 事务 ID + 客户端端口」识别对应应答。
+ * 2) 隧道超时未回包时，才通过非 VPN 直连网络以 TCP DNS 回退：
+ *    - 校内域名（nnu.edu.cn / njnu.edu.cn 及校内反向解析域）只允许校内 DNS 解析，失败返回 SERVFAIL，
+ *      绝不让公网 DNS 抢先返回错误结果；
+ *    - 校外域名依次尝试公网 DNS。
  */
 internal class DnsForwarder(
-    private val upstreamServers: List<String>,
+    private val campusServers: List<String>,
+    private val publicServers: List<String> = DEFAULT_PUBLIC_SERVERS,
 ) {
 
-    private class QueryOutcome(
-        val server: String,
-        val data: ByteArray?,
-        val error: Throwable?,
-    )
+    /** 一条已写入隧道、等待 rx 流回包的 DNS 查询。 */
+    class TunnelPending internal constructor(internal val key: Int) {
+        private val latch = CountDownLatch(1)
 
+        @Volatile
+        private var answered = false
+
+        internal fun complete() {
+            answered = true
+            latch.countDown()
+        }
+
+        /** 等待隧道回包；返回 true 表示隧道已应答（rx 流已把回包写回 tun）。 */
+        fun await(timeoutMs: Long): Boolean {
+            if (!answered) {
+                runCatching { latch.await(timeoutMs, TimeUnit.MILLISECONDS) }
+            }
+            return answered
+        }
+    }
+
+    private val pending = ConcurrentHashMap<Int, TunnelPending>()
     private val pool = Executors.newCachedThreadPool { r ->
         Thread(r, "campus-vpn-dns-upstream").apply { isDaemon = true }
     }
 
-    /**
-     * 并发向所有上游发起查询，返回最先成功的 DNS 响应负载；全部失败或超时返回 null。
-     * 失败通过 [onFailure] 回调（仅含服务器地址与异常类型，不记录查询内容）。
-     */
-    fun query(network: Network, payload: ByteArray, onFailure: (String, Throwable) -> Unit): ByteArray? {
-        if (upstreamServers.isEmpty()) return null
-        val queue = LinkedBlockingQueue<QueryOutcome>()
-        for (server in upstreamServers) {
-            pool.execute {
-                try {
-                    queue.offer(QueryOutcome(server, queryServer(network, server, payload), null))
-                } catch (e: Exception) {
-                    queue.offer(QueryOutcome(server, null, e))
-                }
+    /** 登记一条已写入隧道的 DNS 查询，供 rx 流回包匹配；无法取事务 ID 时返回 null。 */
+    fun registerTunnelQuery(query: DnsQuery): TunnelPending? {
+        val txid = DnsPacket.transactionId(query.payload) ?: return null
+        val key = (txid shl 16) or (query.srcPort and 0xFFFF)
+        val p = TunnelPending(key)
+        pending[key] = p
+        return p
+    }
+
+    /** 取消登记（隧道超时或回退完成后调用）。 */
+    fun cancelPending(pendingQuery: TunnelPending?) {
+        if (pendingQuery != null) pending.remove(pendingQuery.key, pendingQuery)
+    }
+
+    /** rx 流收到隧道回包时调用：若是 DNS 应答且命中等待中的查询，则标记该查询已由隧道应答。 */
+    fun onTunnelResponse(packet: ByteArray) {
+        val key = DnsPacket.responseKey(packet) ?: return
+        pending.remove(key)?.complete()
+    }
+
+    /** 隧道超时后的直连 TCP DNS 回退；校内域名只查校内 DNS，校外域名只查公网 DNS。 */
+    fun queryDirect(
+        network: Network,
+        payload: ByteArray,
+        onFailure: (String, Throwable) -> Unit,
+    ): ByteArray? {
+        val servers = if (isCampusName(DnsPacket.queryName(payload))) campusServers else publicServers
+        for (server in servers) {
+            try {
+                return queryServer(network, server, payload)
+            } catch (e: Exception) {
+                onFailure(server, e)
             }
         }
-        val deadlineNanos = System.nanoTime() + TOTAL_TIMEOUT_MS * 1_000_000L
-        var failed = 0
-        var lastFailure: QueryOutcome? = null
-        while (failed < upstreamServers.size) {
-            val remainMs = (deadlineNanos - System.nanoTime()) / 1_000_000L
-            if (remainMs <= 0L) break
-            val outcome = queue.poll(remainMs, TimeUnit.MILLISECONDS) ?: break
-            if (outcome.data != null) return outcome.data
-            failed++
-            lastFailure = outcome
-        }
-        lastFailure?.let { onFailure(it.server, it.error ?: IOException("timeout")) }
         return null
     }
 
-    /** 关闭转发器：停止尚未跑完的上游探测（后续查询结果会被丢弃）。 */
+    /** 判断域名是否属于校内（nnu.edu.cn / njnu.edu.cn 及其子域、校内网段反向解析域）。 */
+    fun isCampusName(name: String?): Boolean {
+        if (name.isNullOrEmpty()) return false
+        val n = name.trimEnd('.').lowercase()
+        return CAMPUS_SUFFIXES.any { suffix -> n == suffix || n.endsWith(".$suffix") }
+    }
+
+    /** 关闭转发器：停止尚未跑完的探测并清空等待表。 */
     fun close() {
         pool.shutdownNow()
+        pending.clear()
     }
 
     /** 通过指定非 VPN 网络建立 TCP 连接，发送 2 字节长度前缀 + DNS 查询，读回长度前缀 + 响应。 */
@@ -101,9 +137,17 @@ internal class DnsForwarder(
 
     companion object {
         private const val DNS_PORT = 53
-        private const val CONNECT_TIMEOUT_MS = 2000
-        private const val READ_TIMEOUT_MS = 2000
-        private const val TOTAL_TIMEOUT_MS = 2500L
+        private const val CONNECT_TIMEOUT_MS = 1500
+        private const val READ_TIMEOUT_MS = 1800
+
+        /** 校内域名后缀（含校内网段 202.119.0.0/16、210.29.0.0/16 的反向解析域）。 */
+        private val CAMPUS_SUFFIXES = listOf(
+            "nnu.edu.cn",
+            "njnu.edu.cn",
+            "119.202.in-addr.arpa",
+            "29.210.in-addr.arpa",
+        )
+
     }
 }
 
@@ -138,6 +182,86 @@ internal object DnsPacket {
             dstPort = dstPort,
             payload = buf.copyOfRange(payloadStart, payloadEnd),
         )
+    }
+
+    /** DNS 报文事务 ID（前 2 字节）；过短返回 null。 */
+    fun transactionId(payload: ByteArray): Int? {
+        if (payload.size < 12) return null
+        return ((payload[0].toInt() and 0xFF) shl 8) or (payload[1].toInt() and 0xFF)
+    }
+
+    /**
+     * 从 IPv4 回包中提取匹配键 (DNS 事务 ID << 16 | 客户端端口)；
+     * 非 IPv4 / 非 UDP 源端口 53 / 过短的包返回 null。
+     */
+    fun responseKey(packet: ByteArray): Int? {
+        if (packet.size < 28) return null
+        if (((packet[0].toInt() and 0xFF) ushr 4) != 4) return null
+        val ihl = (packet[0].toInt() and 0x0F) * 4
+        val payloadStart = ihl + 8
+        if (ihl < 20 || packet.size < payloadStart + 12) return null
+        if ((packet[9].toInt() and 0xFF) != 17) return null
+        if (u16(packet, ihl) != 53) return null
+        val dstPort = u16(packet, ihl + 2)
+        val ipTotal = u16(packet, 2)
+        if (ipTotal < payloadStart + 12 || ipTotal > packet.size) return null
+        val txid = u16(packet, payloadStart)
+        return (txid shl 16) or (dstPort and 0xFFFF)
+    }
+
+    /** 解析 DNS 问题段中的 QNAME（小写，不含末尾点）；解析失败返回 null。 */
+    fun queryName(payload: ByteArray): String? {
+        if (payload.size < 12) return null
+        val qdCount = ((payload[4].toInt() and 0xFF) shl 8) or (payload[5].toInt() and 0xFF)
+        if (qdCount <= 0) return null
+        val sb = StringBuilder()
+        var i = 12
+        while (i < payload.size) {
+            val len = payload[i].toInt() and 0xFF
+            if (len == 0) {
+                val out = sb.toString().lowercase()
+                return out.ifEmpty { null }
+            }
+            if (len > 63 || i + 1 + len > payload.size) return null
+            if (sb.isNotEmpty()) sb.append('.')
+            sb.append(String(payload, i + 1, len, Charsets.US_ASCII))
+            i += 1 + len
+        }
+        return null
+    }
+
+    /**
+     * 构造 SERVFAIL 响应负载（保留问题段、清空资源记录计数）：
+     * 校内域名经校内 DNS 仍无法解析时用它快速失败，避免解析器把上游失败误当成 NXDOMAIN 缓存。
+     */
+    fun buildServfail(query: DnsQuery): ByteArray? {
+        val q = query.payload
+        if (q.size < 12) return null
+        val qd = ((q[4].toInt() and 0xFF) shl 8) or (q[5].toInt() and 0xFF)
+        if (qd <= 0) return null
+        var i = 12
+        var terminated = false
+        while (i < q.size) {
+            val len = q[i].toInt() and 0xFF
+            if (len == 0) {
+                i += 1
+                terminated = true
+                break
+            }
+            if (len > 63 || i + 1 + len > q.size) return null
+            i += 1 + len
+        }
+        if (!terminated || i + 4 > q.size) return null
+        val questionEnd = i + 4
+        val out = q.copyOf(questionEnd)
+        // 保留 Opcode 与 RD，置 QR=1
+        out[2] = ((q[2].toInt() and 0x79) or 0x80).toByte()
+        // 保留 CD，置 RA=1、RCODE=2（SERVFAIL）
+        out[3] = ((q[3].toInt() and 0x10) or 0x80 or 0x02).toByte()
+        out[6] = 0; out[7] = 0
+        out[8] = 0; out[9] = 0
+        out[10] = 0; out[11] = 0
+        return out
     }
 
     /**

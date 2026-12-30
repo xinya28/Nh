@@ -12,15 +12,15 @@
 - 开始工作前先读 [todo.md](todo.md)；新增待办、拆分范围、阻塞与完成状态都先更新 `todo.md`，再动代码，方便跨 Agent 协作与避免重复修改同一项。
 - 改动完成并至少本地构建验证后，提交到 `dev` 并推送：`git add ... && git commit -m "中文说明" && git push origin dev`。
 - 推送后在 `dev` 分支构建 pre：
-  - GitHub CLI：`gh workflow run release.yml --ref dev -f tag=v0.6.0`
-  - 或 GitHub API：`POST /repos/xinya28/Nh/actions/workflows/release.yml/dispatches`，body `{"ref":"dev","inputs":{"tag":"v0.6.0"}}`
+  - GitHub CLI：`gh workflow run release.yml --ref dev -f tag=v0.6.1`
+  - 或 GitHub API：`POST /repos/xinya28/Nh/actions/workflows/release.yml/dispatches`，body `{"ref":"dev","inputs":{"tag":"v0.6.1"}}`
   - 或网页 Actions → `Build Release APK` → Run workflow，分支选 `dev`，tag 填当前版本号。
   - 非 `main` 分支会自动生成 prerelease：`vX.Y.Z-pre-dev`，不要手工建正式 Release；同一 tag 的 prerelease 每次构建会先删除旧 release 再上传，只保留本次的 release+debug 两个 APK（不累积历史文件）。
 - 同一任务涉及多个 Agent 时，在 `todo.md` 条目下注明负责范围/文件，避免同时改共享文件；完成后注明验证结果。
 
 ## 硬性约定
 
-- 应用名 **NNU Helper**，包名 `io.github.xinya28.Nh`，Kotlin + Jetpack Compose，UI 统一使用 compose-miuix-ui + XMillet 移植框架；当前版本 `0.6.0`（versionCode 12）。
+- 应用名 **NNU Helper**，包名 `io.github.xinya28.Nh`，Kotlin + Jetpack Compose，UI 统一使用 compose-miuix-ui + XMillet 移植框架；当前版本 `0.6.1`（versionCode 13）。
 - 构建：`./gradlew --no-daemon :app:assembleDebug`（JDK 21、compileSdk 37）。
 - **密钥不入库**：签名盐值与 UWC 协议固定口令通过本地 `secrets.properties`（已 `.gitignore`）或同名环境变量在构建期注入 `BuildConfig`，不要写入源码、文档或提交。发布签名密钥库与配置 `keystore.properties`、`*.keystore`、`*.jks` 同样不入库（模板 `keystore.properties.example` 可入库）；CI 通过 GitHub Secrets 注入发布签名，未配置时回退 debug 签名。
 - **UI 统一使用 Miuix + XMillet**：
@@ -38,7 +38,7 @@
 - **遵守 HANDOFF「踩过的坑」**：模糊顶栏不得进入 `layerBackdrop` / `popupBackdrop` 录制范围（RenderThread 递归崩溃）；切换预测性返回需 `Activity.recreate()`；默认底栏为 Miuix 玻璃（1），注意旧默认值一次性迁移；宽屏侧栏默认值区分新装与升级；`MiuixScrollBehavior` 每 Tab 独立；`OverlayDialog` 真机不显示，确认弹层用 `GlassBottomSheet` / `MiuixConfirmDialog` 或页内遮罩。
 - 不要提交 `*NOTES.md`、`local.properties`、`toolchain.env`、`secrets.properties`、任何 token / 密钥 / 账号信息；不要在 remote URL 带 token。
 - **版本号**（用户 2026-12-30 定）：三段 `x.y.z`——重大更新推第一位（`x`），功能性更新（推出实用性新功能，如新组件等）推第二位（`y`），其他更新（修复 / 小改动）只推第三位（`z`）；不要随便推大版本；`versionCode` 每次发版递增。
-- **发布规范**：标题统一为 `版本号-versionCode`（如 `0.6.0-12`）；预发布资产命名 `Nh_android_arm64_<versionCode>_release.apk` 与 `Nh_android_arm64_<versionCode>_debug.apk`，正式 Release 资产命名 `Nh_android_arm64_<versionCode>.apk`（**正式 Release 不放 debug 包**）；不稳定开发分支产物走 `prerelease`，同一 tag 每次构建先删除旧 prerelease/tag，只保留本次的 release+debug 两个 APK。正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块，更新内容使用 `## 🚀 新增功能与优化`、`## 🐛 Bug 修复`、`## ⚠️ 破坏性更改`、`## 🧹 改进`、`## 🗑️ 移除` 等 Emoji 子标题，条目以 `- 【模块】...` 开头；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」，更新设备时同步维护）。发版前在 `RELEASE_NOTES.md` 按上述格式写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述；性能类归入改进/优化；界面/交互类只写“界面改进”或“交互改进”；为空时脚本自动过滤文档/内部工程类提交兜底。流程见 `.github/workflows/release.yml` 与 `.github/scripts/release-notes.sh`。
+- **发布规范**：标题统一为 `版本号-versionCode`（如 `0.6.1-13`）；预发布资产命名 `Nh_android_arm64_<versionCode>_release.apk` 与 `Nh_android_arm64_<versionCode>_debug.apk`，正式 Release 资产命名 `Nh_android_arm64_<versionCode>.apk`（**正式 Release 不放 debug 包**）；不稳定开发分支产物走 `prerelease`，同一 tag 每次构建先删除旧 prerelease/tag，只保留本次的 release+debug 两个 APK。正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块，更新内容使用 `## 🚀 新增功能与优化`、`## 🐛 Bug 修复`、`## ⚠️ 破坏性更改`、`## 🧹 改进`、`## 🗑️ 移除` 等 Emoji 子标题，条目以 `- 【模块】...` 开头；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」，更新设备时同步维护）。发版前在 `RELEASE_NOTES.md` 按上述格式写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述；性能类归入改进/优化；界面/交互类只写“界面改进”或“交互改进”；为空时脚本自动过滤文档/内部工程类提交兜底。流程见 `.github/workflows/release.yml` 与 `.github/scripts/release-notes.sh`。
 - **日志**：保留 `LogRedactor` 脱敏与调试页导出/分享前安全提示；新增日志必须走 `AppLogger`，不得绕过脱敏。
 - 改动后至少构建一次；界面改动在设备验证并看 `logcat -b crash` 与 `dumpsys gfxinfo`。
 - 不要删除或修改其它应用数据目录；不要改系统级设置而不恢复（见 HANDOFF 踩坑）。

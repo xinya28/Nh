@@ -86,6 +86,9 @@ class CampusVpnService : VpnService() {
     /** 当前连接的本地 DNS 转发器（stopTunnel 时关闭线程池）。 */
     @Volatile private var dnsForwarder: DnsForwarder? = null
 
+    /** 每次连接只记一次「隧道 DNS 超时」日志，避免每个查询都刷屏。 */
+    @Volatile private var tunnelDnsTimeoutLogged = false
+
     /** 写 tun 输出流的互斥锁：rxLoop 与本地 DNS 转发线程可能并发写。 */
     private val tunWriteLock = Any()
 
@@ -280,7 +283,8 @@ class CampusVpnService : VpnService() {
 
             val tunIn = FileInputStream(pfd.fileDescriptor)
             val tunOut = FileOutputStream(pfd.fileDescriptor)
-            val dnsForwarder = DnsForwarder(buildUpstreamServers(dnsServers))
+            val dnsForwarder = DnsForwarder(buildCampusDns(dnsServers))
+            tunnelDnsTimeoutLogged = false
             this@CampusVpnService.dnsForwarder = dnsForwarder
 
             Thread(
@@ -330,6 +334,8 @@ class CampusVpnService : VpnService() {
                         VpnRuntime.log(getString(R.string.vpn_log_rx_non_ipv4, packet.size))
                         continue
                     }
+                    // 隧道 DNS 回包：先通知转发器完成等待中的查询，再照常写回 tun 给系统解析器。
+                    dnsForwarder?.onTunnelResponse(packet)
                     synchronized(tunWriteLock) { tunOut.write(packet) }
                 }
             } catch (e: Exception) {
@@ -388,18 +394,18 @@ class CampusVpnService : VpnService() {
                     val srcMatches = n >= 20 && buf[12] == selfIp[0] && buf[13] == selfIp[1] &&
                         buf[14] == selfIp[2] && buf[15] == selfIp[3]
                     if (version != 4 || !srcMatches) continue
-                    // UDP/53 DNS 查询改由本地 TCP DNS 转发器处理，不再写入 L3IP tx 流
-                    // （隧道转发 UDP DNS 无回包，会导致系统解析器完全拿不到结果）。
+                    // UDP/53 DNS 查询：优先经 VPN 隧道发给校内 DNS（原样写入 L3IP tx 流，
+                    // 回包由 rx 流写回 tun）；同时登记等待，隧道超时无回包时再做直连 TCP DNS 回退
+                    // （校内域名只允许校内 DNS 解析，绝不让公网 DNS 抢答）。
                     val dnsQuery = DnsPacket.parseQuery(buf, n)
                     if (dnsQuery != null) {
+                        val pending = dnsForwarder.registerTunnelQuery(dnsQuery)
+                        tls.write(buf.copyOf(n))
                         val directNet = runCatching {
                             DirectNetwork(this@CampusVpnService).selectDirectNetwork()
                         }.getOrNull()
-                        if (directNet != null) {
-                            dispatchDnsQuery(directNet, dnsQuery, tunOut, dnsForwarder, mtu)
-                            continue
-                        }
-                        // 没有可用的非 VPN 直连网络时退回旧行为，把包交给隧道
+                        dispatchDnsFallback(directNet, dnsQuery, pending, tunOut, dnsForwarder, mtu)
+                        continue
                     }
                     tls.write(buf.copyOf(n))
                 }
@@ -415,17 +421,15 @@ class CampusVpnService : VpnService() {
         }
     }
 
-    /** 上游 DNS 顺序：tun 配置的校内 DNS 优先，再公网回退（去重保序）。 */
-    private fun buildUpstreamServers(dnsServers: List<String>): List<String> {
+    /** 校内 DNS 列表：tun 配置的 DNS（去重保序）；公网 DNS 仅用于非校内域名的直连回退。 */
+    private fun buildCampusDns(dnsServers: List<String>): List<String> {
         val ordered = LinkedHashSet<String>()
         dnsServers.map { it.trim() }.filter { it.isNotEmpty() }.forEach { ordered.add(it) }
-        ordered.add("223.5.5.5")
-        ordered.add("114.114.114.114")
         return ordered.toList()
     }
 
     private fun ensureDnsExecutor(): ExecutorService = synchronized(dnsExecutorLock) {
-        dnsExecutor?.takeIf { !it.isShutdown } ?: Executors.newFixedThreadPool(2) { r ->
+        dnsExecutor?.takeIf { !it.isShutdown } ?: Executors.newFixedThreadPool(4) { r ->
             Thread(r, "campus-vpn-dns").apply { isDaemon = true }
         }.also { dnsExecutor = it }
     }
@@ -437,31 +441,51 @@ class CampusVpnService : VpnService() {
         }
     }
 
-    private fun dispatchDnsQuery(
-        network: android.net.Network,
+    /**
+     * DNS 隧道兜底：等待隧道回包（rx 流已写回 tun 时直接结束）；
+     * 超时后若仍有非 VPN 直连网络，则通过直连 TCP DNS 回退并构造 UDP 响应写回 tun。
+     */
+    private fun dispatchDnsFallback(
+        network: android.net.Network?,
         query: DnsQuery,
+        pending: DnsForwarder.TunnelPending?,
         tunOut: FileOutputStream,
         forwarder: DnsForwarder,
         mtu: Int,
     ) {
-        val executor = runCatching { ensureDnsExecutor() }.getOrNull() ?: return
+        val executor = runCatching { ensureDnsExecutor() }.getOrNull()
+        if (executor == null) {
+            forwarder.cancelPending(pending)
+            return
+        }
         runCatching {
             executor.execute {
                 try {
-                    if (!running) return@execute
-                    val response = forwarder.query(network, query.payload) { server, err ->
+                    if (pending != null) {
+                        if (pending.await(TUNNEL_DNS_TIMEOUT_MS)) return@execute
+                        forwarder.cancelPending(pending)
+                        if (!tunnelDnsTimeoutLogged) {
+                            tunnelDnsTimeoutLogged = true
+                            VpnRuntime.log(getString(R.string.vpn_log_dns_tunnel_timeout))
+                        }
+                    }
+                    if (network == null || !running) return@execute
+                    val response = forwarder.queryDirect(network, query.payload) { server, err ->
                         VpnRuntime.log(
                             getString(R.string.vpn_log_dns_forward_failed, server, err.javaClass.simpleName),
                         )
-                    } ?: return@execute
+                    } ?: DnsPacket.buildServfail(query) ?: return@execute
                     val packet = DnsPacket.buildResponse(query, response, mtu) ?: return@execute
                     if (!running) return@execute
                     synchronized(tunWriteLock) { tunOut.write(packet) }
                 } catch (e: Exception) {
                     VpnRuntime.log(getString(R.string.vpn_log_dns_forward_failed, "-", errDetail(e)))
+                } finally {
+                    forwarder.cancelPending(pending)
                 }
             }
         }.onFailure {
+            forwarder.cancelPending(pending)
             VpnRuntime.log(getString(R.string.vpn_log_dns_forward_failed, "-", errDetail(it)))
         }
     }
@@ -545,6 +569,9 @@ class CampusVpnService : VpnService() {
         private const val NOTIF_CHANNEL = "campus_vpn"
         private const val NOTIF_ID = 0x5650
         private const val HANDSHAKE_TIMEOUT_MS = 12000
+
+        /** 等待隧道路径 DNS 回包的时长；超时后走直连 TCP DNS 回退。 */
+        private const val TUNNEL_DNS_TIMEOUT_MS = 1500L
 
         fun startIntent(
             context: Context,

@@ -162,4 +162,5 @@
     <string name="vpn_log_tx_closed">tx stream closed (attempt %1$d): %2$s</string>
     <string name="vpn_log_disconnected">Disconnected</string>
     <string name="vpn_log_dns_forward_failed">Local DNS forward failed (upstream %1$s): %2$s</string>
+    <string name="vpn_log_dns_tunnel_timeout">Tunnel DNS got no reply, falling back to direct TCP DNS</string>
 </resources>
