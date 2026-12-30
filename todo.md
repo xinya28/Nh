@@ -100,6 +100,8 @@
 
 ## 已完成（2026-12-30 第七轮修复，待用户验证）
 
+> 本轮构建：版本 `0.6.1`（versionCode 13），dev `b8389a2`，CI run `52711388795` 成功，已更新预发布 `v0.6.1-pre-dev`（`Nh_android_arm64_13_release.apk` / `Nh_android_arm64_13_debug.apk`）；已覆盖安装到设备（0.6.1），待用户验证。
+
 - [x] **校园 VPN 的 DNS 走的是校外/直连网络而非校内解析，导致校内域名无法解析**
   - 根因：`txLoop` 拦截 DNS 后只走非 VPN 直连网络，`DnsForwarder` 把校内 DNS 与公网 DNS（223.5.5.5、114.114.114.114）**并发竞速**；蜂窝网络下校内 DNS 不可达，公网 DNS 先回包（校内域名得到 NXDOMAIN/错误结果），校内域名解析失败。
   - 修复：DNS 改为**优先走 VPN 隧道**——`txLoop` 把 UDP/53 查询原样写入 L3IP tx 流并在 `DnsForwarder.registerTunnelQuery` 登记，`rxLoop` 收到隧道回包先 `onTunnelResponse`（按 DNS 事务 ID + 客户端端口匹配）完成等待再照常写回 tun；仅当隧道 1.5 秒无回包才走直连 TCP DNS 回退（`dispatchDnsFallback` → `DnsForwarder.queryDirect`）：
