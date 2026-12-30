@@ -139,7 +139,7 @@
 - [x] **每天 0:00–6:00 校园卡服务关闭：余额与登录状态都直接读缓存，不刷新不报掉登录**
   - `CardController` 新增 `isServiceClosed()`（本地 `LocalTime` 0–6 点）与 `CardUiState.serviceClosed`；休市时 `ensureFresh`/`refresh`/`start` 只读 `CardStore.cachedSnapshot()`（含新增缓存 `deals`），视为已登录、不报错、不置过期、不调用 `expireSession`；`refreshQr` 及二维码轮询不受限；跨 6:00 恢复刷新；`CampusCardScreen` 显示中性提示「校园卡服务暂未开放（每日 0:00–6:00），当前显示缓存数据」并每 30 秒检测恢复。
 - [x] **统一身份认证会话隔一段时间就过期：需要像南师 App 那样持久化保持登录**
-  - `UnifiedAuth` 新增 `cas_sso_cookies`（SecurePrefs 加密）保存 CAS 域 SSO Cookie（如 CASTGC），并提供回灌/抓取与合并 header；`AuthWebViewDialog` 登录/合并登录前后回灌与抓取；`ScheduleApi` 静默续期前回灌 CAS SSO Cookie，仅明确停在认证页才判 `AUTH_EXPIRED`，WebView 不可用/超时按临时失败；`ScheduleController` 过期后前台每 5 分钟自动尝试静默续期，成功自动清 `sessionExpired`；新增中英文提示文案。官方「南师」App 本机未安装、联网检索受限，未能确认其实现机制。
+  - `UnifiedAuth` 新增 `cas_sso_cookies`（SecurePrefs 加密）保存 CAS 域 SSO Cookie（如 CASTGC），并提供回灌/抓取与合并 header；`AuthWebViewDialog` 登录/合并登录前后回灌与抓取；`ScheduleApi` 静默续期前回灌 CAS SSO Cookie，仅明确停在认证页才判 `AUTH_EXPIRED`，WebView 不可用/超时按临时失败；`ScheduleController` 过期后前台每 5 分钟自动尝试静默续期，成功自动清 `sessionExpired`；新增中英文提示文案。「南师 App」即设备内已安装的官方「南京师范大学」App（包名 `com.wisedu.cpdaily.njnu`，v10.1.2），如需可反查其登录持久化与 CAS SSO 续期做法作为参考。
 
 ## 已完成（2026-12-30 第五轮修复，待用户验证）
 
