@@ -100,16 +100,18 @@
 
 ## 已完成（2026-12-30 第八轮修复，待用户验证）
 
+> 本轮构建：版本 `0.6.2`（versionCode 14），dev `a8ad568`，CI run `52716385301` 成功，已更新预发布 `v0.6.2-pre-dev`（`Nh_android_arm64_14_release.apk` / `Nh_android_arm64_14_debug.apk`）；已覆盖安装到设备（0.6.2），待用户验证。
+
 - [x] **校园 VPN 下校内网站正常，但校外网站无法加载（疑似默认路由全量入隧道，网关不转发外网流量）**
-  - 现象（0.6.1-13，用户日志 `Download\/NNUHelper\/nnuhelper-log-20261230-164238.txt`，16:41:50 会话）：VPN 连接成功（tun 建立 `路由=0.0.0.0\/0`、tx\/rx 流已建立），校内网站访问与解析正常，但校外网站无法加载；日志 16:41:52 出现「隧道 DNS 无回包，改用直连 TCP DNS 回退」。
-  - 根因线索：`CampusVpnService.startTunnel` 默认 `routeAll = true` 且 `VpnScreen.connect()` 不传该参数，tun 加了默认路由 `0.0.0.0\/0`——所有外网流量都进 L3IP 隧道；L3IP 网关（校园内网网关）应只路由校内网段、不 NAT 外网流量，故校外网站 TCP 无响应卡住。DNS 已通过直连回退解析（校外域名走公网 DNS、校内域名走校内 DNS），所以「解析得到但连不上」是路由问题而非 DNS 问题。
-  - 修复方向：改为分流（split tunnel）——只把校内网段路由进 VPN，其余（校外）流量走物理网络默认路由。现有 `routeAll=false` 分支路由不完整：已有 10.0.0.0\/8、172.16.0.0\/12、192.168.0.0\/16、210.29.0.0\/16，**缺 202.119.0.0\/16**（vpn.nnu.edu.cn 202.119.106.164、校内 DNS 202.119.104.10\/12 都在此段），需补上并核对学校其它网段（如 202.112.0.0\/13 等）；同时确认分流后 DNS 逻辑（校内域名走校内 DNS\/隧道、校外域名走公网 DNS + 物理网络）正常工作，避免把物理网卡的 DNS 请求误送进 tunnel；也可考虑保留全量路由但把校外流量（非校内网段）用 `addDisallowedApplication` 之类方式排除。修好后验证：VPN 连上后校内网站、校外网站都能打开，DNS 正常。
-  - 修复：① 默认改为分流（split tunnel）：`onStartCommand` 的 `EXTRA_ROUTE_ALL` 与 `startIntent(routeAll)` 默认均改为 `false`；`routeAll=false` 路由补齐 `202.119.0.0\/16`（保留 10.0.0.0\/8、172.16.0.0\/12、192.168.0.0\/16、210.29.0.0\/16 及 DNS \/32 路由，不加 202.112.0.0\/13），只把校内网段路由进隧道、其余走物理网络默认路由。② DNS 不再走隧道也不等待 1.5 秒超时：L3IP 网关转发 UDP DNS 一直无回包，`txLoop` 遇到 UDP\/53 查询不再写入 tx 流，改为立即派发到 DNS 线程池经非 VPN 直连网络走直连 TCP DNS（`dispatchDnsQuery` → `DnsForwarder.queryDirect`），保留按域名分流（校内域名只查校内 DNS，失败返回 SERVFAIL；校外域名只查公网 DNS）；删除隧道 DNS 等待相关死代码（`TunnelPending`、`registerTunnelQuery`、`cancelPending`、`onTunnelResponse`、`vpn_log_dns_tunnel_timeout` 等）。③ 版本号 0.6.1 → 0.6.2（versionCode 14）。
+  - 现象（0.6.1-13，用户日志 `Download/NNUHelper/nnuhelper-log-20261230-164238.txt`，16:41:50 会话）：VPN 连接成功（tun 建立 `路由=0.0.0.0/0`、tx/rx 流已建立），校内网站访问与解析正常，但校外网站无法加载；日志 16:41:52 出现「隧道 DNS 无回包，改用直连 TCP DNS 回退」。
+  - 根因线索：`CampusVpnService.startTunnel` 默认 `routeAll = true` 且 `VpnScreen.connect()` 不传该参数，tun 加了默认路由 `0.0.0.0/0`——所有外网流量都进 L3IP 隧道；L3IP 网关（校园内网网关）应只路由校内网段、不 NAT 外网流量，故校外网站 TCP 无响应卡住。DNS 已通过直连回退解析（校外域名走公网 DNS、校内域名走校内 DNS），所以「解析得到但连不上」是路由问题而非 DNS 问题。
+  - 修复方向：改为分流（split tunnel）——只把校内网段路由进 VPN，其余（校外）流量走物理网络默认路由。现有 `routeAll=false` 分支路由不完整：已有 10.0.0.0/8、172.16.0.0/12、192.168.0.0/16、210.29.0.0/16，**缺 202.119.0.0/16**（vpn.nnu.edu.cn 202.119.106.164、校内 DNS 202.119.104.10/12 都在此段），需补上并核对学校其它网段（如 202.112.0.0/13 等）；同时确认分流后 DNS 逻辑（校内域名走校内 DNS/隧道、校外域名走公网 DNS + 物理网络）正常工作，避免把物理网卡的 DNS 请求误送进 tunnel；也可考虑保留全量路由但把校外流量（非校内网段）用 `addDisallowedApplication` 之类方式排除。修好后验证：VPN 连上后校内网站、校外网站都能打开，DNS 正常。
+  - 修复：① 默认改为分流（split tunnel）：`onStartCommand` 的 `EXTRA_ROUTE_ALL` 与 `startIntent(routeAll)` 默认均改为 `false`；`routeAll=false` 路由补齐 `202.119.0.0/16`（保留 10.0.0.0/8、172.16.0.0/12、192.168.0.0/16、210.29.0.0/16 及 DNS /32 路由，不加 202.112.0.0/13），只把校内网段路由进隧道、其余走物理网络默认路由。② DNS 不再走隧道也不等待 1.5 秒超时：L3IP 网关转发 UDP DNS 一直无回包，`txLoop` 遇到 UDP/53 查询不再写入 tx 流，改为立即派发到 DNS 线程池经非 VPN 直连网络走直连 TCP DNS（`dispatchDnsQuery` → `DnsForwarder.queryDirect`），保留按域名分流（校内域名只查校内 DNS，失败返回 SERVFAIL；校外域名只查公网 DNS）；删除隧道 DNS 等待相关死代码（`TunnelPending`、`registerTunnelQuery`、`cancelPending`、`onTunnelResponse`、`vpn_log_dns_tunnel_timeout` 等）。③ 版本号 0.6.1 → 0.6.2（versionCode 14）。
   - 验证：待用户真机验证（VPN 连上后校内网站、校外网站均可打开，DNS 解析正常、无 1.5 秒等待）。
 
 ## 已完成（2026-12-30 第七轮修复，用户反馈校外网站无法加载）
 
-> 本轮构建：版本 `0.6.1`（versionCode 13），dev `b8389a2`，CI run `52711388795` 成功，已更新预发布 `v0.6.1-pre-dev`（`Nh_android_arm64_13_release.apk` / `Nh_android_arm64_13_debug.apk`）；已覆盖安装到设备（0.6.1），待用户验证。
+> 本轮构建：版本 `0.6.1`（versionCode 13），dev `b8389a2`，CI run `52711388795` 成功，已更新预发布 `v0.6.1-pre-dev`（`Nh_android_arm64_13_release.apk` / `Nh_android_arm64_13_debug.apk`）；已覆盖安装到设备（0.6.1）。用户反馈：校内网站访问与解析正常，校外网站无法加载。
 
 - [x] **校园 VPN 的 DNS 走的是校外/直连网络而非校内解析，导致校内域名无法解析**
   - 根因：`txLoop` 拦截 DNS 后只走非 VPN 直连网络，`DnsForwarder` 把校内 DNS 与公网 DNS（223.5.5.5、114.114.114.114）**并发竞速**；蜂窝网络下校内 DNS 不可达，公网 DNS 先回包（校内域名得到 NXDOMAIN/错误结果），校内域名解析失败。
