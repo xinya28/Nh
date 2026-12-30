@@ -97,8 +97,9 @@
 ## 进行中
 
 - [ ] **32 位（armeabi-v7a）版本无法正常运行：检查并适配**
-  - 现象：用户反馈 32 位版本运行异常，需要排查并做好适配（具体表现待用户补充；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
+  - 现象（用户补充）：32 位版本**启动后无画面、黑屏**（能装能启动但屏幕全黑，没有 UI 渲染）；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
   - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
+  - 黑屏补充排查：优先看 32 位设备 `adb logcat`（崩溃/异常栈、Surface/RenderThread 错误、Skia/GPU 兼容、`miuix-blur`/`RenderEffect`/`graphicsLayer` 的兼容性）；检查 `MainActivity` 冷启动路径（OOBE/Splash/主题初始化、`BiometricGate`/`SecureScreen`/防截屏 FLAG_SECURE 是否在 32 位/低版本上导致黑屏、`NavigationEvent`/预测性返回隐藏 API 兼容、Compose 版本在 32 位下的渲染）；对照 64 位同设备正常、32 位黑屏差异定位。
   - 需求：32 位版本能正常安装、启动并完整使用各功能；中英文/资源/图标正确。
 
 ## 已完成（2026-12-31 第十二轮：桌面图标改用 OOBE Logo 与版本标记，待用户验证）
