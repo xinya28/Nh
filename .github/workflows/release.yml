@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v0.6.3)'
+        description: 'Release tag (e.g. v0.6.4)'
         required: true
-        default: 'v0.6.3'
+        default: 'v0.6.4'
       prerelease:
         description: 'Publish as prerelease (auto true on non-main branch)'
         required: false
@@ -119,24 +119,35 @@ jobs:
               TAG="${BASE_TAG}-pre"
             fi
             RELEASE_KIND="prerelease"
-            RELEASE_APK="Nh_${VERSION_CODE}_android_arm64-v8a_release.apk"
-            DEBUG_APK="Nh_${VERSION_CODE}_android_arm64-v8a_debug.apk"
           else
             TAG="$BASE_TAG"
             RELEASE_KIND="formal"
-            RELEASE_APK="Nh_${VERSION_CODE}_android_arm64-v8a.apk"
-            DEBUG_APK=""
+          fi
+
+          # 按 ABI 分流打包：arm64-v8a（64 位）与 armeabi-v7a（32 位）各一套
+          if [ "$RELEASE_KIND" = "prerelease" ]; then
+            RELEASE_APK_ARM64="Nh_${VERSION_CODE}_android_arm64-v8a_release.apk"
+            RELEASE_APK_ARM32="Nh_${VERSION_CODE}_android_armeabi-v7a_release.apk"
+            DEBUG_APK_ARM64="Nh_${VERSION_CODE}_android_arm64-v8a_debug.apk"
+            DEBUG_APK_ARM32="Nh_${VERSION_CODE}_android_armeabi-v7a_debug.apk"
+          else
+            RELEASE_APK_ARM64="Nh_${VERSION_CODE}_android_arm64-v8a.apk"
+            RELEASE_APK_ARM32="Nh_${VERSION_CODE}_android_armeabi-v7a.apk"
+            DEBUG_APK_ARM64=""
+            DEBUG_APK_ARM32=""
           fi
 
           rm -rf dist
           mkdir -p dist/apk
-          cp app/build/outputs/apk/release/app-release.apk "dist/apk/${RELEASE_APK}"
-          APKS=("dist/apk/${RELEASE_APK}")
-          FILES="dist/apk/${RELEASE_APK}"
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "dist/apk/${RELEASE_APK_ARM64}"
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk "dist/apk/${RELEASE_APK_ARM32}"
+          APKS=("dist/apk/${RELEASE_APK_ARM64}" "dist/apk/${RELEASE_APK_ARM32}")
+          FILES="dist/apk/${RELEASE_APK_ARM64}"$'\n'"dist/apk/${RELEASE_APK_ARM32}"
           if [ "$RELEASE_KIND" = "prerelease" ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk "dist/apk/${DEBUG_APK}"
-            APKS+=("dist/apk/${DEBUG_APK}")
-            FILES="${FILES}"$'\n'"dist/apk/${DEBUG_APK}"
+            cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk "dist/apk/${DEBUG_APK_ARM64}"
+            cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk "dist/apk/${DEBUG_APK_ARM32}"
+            APKS+=("dist/apk/${DEBUG_APK_ARM64}" "dist/apk/${DEBUG_APK_ARM32}")
+            FILES="${FILES}"$'\n'"dist/apk/${DEBUG_APK_ARM64}"$'\n'"dist/apk/${DEBUG_APK_ARM32}"
           fi
 
           bash .github/scripts/release-notes.sh "$RELEASE_KIND" "$TAG" "$VERSION" "$VERSION_CODE" "$SHORT_SHA" \
@@ -150,8 +161,10 @@ jobs:
             echo "version=$VERSION"
             echo "version_code=$VERSION_CODE"
             echo "short_sha=$SHORT_SHA"
-            echo "release_apk=$RELEASE_APK"
-            echo "debug_apk=$DEBUG_APK"
+            echo "release_apk_arm64=$RELEASE_APK_ARM64"
+            echo "release_apk_arm32=$RELEASE_APK_ARM32"
+            echo "debug_apk_arm64=$DEBUG_APK_ARM64"
+            echo "debug_apk_arm32=$DEBUG_APK_ARM32"
             echo "files<<EOF"
             echo "$FILES"
             echo "EOF"
@@ -160,8 +173,8 @@ jobs:
           ls -lR dist
 
       - name: Replace existing prerelease for same tag
-        # 预发布每次只保留本次构建的 release+debug 两个 APK：同一 tag 已有 prerelease 时先删除旧 release 与旧 tag，
-        # 避免每次 dev 构建都把新 APK 追加进同一个 release 里越堆越多。
+        # 预发布每次只保留本次构建的 4 个 APK（arm64-v8a / armeabi-v7a 各 release + debug）：
+        # 同一 tag 已有 prerelease 时先删除旧 release 与旧 tag，避免每次 dev 构建都把新 APK 追加进同一个 release 里越堆越多。
         if: steps.prepare.outputs.is_prerelease == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

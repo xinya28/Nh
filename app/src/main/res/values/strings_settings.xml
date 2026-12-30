@@ -72,6 +72,7 @@
     <string name="stg_privacy_item_revoke">权限可随时在系统设置中关闭，不影响其它功能使用。</string>
     <string name="stg_system_environment">系统与环境</string>
     <string name="stg_device_model">设备型号</string>
+    <string name="stg_device_model_summary">%1$s (%2$s)</string>
     <string name="stg_android_version">Android 版本</string>
     <string name="stg_os_version">OS 版本</string>
     <string name="stg_content_licenses">内容与许可</string>

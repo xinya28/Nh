@@ -5,7 +5,7 @@
 ## 1. 项目概览
 
 - **NNU Helper**（仓库名 `Nh`）——南京师范大学 Android 校园助手：课表、校园卡、宿舍电费、生活用水码与校园 VPN。
-- 包名 `io.github.xinya28.Nh`；`versionName 0.6.3` / `versionCode 15`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
+- 包名 `io.github.xinya28.Nh`；`versionName 0.6.4` / `versionCode 16`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
 - 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
 - 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；校园 VPN 门户登录可用（保存密码/自动登录 + 证书指纹固定），L3IP 隧道修复为 32 字节 SessionId + TLS 1.1 RC4-SHA，并修复建 tun 后域名解析死锁与 tx 流杂包导致的断开；路由与 DNS 改由服务端下发（参考 EasyConnect，读取 `/por/rclist.csp`、`/por/conf.csp` 转最小 CIDR 与 DNS/filter/data，配置缺失时兜底全量隧道与默认 DNS，待用户真机验证）；DNS 经非 VPN 直连网络走 TCP DNS，按服务端域名规则与静态 hosts 解析；统一认证登录后校园卡会话改由应用级作用域自动建立；通知设置页的通知权限/类型与组件通知布局已实现，但课程与电费提醒目前只保存偏好、尚未实现推送；生物验证开启后通过系统生物识别/锁屏凭据门禁保护应用前台访问（冷启动与回到前台均验证，未通过时遮挡内容并防截屏）；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（GitHub 仓库已配置 4 个 release 签名 Secrets，CI release 包使用正式发布密钥签名、debug 包使用仓库固定 debug.keystore 签名；本地缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
@@ -32,9 +32,9 @@
 cd Nh
 . ./toolchain.env                 # 本机才有：JAVA_HOME / ANDROID_HOME / GRADLE_USER_HOME
 ./gradlew --no-daemon :app:assembleDebug
-./gradlew --no-daemon :app:assembleRelease   # 产物：app/build/outputs/apk/release/app-release.apk
+./gradlew --no-daemon :app:assembleRelease   # 产物：app/build/outputs/apk/release/app-{arm64-v8a,armeabi-v7a}-release.apk
 
-cp app/build/outputs/apk/debug/app-debug.apk /data/local/tmp/nnuhelper-debug.apk
+cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk /data/local/tmp/nnuhelper-debug.apk
 pm install -r /data/local/tmp/nnuhelper-debug.apk
 am force-stop io.github.xinya28.Nh
 ```
@@ -207,7 +207,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 - 发版前在 `RELEASE_NOTES.md` 写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述即可，不要为凑数写无关或内部细节（不要内部技术流水账），更新内容按 `### 更新`、`### 改进`、`### 修复`、`### 移除` 分子标题（按需）；性能类改动归入改进，不归修复；界面/交互类改动只写“界面改进”或“交互改进”，不展开细节；Release 会自动使用；发下一版前替换为新内容。
 - Release 正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块；更新内容使用 Emoji 子标题（`## 🚀 新增功能与优化` / `## 🐛 Bug 修复` / `## ⚠️ 破坏性更改` / `## 🧹 改进` / `## 🗑️ 移除`，条目 `- 【模块】...`）；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」）。
 - 正式 Release 不放 debug 包；不稳定开发分支（手动触发时非 `main` 或勾选 `prerelease`）发 prerelease（tag `<TAG>-pre` 或 `<TAG>-pre-<分支名>`）。
-- 发布标题统一 `版本号-versionCode`；预发布资产 `Nh_<versionCode>_android_arm64-v8a_release.apk` / `Nh_<versionCode>_android_arm64-v8a_debug.apk`，正式 Release 仅 `Nh_<versionCode>_android_arm64-v8a.apk`（不放 debug 包）；同 tag 预发布构建会先删除旧 release/tag 只保留本次两个 APK。
+- 发布标题统一 `版本号-versionCode`；按 ABI 分流（`arm64-v8a` 64 位、`armeabi-v7a` 32 位）：预发布资产 `Nh_<versionCode>_android_<abi>_release.apk` / `Nh_<versionCode>_android_<abi>_debug.apk`，正式 Release 仅 `Nh_<versionCode>_android_<abi>.apk`（不放 debug 包）；同 tag 预发布构建会先删除旧 release/tag 只保留本次 4 个 APK。
 - `*NOTES.md`、secrets、local、toolchain 等不入库。
 
 ## 12. 协作约定

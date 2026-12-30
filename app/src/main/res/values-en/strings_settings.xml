@@ -72,6 +72,7 @@
     <string name="stg_privacy_item_revoke">Permissions can be turned off anytime in system settings without affecting other features.</string>
     <string name="stg_system_environment">System &amp; environment</string>
     <string name="stg_device_model">Device model</string>
+    <string name="stg_device_model_summary">%1$s (%2$s)</string>
     <string name="stg_android_version">Android version</string>
     <string name="stg_os_version">OS version</string>
     <string name="stg_content_licenses">Content &amp; licenses</string>

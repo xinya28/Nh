@@ -98,6 +98,16 @@
 
 （暂无）
 
+## 已完成（2026-12-30 第十轮：32 位适配与关于页架构显示）
+
+- [ ] **为 32 位（armeabi-v7a）做适配**
+  - 构建按 ABI 分流：`app/build.gradle.kts` 启用 `splits.abi`（`arm64-v8a`、`armeabi-v7a`，不额外生成 universal 包），每个 APK 只包含对应架构的原生库（`libandroidx.graphics.path.so` 两种架构都有）；APK 的 versionCode 仍为 16。
+  - 发布工作流 `.github/workflows/release.yml` 同时收集两种架构：预发布上传 4 个资产 `Nh_<versionCode>_android_arm64-v8a_{release,debug}.apk`、`Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`；正式 Release 上传 2 个资产 `Nh_<versionCode>_android_arm64-v8a.apk`、`Nh_<versionCode>_android_armeabi-v7a.apk`。
+  - 版本 0.6.3 → 0.6.4（versionCode 15 → 16），同步 AGENTS/BUILD/HANDOFF/TASKS 文档。
+  - 验证：本地 `:app:assembleDebug` 产出 `app-arm64-v8a-debug.apk`（仅 `lib/arm64-v8a`）与 `app-armeabi-v7a-debug.apk`（仅 `lib/armeabi-v7a`），两者 versionCode=16，待用户真机验证。
+- [ ] **关于页「设备型号」显示架构**
+  - `AboutScreen` 设备型号行改为显示 `设备型号 (主架构)`（新增 `stg_device_model_summary` 中英文文案，架构取 `AboutPhoneUtils.getAbi()`，与主页设备信息一致），如 `REDMI K90 (arm64-v8a)`。
+
 ## 已完成（2026-12-30 发布资产命名调整）
 
 - [x] **Release 资产命名调整**：预发布资产为 `Nh_<versionCode>_android_arm64-v8a_release.apk` / `Nh_<versionCode>_android_arm64-v8a_debug.apk`，正式 Release 为 `Nh_<versionCode>_android_arm64-v8a.apk`（仍不放 debug 包）；架构名按 Android ABI 标准写法 `arm64-v8a` 规范化（此前为 `arm64`）。

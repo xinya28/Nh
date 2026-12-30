@@ -261,6 +261,7 @@ private fun AboutMainPage(
 
     val versionLabel = remember { AppVersion.label }
     val deviceModel = remember { AboutPhoneUtils.getDeviceModel() }
+    val deviceAbi = remember { AboutPhoneUtils.getAbi() }
     val androidVersion = remember { AboutPhoneUtils.getAndroidVersion() }
     val osVersion = remember { AboutPhoneUtils.getOsVersion() }
 
@@ -579,7 +580,7 @@ private fun AboutMainPage(
                                 )
                             },
                             title = stringResource(R.string.stg_device_model),
-                            summary = deviceModel,
+                            summary = stringResource(R.string.stg_device_model_summary, deviceModel, deviceAbi),
                         )
                         BasicComponent(
                             startAction = {
