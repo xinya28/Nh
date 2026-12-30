@@ -138,6 +138,37 @@ if(window.__layoutFixLastH<400 && !window.__layoutFixTimer){
 }catch(e){window.__layoutFixErr=(e&&e.message)||(''+e);}})()
 """.trimIndent()
 
+/**
+ * 学校登录页删掉了「记住我」复选框，导致 CAS TGT 只是 session Cookie；
+ * 登录前向密码登录表单注入 rememberMe=true 与 rmShown=1 隐藏字段（Wisedu CAS 勾选记住我后 POST 这两个字段），
+ * 获得 7 天持久 SSO。幂等、try/catch 包裹，只对 auth 页注入。
+ */
+private const val REMEMBER_ME_JS = """
+(function(){try{
+var forms=(document.querySelectorAll('form#pwdFromId,input[name="username"],input[name="passwordText"]'));
+var seen=[];
+for(var i=0;i<forms.length;i++){
+  var el=forms[i];
+  var f=(el.tagName==='FORM')?el:(el.form||el.closest('form'));
+  if(!f||seen.indexOf(f)>=0)continue;
+  seen.push(f);
+  var hasUser=f.querySelector('input[name="username"]')||f.id==='pwdFromId';
+  if(!hasUser)continue;
+  if(!f.querySelector('input[name="rememberMe"]')){
+    var r=document.createElement('input');
+    r.type='hidden';r.name='rememberMe';r.value='true';r.id='nhRememberMe';
+    f.appendChild(r);
+  }
+  if(!f.querySelector('input[name="rmShown"]')){
+    var s=document.createElement('input');
+    s.type='hidden';s.name='rmShown';s.value='1';s.id='nhRmShown';
+    f.appendChild(s);
+  }
+}
+window.__nhRememberMeDone=(window.__nhRememberMeDone||0)+1;
+}catch(e){}})()
+""".trimIndent()
+
 /** 在系统浏览器（默认浏览器 / Chrome Custom Tabs）打开统一身份认证登录页。 */
 private fun openInBrowser(context: Context, url: String): Boolean = runCatching {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
@@ -489,7 +520,8 @@ private fun UnifiedAuthWebViewDialogImpl(
         if (scheduleHost.isBlank() || host != scheduleHost) return
         if (host.contains("authserver") || href.contains("authserver")) return
         // 课表域已通过 CAS SSO 换票成功：先持久化 CAS 域 SSO Cookie（如 CASTGC），供后续静默续期。
-        runCatching { CasSsoCookies.capture(context.applicationContext, authSessionStore) }
+        val casCaptured = runCatching { CasSsoCookies.capture(context.applicationContext, authSessionStore) }.getOrDefault(0)
+        Log.i(TAG, "cas sso cookies captured after login count=$casCaptured")
         val cm = CookieManager.getInstance()
         val serviceUrl = endpoints.scheduleServiceUrl.trim().ifBlank { scheduleCookieUrl }
         val merged = LinkedHashMap<String, String>()
@@ -546,7 +578,8 @@ private fun UnifiedAuthWebViewDialogImpl(
                         combinedStage = 1
                         combinedScheduleStartedAt = System.currentTimeMillis()
                         status = AppStrings.get(R.string.auth_status_loading)
-                        runCatching { CasSsoCookies.capture(context.applicationContext, authSessionStore) }
+                        val casCaptured = runCatching { CasSsoCookies.capture(context.applicationContext, authSessionStore) }.getOrDefault(0)
+                        Log.i(TAG, "cas sso cookies captured after card count=$casCaptured")
                         runCatching { CasSsoCookies.restore(context.applicationContext, authSessionStore) }
                         webView?.loadUrl(scheduleLoginUrl)
                     } else {
@@ -774,6 +807,8 @@ private fun UnifiedAuthWebViewDialogImpl(
                                                 // 统一认证 CAS 域页面加载完成后，及时持久化新种下的 SSO Cookie（如 CASTGC）。
                                                 val saved = runCatching { CasSsoCookies.capture(appCtx, authSessionStore) }.getOrDefault(0)
                                                 Log.i(TAG, "cas sso cookies captured count=$saved")
+                                                // 登录页自动注入 rememberMe=true / rmShown=1，让 CAS 种下 7 天持久 SSO Cookie。
+                                                v.evaluateJavascript(REMEMBER_ME_JS, null)
                                             }
                                             for (delayMs in longArrayOf(300L, 1000L, 2500L)) {
                                                 v.postDelayed({ applyLayoutFix(v) }, delayMs)

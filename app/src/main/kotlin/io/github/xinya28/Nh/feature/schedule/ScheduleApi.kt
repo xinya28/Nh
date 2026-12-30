@@ -686,7 +686,8 @@ object ScheduleWebViewFetcher {
             AppLogger.i(TAG, "cookie writeback merged=$merged")
         }
         if (!finalResult.authPage) {
-            runCatching { CasSsoCookies.capture(appCtx, sessionStore) }
+            val casCaptured = runCatching { CasSsoCookies.capture(appCtx, sessionStore) }.getOrDefault(0)
+            AppLogger.i(TAG, "cas sso capture count=$casCaptured")
         }
         finalResult
     }

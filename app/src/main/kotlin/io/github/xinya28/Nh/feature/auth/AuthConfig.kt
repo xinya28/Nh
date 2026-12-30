@@ -68,8 +68,28 @@ object AuthConfig {
             "&format=JSON"
     }
 
-    /** 从 URL 中取 host（失败返回空串）。 */
-    fun hostOf(url: String): String = runCatching {
-        java.net.URI(url).host.orEmpty()
-    }.getOrDefault("")
+    /**
+     * 从 URL 中取 host（手工解析 authority，失败返回空串）。
+     * 不用 [java.net.URI]：登录页模板 `...?service={service}` 的花括号会让 URI 构造抛异常，
+     * 导致之前 host 恒为空、CAS SSO Cookie 抓取/回灌始终为 0。
+     */
+    fun hostOf(url: String): String {
+        val raw = url.trim()
+        val schemeIdx = raw.indexOf("://")
+        if (schemeIdx < 0) return ""
+        var rest = raw.substring(schemeIdx + 3)
+        val cut = rest.indexOfFirst { it == '/' || it == '?' || it == '#' }
+        if (cut >= 0) rest = rest.substring(0, cut)
+        val at = rest.lastIndexOf('@')
+        if (at >= 0) rest = rest.substring(at + 1)
+        if (rest.isBlank()) return ""
+        return if (rest.startsWith("[")) {
+            // IPv6 字面量：[::1]:8443
+            val close = rest.indexOf(']')
+            if (close <= 1) "" else rest.substring(1, close)
+        } else {
+            val colon = rest.indexOf(':')
+            if (colon >= 0) rest.substring(0, colon) else rest
+        }.trim()
+    }
 }

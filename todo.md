@@ -98,6 +98,15 @@
 
 （暂无）
 
+## 已完成（2026-12-30 第十一轮：修复掉登录与 CAS SSO 续期，待用户验证）
+
+- [x] **修复掉登录：会话过期后无法自动静默续期（CAS SSO Cookie 抓取始终为 0）**
+  - 现象：用户设备应用日志显示课表会话多次 `AUTH_EXPIRED`，过期后自动静默续期走 `viaCas=true` 打开 authserver 登录页，但每次都停在认证登录页，反复出现 `ScheduleWebView: cas sso restore count=0`、`AuthWebView: cas sso cookies restored count=0` / `cas sso cookies captured count=0`；设备 `unified_auth_prefs.xml` 中根本没有 `cas_sso_cookies` 键，从未成功保存过 CAS SSO Cookie。
+  - 根因 A（代码 bug）：`AuthConfig.hostOf(url)` 使用 `java.net.URI(url).host`，而配置的 `authLoginUrl` 模板含未替换的 `{service}` 花括号，`new URI(...)` 抛 `URISyntaxException: Illegal character in query` → `hostOf` 返回空串 → `CasSsoCookies.cookieUrls` 返回空列表 → `capture()`/`restore()` 恒为 0。
+  - 根因 B（学校定制登录页）：设备 WebView Cookie DB 显示 authserver 域根路径的 `happyVoyage`（TGT 类 cookie）是 session cookie；学校登录页 HTML 删掉了「记住我」复选框（页面仍有 `rememberMeTip = '开启后7天内无需再次登录…'` 残留），登录 POST 不带 `rememberMe=true`，TGT 无法持久化，进程结束/过期后只能重新登录。
+  - 修复：重写 `AuthConfig.hostOf` 手工解析 URL authority（不受 query 花括号影响）；`CasSsoCookies` 按根路径（`cas_sso_cookies`，如 `happyVoyage`）与 `/authserver` 子路径（新增 `cas_sso_auth_cookies`，如 `JSESSIONID`/`route`）分别加密保存与回灌，`capture` 从根 URL 与 `/authserver/login` 抓取并去重拆分，`restore` 只按对应路径补缺失 cookie；`AuthWebViewDialog` 在 auth 页 `onPageFinished` 注入隐藏字段 `rememberMe=true` 与 `rmShown=1`（幂等、仅针对密码登录表单）；`finishScheduleIfReady`、`runProbe`（combinedStage→1）、`ScheduleApi` 的 capture 均记录数量日志。
+  - 验证：本地 `:app:assembleDebug` 通过；待用户真机验证——登录后校内下一次会话过期应自动续期不再要求重新登录，且登录页 POST 应带 `rememberMe`。
+
 ## 已完成（2026-12-30 第十轮：32 位适配与关于页架构显示，待用户验证）
 
 > 本轮构建：版本 `0.6.4`（versionCode 16），dev `34248d1`，CI run `52737419222` 成功，已更新预发布 `v0.6.4-pre-dev`（`Nh_16_android_arm64-v8a_{release,debug}.apk` / `Nh_16_android_armeabi-v7a_{release,debug}.apk` 共 4 个资产）；已覆盖安装 arm64-v8a release 包到设备（0.6.4），待用户验证。
