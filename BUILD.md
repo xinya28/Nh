@@ -16,8 +16,9 @@
 
 产物（按 ABI 分流，`arm64-v8a` 64 位与 `armeabi-v7a` 32 位各一份）：
 
-- `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`、`app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk`
-- `app/build/outputs/apk/release/app-arm64-v8a-release.apk`、`app/build/outputs/apk/release/app-armeabi-v7a-release.apk`
+- `app/build/outputs/apk/arm64/debug/app-arm64-debug.apk`、`app/build/outputs/apk/arm32/debug/app-arm32-debug.apk`
+- `app/build/outputs/apk/arm64/release/app-arm64-release.apk`、`app/build/outputs/apk/arm32/release/app-arm32-release.apk`
+- 按 ABI 分流通过 productFlavor `abi`（`arm64` = arm64-v8a、`arm32` = armeabi-v7a）实现；各变体的桌面图标资源在 `app/src/icon/<variant>/res`（`arm64Release` 基础、`arm64Debug` 加右上角扳手、`arm32Release` 加右下角 45° 斜线、`arm32Debug` 两者都有），由 `androidComponents.onVariants` 挂载。
 
 包名（applicationId）：debug 为 `io.github.xinya28.Nh.debug`（通过 `applicationIdSuffix = ".debug"`），release 为 `io.github.xinya28.Nh`；两者可同时安装，互不覆盖。`namespace` 保持 `io.github.xinya28.Nh`。
 
@@ -58,9 +59,9 @@ debug 包使用仓库根目录入库的固定 `debug.keystore` 签名（`signing
 
 ## 发布规范
 
-- 分支流程：所有改动先在 `dev` 分支开发、验证并提交推送（`git push origin dev`）；在 `dev` 触发 `Build Release APK` 工作流（`workflow_dispatch`，tag 用当前版本号）自动发布 prerelease（如 `v0.6.5-pre-dev`），稳定后再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发，也不要手工创建正式 Release。
-- 触发 pre 构建：Actions → `Build Release APK` → Run workflow（分支选 `dev`，tag 填当前版本号），或 `gh workflow run release.yml --ref dev -f tag=v0.6.5`；非 `main` 分支自动生成 prerelease（tag 追加 `-pre-<分支名>`）；同一 tag 已有 prerelease 会先删除旧 release 与 tag，只保留本次构建的 4 个 APK（`arm64-v8a`、`armeabi-v7a` 各 release+debug）。
-- 标题：`版本号-versionCode`（如 `0.6.5-17`），pre 与正式一致。
+- 分支流程：所有改动先在 `dev` 分支开发、验证并提交推送（`git push origin dev`）；在 `dev` 触发 `Build Release APK` 工作流（`workflow_dispatch`，tag 用当前版本号）自动发布 prerelease（如 `v0.6.6-pre-dev`），稳定后再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发，也不要手工创建正式 Release。
+- 触发 pre 构建：Actions → `Build Release APK` → Run workflow（分支选 `dev`，tag 填当前版本号），或 `gh workflow run release.yml --ref dev -f tag=v0.6.6`；非 `main` 分支自动生成 prerelease（tag 追加 `-pre-<分支名>`）；同一 tag 已有 prerelease 会先删除旧 release 与 tag，只保留本次构建的 4 个 APK（`arm64-v8a`、`armeabi-v7a` 各 release+debug）。
+- 标题：`版本号-versionCode`（如 `0.6.6-18`），pre 与正式一致。
 - 资产命名：`Nh_<versionCode>_android_<abi>_release.apk` / `Nh_<versionCode>_android_<abi>_debug.apk`（预发布，`<abi>` 为 `arm64-v8a` 或 `armeabi-v7a`）；正式 Release 仅 `Nh_<versionCode>_android_<abi>.apk`，**不放 debug 包**。
 - 预发布同一 tag 构建会先删除旧 prerelease 与旧 tag，只保留本次的两个 APK。
 - Release 正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块；更新内容使用 `## 🚀 新增功能与优化` / `## 🐛 Bug 修复` 等 Emoji 子标题，条目以 `- 【模块】...` 开头；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」）。

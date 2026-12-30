@@ -98,6 +98,16 @@
 
 （暂无）
 
+## 已完成（2026-12-31 第十二轮：桌面图标改用 OOBE Logo 与版本标记，待用户验证）
+
+- [x] **桌面应用图标改用 OOBE Logo，并按版本加标记（只改 launcher 图标，不动 OOBE/关于页 Logo）**
+  - 图标主体直接用 OOBE 的 `ic_oobe_logo.xml`（白色圆角方块镂空 113/Nh/Nihonium/286 路径），在 108x108 自适应图标中按 0.62 缩放居中（约 52x52，处于安全区圆内）；
+  - 背景色 `#FF8799E9`：混自用户三张关于页截图的 Logo 主色 `#69B2EC`（蓝）、`#B38CE3`（紫）、`#7B8DEE`（蓝紫）；页面背景混合色 `#1E2658` 留存参考；
+  - debug 变体图标右上角加小扳手（Material build 扳手路径，镂空显示背景色，14×14）；32 位 armeabi-v7a 变体图标右下角加 45° 右斜线（与字体同色 = 镂空显示背景色，长 20、宽 3）；
+  - 打包方式从 `splits.abi` 改为 productFlavor（`flavorDimensions += "abi"`：`arm64` / `arm32`，各自 `ndk.abiFilters`），通过 `androidComponents.onVariants` 为每个变体挂载 `src/icon/<variant>/res` 的 `ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml`；4 个变体：`arm64Release`（基础）、`arm64Debug`（+扳手）、`arm32Release`（+斜线）、`arm32Debug`（+扳手+斜线）；`main/res` 移除 foreground/monochrome（由变体提供），`ic_oobe_logo.xml` 未改；
+  - 产物路径随 flavor 变为 `app/build/outputs/apk/{arm64,arm32}/{debug,release}/app-{arm64,arm32}-{debug,release}.apk`，workflow 收集路径同步；版本 0.6.5 → 0.6.6（versionCode 17 → 18）；
+  - 验证：本地 `:app:assembleDebug` 通过（arm64Debug 含 `lib/arm64-v8a`、arm32Debug 含 `lib/armeabi-v7a`，均 versionCode 18 / 0.6.6）；aapt2 确认两 APK 的 `ic_launcher_foreground` 内容不同（arm32 多斜线子路径）；预览图核对四种图标样式；待 CI 构建与用户真机验证。
+
 ## 已完成（2026-12-30 第十一轮：修复掉登录与 CAS SSO 续期，待用户验证）
 
 > 本轮构建：版本 `0.6.5`（versionCode 17），dev `ffb48f8`，CI run `52759368664` 成功，已更新预发布 `v0.6.5-pre-dev`（`Nh_17_android_arm64-v8a_{release,debug}.apk` / `Nh_17_android_armeabi-v7a_{release,debug}.apk` 共 4 个资产）；已覆盖安装 arm64-v8a release 包到设备（0.6.5），待用户验证。

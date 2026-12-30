@@ -5,8 +5,8 @@
 ## 1. 项目概览
 
 - **NNU Helper**（仓库名 `Nh`）——南京师范大学 Android 校园助手：课表、校园卡、宿舍电费、生活用水码与校园 VPN。
-- 包名 `io.github.xinya28.Nh`；`versionName 0.6.5` / `versionCode 17`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
-- 图标为元素周期表 113 号元素 **Nh** 方块（矢量，底色 `#FF16539C`）：`res/drawable/ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`、`ic_oobe_logo.xml`。
+- 包名 `io.github.xinya28.Nh`；`versionName 0.6.6` / `versionCode 18`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
+- 图标为元素周期表 113 号元素 **Nh** 方块（矢量）：OOBE/关于页用 `res/drawable/ic_oobe_logo.xml`；桌面启动图标沿用该镂空 Logo（自适应图标，背景 `#FF8799E9` = 三张关于页动态配色截图 Logo 主色 `#69B2EC` / `#B38CE3` / `#7B8DEE` 的混合色），各变体前景/单色资源在 `app/src/icon/<variant>/res/drawable/ic_launcher_foreground.xml`（`arm64Release` 基础、`arm64Debug` 右上角扳手、`arm32Release` 右下角 45° 斜线、`arm32Debug` 两者都有；由 `androidComponents.onVariants` 挂载）。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
 - 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；校园 VPN 门户登录可用（保存密码/自动登录 + 证书指纹固定），L3IP 隧道修复为 32 字节 SessionId + TLS 1.1 RC4-SHA，并修复建 tun 后域名解析死锁与 tx 流杂包导致的断开；路由与 DNS 改由服务端下发（参考 EasyConnect，读取 `/por/rclist.csp`、`/por/conf.csp` 转最小 CIDR 与 DNS/filter/data，配置缺失时兜底全量隧道与默认 DNS，待用户真机验证）；DNS 经非 VPN 直连网络走 TCP DNS，按服务端域名规则与静态 hosts 解析；统一认证登录后校园卡会话改由应用级作用域自动建立；通知设置页的通知权限/类型与组件通知布局已实现，但课程与电费提醒目前只保存偏好、尚未实现推送；生物验证开启后通过系统生物识别/锁屏凭据门禁保护应用前台访问（冷启动与回到前台均验证，未通过时遮挡内容并防截屏）；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（GitHub 仓库已配置 4 个 release 签名 Secrets，CI release 包使用正式发布密钥签名、debug 包使用仓库固定 debug.keystore 签名；本地缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
 
@@ -32,9 +32,9 @@
 cd Nh
 . ./toolchain.env                 # 本机才有：JAVA_HOME / ANDROID_HOME / GRADLE_USER_HOME
 ./gradlew --no-daemon :app:assembleDebug
-./gradlew --no-daemon :app:assembleRelease   # 产物：app/build/outputs/apk/release/app-{arm64-v8a,armeabi-v7a}-release.apk
+./gradlew --no-daemon :app:assembleRelease   # 产物：app/build/outputs/apk/{arm64,arm32}/release/app-{arm64,arm32}-release.apk
 
-cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk /data/local/tmp/nnuhelper-debug.apk
+cp app/build/outputs/apk/arm64/debug/app-arm64-debug.apk /data/local/tmp/nnuhelper-debug.apk
 pm install -r /data/local/tmp/nnuhelper-debug.apk
 am force-stop io.github.xinya28.Nh
 ```
@@ -99,7 +99,7 @@ io/github/xinya28/Nh/
 | `ui/icons/` | `AppSymbol.kt` |
 | `feature/` | 业务逻辑：`schedule`、`card`、`water`、`auth`（含 `AuthLoginNotice`、`AuthWebViewDialog`）、`config`、`vpn`（含 `CampusVpnService`、`VpnPrefs`、`VpnCertPinning`） |
 | `electric/`、`net/`、`security/`、`widget/`、`debug/` | 电费查询与本地存储；直连校园网与接口签名；敏感配置加密与会话清理；电费桌面小组件；日志与脱敏 |
-| `app/src/main/res/drawable/` | 应用图标与 OOBE 标志（矢量） |
+| `app/src/main/res/drawable/` | OOBE 标志与旧启动图标（矢量）；桌面图标各变体在 `app/src/icon/<variant>/res/` |
 
 ## 5. 架构要点
 

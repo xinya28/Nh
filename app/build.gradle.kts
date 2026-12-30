@@ -56,8 +56,8 @@ android {
         applicationId = "io.github.xinya28.Nh"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
-        versionName = "0.6.5"
+        versionCode = 18
+        versionName = "0.6.6"
 
         buildConfigField("String", "NNU_SIGN_SECRET", secretField("NNU_SIGN_SECRET"))
         buildConfigField("String", "NNU_UWC_DES_KEY", secretField("NNU_UWC_DES_KEY"))
@@ -120,13 +120,30 @@ android {
         buildConfig = true
     }
 
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
+    // 按 ABI 分流打包用 productFlavor 实现（每个 ABI 单独一个 APK，可各自携带不同的图标资源，
+    // 例如 32 位 armeabi-v7a 图标带右下角斜线）；不再使用 splits.abi（splits 各 APK 共享同一套资源）。
+    flavorDimensions += "abi"
+    productFlavors {
+        create("arm64") {
+            dimension = "abi"
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
         }
+        create("arm32") {
+            dimension = "abi"
+            ndk {
+                abiFilters += "armeabi-v7a"
+            }
+        }
+    }
+}
+
+// 每个变体（arm64Debug / arm64Release / arm32Debug / arm32Release）从 src/icon/<variant>/res
+// 挂载各自的桌面图标资源（ic_launcher_foreground / ic_launcher_monochrome），只影响 launcher 图标。
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addStaticSourceDirectory("src/icon/${variant.name}/res")
     }
 }
 
