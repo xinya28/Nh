@@ -8,10 +8,6 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /** 从 tun 读出的 UDP/53 DNS 查询（已剥离 IP 头与 UDP 头）。 */
 internal data class DnsQuery(
@@ -22,70 +18,21 @@ internal data class DnsQuery(
     val payload: ByteArray,
 )
 
-/** 公网兜底 DNS：只用于非校内域名的直连回退。 */
+/** 公网 DNS：只用于非校内域名的解析。 */
 private val DEFAULT_PUBLIC_SERVERS = listOf("223.5.5.5", "114.114.114.114")
 
 /**
- * 本地 DNS 转发器：
- * 1) 优先走 VPN 隧道：DNS 查询原样写入 L3IP tx 流，rx 流收到回包后照常写回 tun（系统解析器直接拿到应答）；
- *    本类负责登记等待中的查询，并从 rx 流回包中按「DNS 事务 ID + 客户端端口」识别对应应答。
- * 2) 隧道超时未回包时，才通过非 VPN 直连网络以 TCP DNS 回退：
- *    - 校内域名（nnu.edu.cn / njnu.edu.cn 及校内反向解析域）只允许校内 DNS 解析，失败返回 SERVFAIL，
- *      绝不让公网 DNS 抢先返回错误结果；
- *    - 校外域名依次尝试公网 DNS。
+ * 本地 DNS 转发器：经非 VPN 直连网络以 TCP DNS 解析（L3IP 网关转发 UDP DNS 无回包，不走隧道）：
+ * - 校内域名（nnu.edu.cn / njnu.edu.cn 及校内反向解析域）只允许校内 DNS 解析，失败返回 SERVFAIL，
+ *   绝不让公网 DNS 抢先返回错误结果；
+ * - 校外域名依次尝试公网 DNS。
  */
 internal class DnsForwarder(
     private val campusServers: List<String>,
     private val publicServers: List<String> = DEFAULT_PUBLIC_SERVERS,
 ) {
 
-    /** 一条已写入隧道、等待 rx 流回包的 DNS 查询。 */
-    class TunnelPending internal constructor(internal val key: Int) {
-        private val latch = CountDownLatch(1)
-
-        @Volatile
-        private var answered = false
-
-        internal fun complete() {
-            answered = true
-            latch.countDown()
-        }
-
-        /** 等待隧道回包；返回 true 表示隧道已应答（rx 流已把回包写回 tun）。 */
-        fun await(timeoutMs: Long): Boolean {
-            if (!answered) {
-                runCatching { latch.await(timeoutMs, TimeUnit.MILLISECONDS) }
-            }
-            return answered
-        }
-    }
-
-    private val pending = ConcurrentHashMap<Int, TunnelPending>()
-    private val pool = Executors.newCachedThreadPool { r ->
-        Thread(r, "campus-vpn-dns-upstream").apply { isDaemon = true }
-    }
-
-    /** 登记一条已写入隧道的 DNS 查询，供 rx 流回包匹配；无法取事务 ID 时返回 null。 */
-    fun registerTunnelQuery(query: DnsQuery): TunnelPending? {
-        val txid = DnsPacket.transactionId(query.payload) ?: return null
-        val key = (txid shl 16) or (query.srcPort and 0xFFFF)
-        val p = TunnelPending(key)
-        pending[key] = p
-        return p
-    }
-
-    /** 取消登记（隧道超时或回退完成后调用）。 */
-    fun cancelPending(pendingQuery: TunnelPending?) {
-        if (pendingQuery != null) pending.remove(pendingQuery.key, pendingQuery)
-    }
-
-    /** rx 流收到隧道回包时调用：若是 DNS 应答且命中等待中的查询，则标记该查询已由隧道应答。 */
-    fun onTunnelResponse(packet: ByteArray) {
-        val key = DnsPacket.responseKey(packet) ?: return
-        pending.remove(key)?.complete()
-    }
-
-    /** 隧道超时后的直连 TCP DNS 回退；校内域名只查校内 DNS，校外域名只查公网 DNS。 */
+    /** 直连 TCP DNS 解析；校内域名只查校内 DNS，校外域名只查公网 DNS。 */
     fun queryDirect(
         network: Network,
         payload: ByteArray,
@@ -107,12 +54,6 @@ internal class DnsForwarder(
         if (name.isNullOrEmpty()) return false
         val n = name.trimEnd('.').lowercase()
         return CAMPUS_SUFFIXES.any { suffix -> n == suffix || n.endsWith(".$suffix") }
-    }
-
-    /** 关闭转发器：停止尚未跑完的探测并清空等待表。 */
-    fun close() {
-        pool.shutdownNow()
-        pending.clear()
     }
 
     /** 通过指定非 VPN 网络建立 TCP 连接，发送 2 字节长度前缀 + DNS 查询，读回长度前缀 + 响应。 */
@@ -182,31 +123,6 @@ internal object DnsPacket {
             dstPort = dstPort,
             payload = buf.copyOfRange(payloadStart, payloadEnd),
         )
-    }
-
-    /** DNS 报文事务 ID（前 2 字节）；过短返回 null。 */
-    fun transactionId(payload: ByteArray): Int? {
-        if (payload.size < 12) return null
-        return ((payload[0].toInt() and 0xFF) shl 8) or (payload[1].toInt() and 0xFF)
-    }
-
-    /**
-     * 从 IPv4 回包中提取匹配键 (DNS 事务 ID << 16 | 客户端端口)；
-     * 非 IPv4 / 非 UDP 源端口 53 / 过短的包返回 null。
-     */
-    fun responseKey(packet: ByteArray): Int? {
-        if (packet.size < 28) return null
-        if (((packet[0].toInt() and 0xFF) ushr 4) != 4) return null
-        val ihl = (packet[0].toInt() and 0x0F) * 4
-        val payloadStart = ihl + 8
-        if (ihl < 20 || packet.size < payloadStart + 12) return null
-        if ((packet[9].toInt() and 0xFF) != 17) return null
-        if (u16(packet, ihl) != 53) return null
-        val dstPort = u16(packet, ihl + 2)
-        val ipTotal = u16(packet, 2)
-        if (ipTotal < payloadStart + 12 || ipTotal > packet.size) return null
-        val txid = u16(packet, payloadStart)
-        return (txid shl 16) or (dstPort and 0xFFFF)
     }
 
     /** 解析 DNS 问题段中的 QNAME（小写，不含末尾点）；解析失败返回 null。 */

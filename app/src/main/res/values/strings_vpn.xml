@@ -162,5 +162,4 @@
     <string name="vpn_log_tx_closed">tx 流断开（第 %1$d 次）：%2$s</string>
     <string name="vpn_log_disconnected">已断开</string>
     <string name="vpn_log_dns_forward_failed">本地 DNS 转发失败（上游 %1$s）：%2$s</string>
-    <string name="vpn_log_dns_tunnel_timeout">隧道 DNS 无回包，改用直连 TCP DNS 回退</string>
 </resources>
