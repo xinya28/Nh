@@ -98,9 +98,15 @@
 
 （暂无）
 
+## 已完成（2026-12-30 发布资产命名调整）
+
+- [x] **Release 资产命名调整**：预发布资产改为 `Nh_<versionCode>_android_arm64_release.apk` / `Nh_<versionCode>_android_arm64_debug.apk`，正式 Release 改为 `Nh_<versionCode>_android_arm64.apk`（仍不放 debug 包）。
+  - 更新 `.github/workflows/release.yml` 的资产命名逻辑，以及 `AGENTS.md`、`HANDOFF.md`、`TASKS.md`、`BUILD.md` 中的发布规范。
+  - 既有预发布（v0.4.0-pre-dev ～ v0.6.3-pre-dev）的资产与正文链接/校验和表已按新命名同步重命名。
+
 ## 已完成（2026-12-30 第九轮修复，待用户验证）
 
-> 本轮构建：版本 `0.6.3`（versionCode 15），dev `e634d8c`，CI run `52729054119` 成功，已更新预发布 `v0.6.3-pre-dev`（`Nh_android_arm64_15_release.apk` / `Nh_android_arm64_15_debug.apk`）；已覆盖安装到设备（0.6.3），待用户验证。
+> 本轮构建：版本 `0.6.3`（versionCode 15），dev `e634d8c`，CI run `52729054119` 成功，已更新预发布 `v0.6.3-pre-dev`（资产已按新命名重命名为 `Nh_15_android_arm64_release.apk` / `Nh_15_android_arm64_debug.apk`）；已覆盖安装到设备（0.6.3），待用户验证。
 
 - [x] **VPN 不应本地硬编码分流规则：参考 EasyConnect（深信服 SSL VPN）的做法重新设计路由与 DNS**
   - 背景（0.6.2 之后用户反馈）：本地硬编码「校内网段分流 + 域名后缀白名单」在新增域名/网段时容易遗漏；参考官方 EasyConnect 7.6.9.2103 Android 做法，改为登录后从服务端读取配置。

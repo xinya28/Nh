@@ -119,12 +119,12 @@ jobs:
               TAG="${BASE_TAG}-pre"
             fi
             RELEASE_KIND="prerelease"
-            RELEASE_APK="Nh_android_arm64_${VERSION_CODE}_release.apk"
-            DEBUG_APK="Nh_android_arm64_${VERSION_CODE}_debug.apk"
+            RELEASE_APK="Nh_${VERSION_CODE}_android_arm64_release.apk"
+            DEBUG_APK="Nh_${VERSION_CODE}_android_arm64_debug.apk"
           else
             TAG="$BASE_TAG"
             RELEASE_KIND="formal"
-            RELEASE_APK="Nh_android_arm64_${VERSION_CODE}.apk"
+            RELEASE_APK="Nh_${VERSION_CODE}_android_arm64.apk"
             DEBUG_APK=""
           fi
 

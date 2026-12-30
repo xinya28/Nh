@@ -207,7 +207,7 @@ ls /data_mirror/data_ce/null/0/io.github.xinya28.Nh/shared_prefs/
 - 发版前在 `RELEASE_NOTES.md` 写面向用户的更新内容，以功能性更新（用户可感知的功能/改进/修复）为主、不限条数、简洁表述即可，不要为凑数写无关或内部细节（不要内部技术流水账），更新内容按 `### 更新`、`### 改进`、`### 修复`、`### 移除` 分子标题（按需）；性能类改动归入改进，不归修复；界面/交互类改动只写“界面改进”或“交互改进”，不展开细节；Release 会自动使用；发下一版前替换为新内容。
 - Release 正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块；更新内容使用 Emoji 子标题（`## 🚀 新增功能与优化` / `## 🐛 Bug 修复` / `## ⚠️ 破坏性更改` / `## 🧹 改进` / `## 🗑️ 移除`，条目 `- 【模块】...`）；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」）。
 - 正式 Release 不放 debug 包；不稳定开发分支（手动触发时非 `main` 或勾选 `prerelease`）发 prerelease（tag `<TAG>-pre` 或 `<TAG>-pre-<分支名>`）。
-- 发布标题统一 `版本号-versionCode`；预发布资产 `Nh_android_arm64_<versionCode>_release.apk` / `Nh_android_arm64_<versionCode>_debug.apk`，正式 Release 仅 `Nh_android_arm64_<versionCode>.apk`（不放 debug 包）；同 tag 预发布构建会先删除旧 release/tag 只保留本次两个 APK。
+- 发布标题统一 `版本号-versionCode`；预发布资产 `Nh_<versionCode>_android_arm64_release.apk` / `Nh_<versionCode>_android_arm64_debug.apk`，正式 Release 仅 `Nh_<versionCode>_android_arm64.apk`（不放 debug 包）；同 tag 预发布构建会先删除旧 release/tag 只保留本次两个 APK。
 - `*NOTES.md`、secrets、local、toolchain 等不入库。
 
 ## 12. 协作约定
