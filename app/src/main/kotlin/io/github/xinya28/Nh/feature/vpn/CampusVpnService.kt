@@ -96,6 +96,9 @@ class CampusVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        // 服务可能由系统在独立进程重启（未经过 MainActivity）：确保已加载持久化的证书指纹，
+        // 否则 TOFU 固定会只在内存生效，重启后失去防中间人校验。
+        VpnCertPinning.bind(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -1,6 +1,7 @@
 package io.github.xinya28.Nh.feature.auth
 
 import android.content.Context
+import android.webkit.CookieManager
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.net.DirectHttpClient
 import io.github.xinya28.Nh.net.DirectNetwork
@@ -111,19 +112,28 @@ class AuthSessionStore(context: Context) {
         .getSharedPreferences("unified_auth_prefs", Context.MODE_PRIVATE)
 
     init {
-        prefs.migrateSecrets(KEY_SCHEDULE_COOKIES, KEY_CAS_USER, KEY_CAS_TICKET, KEY_CAS_ATTRS)
+        prefs.migrateSecrets(
+            KEY_SCHEDULE_COOKIES,
+            KEY_CAS_USER,
+            KEY_CAS_TICKET,
+            KEY_CAS_ATTRS,
+            KEY_CAS_SSO_COOKIES,
+        )
     }
 
     fun scheduleCookies(): String = prefs.getSecretString(KEY_SCHEDULE_COOKIES, "").orEmpty()
     fun casUser(): String = prefs.getSecretString(KEY_CAS_USER, "").orEmpty()
     fun casTicket(): String = prefs.getSecretString(KEY_CAS_TICKET, "").orEmpty()
+
+    /** 统一认证 CAS 域（authserver）SSO Cookie，如 CASTGC，用于会话过期时静默换票续期。 */
+    fun casSsoCookies(): String = prefs.getSecretString(KEY_CAS_SSO_COOKIES, "").orEmpty()
     fun casAttributes(): Map<String, String> = runCatching {
         val json = JSONObject(prefs.getSecretString(KEY_CAS_ATTRS, "{}").orEmpty())
         json.keys().asSequence().associateWith { json.optString(it) }
     }.getOrDefault(emptyMap())
 
     fun scheduleLoggedIn(): Boolean =
-        scheduleCookies().isNotBlank() || casTicket().isNotBlank()
+        scheduleCookies().isNotBlank() || casTicket().isNotBlank() || casSsoCookies().isNotBlank()
 
     fun saveScheduleSession(cookies: String) {
         synchronized(COOKIE_LOCK) {
@@ -228,6 +238,38 @@ class AuthSessionStore(context: Context) {
         }
     }
 
+    /**
+     * 合并 CAS SSO 域 Cookie 头（WebView CookieManager 读回）。同名替换、新名追加；
+     * 不删除 header 中不存在的旧 cookie（可能只是某 path 子集）。不输出任何 cookie 值。
+     */
+    fun mergeCasSsoCookieHeader(header: String): Int {
+        if (header.isBlank()) return 0
+        synchronized(COOKIE_LOCK) {
+            val current = prefs.getSecretString(KEY_CAS_SSO_COOKIES, "").orEmpty()
+            val map = parseCookieHeader(current)
+            var changed = false
+            header.split(';').forEach { part ->
+                val kv = part.trim()
+                val idx = kv.indexOf('=')
+                if (idx <= 0) return@forEach
+                val name = kv.substring(0, idx).trim()
+                val value = kv.substring(idx + 1).trim()
+                if (name.isEmpty() || value.isEmpty()) return@forEach
+                if (map[name] != value) {
+                    map[name] = value
+                    changed = true
+                }
+            }
+            if (!changed) return 0
+            val merged = map.entries.joinToString("; ") { "${it.key}=${it.value}" }
+            prefs.edit()
+                .putSecretString(KEY_CAS_SSO_COOKIES, merged)
+                .putLong(KEY_CAS_SSO_SAVED_AT, System.currentTimeMillis())
+                .apply()
+            return map.size
+        }
+    }
+
     private fun parseCookieHeader(raw: String): LinkedHashMap<String, String> {
         val map = LinkedHashMap<String, String>()
         if (raw.isBlank()) return map
@@ -278,6 +320,8 @@ class AuthSessionStore(context: Context) {
                 .remove(KEY_CAS_USER)
                 .remove(KEY_CAS_TICKET)
                 .remove(KEY_CAS_ATTRS)
+                .remove(KEY_CAS_SSO_COOKIES)
+                .remove(KEY_CAS_SSO_SAVED_AT)
                 .remove(KEY_SAVED_AT)
                 .apply()
         }
@@ -292,6 +336,100 @@ class AuthSessionStore(context: Context) {
         private const val KEY_CAS_USER = "cas_user"
         private const val KEY_CAS_TICKET = "cas_ticket"
         private const val KEY_CAS_ATTRS = "cas_attrs"
+        private const val KEY_CAS_SSO_COOKIES = "cas_sso_cookies"
+        private const val KEY_CAS_SSO_SAVED_AT = "cas_sso_saved_at"
         private const val KEY_SAVED_AT = "saved_at"
+    }
+}
+
+/**
+ * CAS SSO Cookie 持久化辅助：把 authserver 域 Cookie（如 CASTGC）加密保存到 [AuthSessionStore]，
+ * 后台 WebView 静默换票前回灌到 CookieManager，避免进程重启或 WebView 会话 Cookie 丢失后无法免登。
+ * 任何日志或返回值都不包含 cookie 值。
+ */
+object CasSsoCookies {
+    fun authHost(context: Context): String {
+        val login = runCatching { AuthConfig.resolve(context).authLoginUrl }.getOrDefault("")
+        return AuthConfig.hostOf(login).lowercase().removePrefix("www.")
+    }
+
+    fun isAuthUrl(context: Context, url: String): Boolean {
+        val host = AuthConfig.hostOf(url).lowercase().removePrefix("www.")
+        if (host.isBlank()) return false
+        val configured = authHost(context)
+        return (configured.isNotBlank() && host == configured) ||
+            host.contains("authserver") ||
+            url.contains("authserver", ignoreCase = true)
+    }
+
+    private fun cookieUrls(context: Context): List<String> {
+        val login = runCatching { AuthConfig.resolve(context).authLoginUrl }.getOrDefault("").trim()
+        val host = AuthConfig.hostOf(login).lowercase().removePrefix("www.")
+        if (host.isBlank()) return emptyList()
+        val scheme = if (login.startsWith("https://", ignoreCase = true)) "https" else "http"
+        val noQuery = login.substringBefore('?').substringBefore('#')
+        return listOf(
+            "$scheme://$host/",
+            "http://$host/",
+            "https://$host/",
+            noQuery,
+        ).filter { it.isNotBlank() }.distinct()
+    }
+
+    /** 从 CookieManager 抓取 CAS 域 Cookie 并加密合并保存；返回保存的 cookie 数量。 */
+    fun capture(context: Context, store: AuthSessionStore): Int {
+        val cm = runCatching { CookieManager.getInstance() }.getOrNull() ?: return 0
+        val merged = LinkedHashMap<String, String>()
+        cookieUrls(context).forEach { u ->
+            runCatching { cm.getCookie(u) }.getOrNull().orEmpty().split(';').forEach { part ->
+                val kv = part.trim()
+                val idx = kv.indexOf('=')
+                if (idx <= 0) return@forEach
+                val name = kv.substring(0, idx).trim()
+                val value = kv.substring(idx + 1).trim()
+                if (name.isNotEmpty() && value.isNotEmpty() && !merged.containsKey(name)) {
+                    merged[name] = value
+                }
+            }
+        }
+        if (merged.isEmpty()) return 0
+        val header = merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        return runCatching { store.mergeCasSsoCookieHeader(header) }.getOrDefault(0)
+    }
+
+    /** 将加密保存的 CAS 域 Cookie 回灌到 CookieManager（仅补缺失名称，不覆盖现有更新值）。 */
+    fun restore(context: Context, store: AuthSessionStore): Int {
+        val saved = runCatching { store.casSsoCookies() }.getOrDefault("").trim()
+        if (saved.isBlank()) return 0
+        val cm = runCatching { CookieManager.getInstance() }.getOrNull() ?: return 0
+        val targets = cookieUrls(context)
+        if (targets.isEmpty()) return 0
+        val existing = HashSet<String>()
+        fun addNames(raw: String?) {
+            raw.orEmpty().split(';').forEach { part ->
+                val kv = part.trim()
+                val idx = kv.indexOf('=')
+                if (idx > 0) {
+                    val name = kv.substring(0, idx).trim()
+                    if (name.isNotEmpty()) existing.add(name)
+                }
+            }
+        }
+        targets.forEach { addNames(runCatching { cm.getCookie(it) }.getOrNull()) }
+        var injected = 0
+        saved.split(';').forEach { part ->
+            val kv = part.trim()
+            val idx = kv.indexOf('=')
+            if (kv.isBlank() || idx <= 0) return@forEach
+            val name = kv.substring(0, idx).trim()
+            if (name.isEmpty() || name in existing) return@forEach
+            var wrote = false
+            targets.forEach { target ->
+                if (runCatching { cm.setCookie(target, kv) }.isSuccess) wrote = true
+            }
+            if (wrote) injected++
+        }
+        runCatching { cm.flush() }
+        return injected
     }
 }

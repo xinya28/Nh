@@ -6,8 +6,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -81,6 +79,7 @@ import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
 import io.github.xinya28.Nh.ui.component.XMilletIcons
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import io.github.xinya28.Nh.ui.theme.miuixFadeTween
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.util.AboutPhoneUtils
 import io.github.xinya28.Nh.ui.util.AppVersion
@@ -325,7 +324,8 @@ private fun AboutMainPage(
         if (reduceMotion) {
             enter.snapTo(1f)
         } else {
-            enter.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+            // Miuix 标准淡入：tween(200, FastOutSlowInEasing)，各段按 startFraction 错峰显形
+            enter.animateTo(1f, miuixFadeTween<Float>(reduceMotion = false))
         }
     }
 

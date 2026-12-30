@@ -63,6 +63,17 @@
     <string name="main_component_electricity">Dorm meter</string>
     <string name="main_component_water">Water code</string>
     <string name="main_component_vpn">Campus VPN</string>
+    <string name="main_component_section_features">Feature components</string>
+    <string name="main_component_section_desktop">Home screen</string>
+    <string name="main_component_widgets">Home screen widgets</string>
+    <string name="main_component_widgets_desc">Pin widgets to your home screen for quick access.</string>
+    <string name="main_component_widget_electric_desc">Shows remaining dorm electricity and update time, supports resizing, and opens the electricity page on tap.</string>
+    <string name="main_component_widget_add">Add to home screen</string>
+    <string name="main_component_widget_requested">Requested to add to home screen. If no confirmation appears, long-press an empty area → Widgets → choose “Electricity”.</string>
+    <string name="main_component_widget_unsupported">This home screen does not support adding widgets directly. Long-press an empty area → Widgets → search for “Electricity”.</string>
+    <string name="main_component_widget_manual">Long-press an empty area on the home screen → Widgets → find “Electricity”.</string>
+    <string name="main_component_widget_guide_title">Add manually</string>
+    <string name="main_component_widget_guide">Long-press an empty area on the home screen → Widgets → find “Electricity”.</string>
 
     <!-- Preset color names -->
     <string name="color_red">Red</string>

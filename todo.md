@@ -96,48 +96,36 @@
 
 ## 进行中
 
-- [ ] **全面检查页面动画衔接（转场/手势/弹层过渡是否连续）并改进**
-  - 范围：主 Tab 切换（`MainPage` HorizontalPager 与底栏玻璃）、组件分类列表↔组件二级页（`ComponentReveal`/`LocalComponentReveal` 转场与 `ResetScrollOnInactive` 滚动复位时机）、二级页 `NavDisplay` 返回动画/keyframe、弹层（校园码弹层从预览卡片进度衔接滑入、设置下拉与弹出菜单 `TopLayerHost`、确认遮罩/`MiuixConfirmDialog`、选宿舍 Picker）、OOBE 步骤切换、预测性返回跟手与松手提交/取消回弹。
-  - 检查点：同一属性在多处动画叠加时是否有跳变/闪烁/双影（例：alpha 与 scale 同时驱动、入场与退场 duration 不匹配）、预览→弹层交接是否位置连续、返回时滚动复位是否过早/过晚、快速连续操作（连点入口、连切 Tab）是否错乱或残留状态；发现的问题直接改进并记录。
+暂无。
 
-- [ ] **全面检查页面跳转逻辑（导航栈/来源返回/边界状态）并改进**
-  - 范围：`MainPage` 的 `componentSelection` / `componentSource` 来源追踪与 `exitComponentSubPage` 返回逻辑、`NavDisplay` 路由栈与 `Navigator`、组件子页 ↔ 分类列表 ↔ 主页卡片入口、设置各级子页（主题/账号/通知/隐私/其他/调试/关于）、独立与嵌入态子页（Vpn/WaterCode/ApiSettings）、OOBE 流程、外部链接/系统设置跳转、桌面小部件点击跳转。
-  - 检查点：冷启动/进程恢复/旋转重建后来源与栈是否正确、系统返回键/手势/顶栏返回按钮行为一致、`hideBottomBar`/外层 Pager `userScrollEnabled` 禁用状态切换是否残留、返回后是否恢复正确 Tab 与滚动位置、重复跳转（连点条目）是否重复入栈或状态丢失、深层页返回一次是否退回正确来源。
+## 已完成（2026-12-30 第六轮检查与修复，待用户验证）
 
-- [ ] **检查动画曲线是否符合 Miuix 规范并统一**
-  - 范围：`ui/theme/MotionTokens.kt` 已有全局动效参数（folmeSpring 系列 / FastOutSlowInEasing 等），但各页仍有大量手写曲线：`DashboardScreen`/`HomeCampusCodeOverlay`/`HomeSwipeQrPreview`（spring 0.86/600、0.9/650、0.86/550 等自定义值）、`ScheduleScreen`（spring 0.86/380、tween 180/160/220）、`CampusCardScreen`（StiffnessMediumLow 等 Compose 默认 spring）、`AboutScreen`（tween 650）、`OobeScreen`（自定 CubicBezierEasing 与 os3CubicEase）、`CampusHelperApp`（tween 380/260）、`ComponentsScreen` 等。
-  - 检查点：对照 Miuix 官方参数（页面/列表显示 `folmeSpring(1f, 0.35f)`、按压 `folmeSpring(0.8f, 0.25f)`、收起 `folmeSpring(1f, 0.15f)`、淡入淡出 `tween(200, FastOutSlowInEasing)`），逐处核对并统一到 `MotionTokens`/Miuix 原语，删除各自发明的时长与曲线；保留并尊重「减少动态效果」开关；验证改动后动画时长/回弹手感一致。
-
-- [ ] **全面检查安全问题与性能问题并改进**
-  - 安全：`SecurePrefs`/Keystore 加密与 64 条明文 LRU、`LogRedactor`+`AppLogger` 脱敏覆盖（VPN/账号/Cookie/token 不得入日志）、`WebView` 安全设置与安全浏览、`data_extraction_rules`/禁备份、`SecureScreen` 防截屏、生物识别门禁（当前隐藏）、明文域名白名单（`njnu.edu.cn`/`nnu.edu.cn`/`202.119.107.126`）、证书指纹 TOFU 与重置、剪贴板敏感标记、release R8/DEBUGGABLE、签名与密钥不入库、FileProvider 暴露范围；排查新增代码（VPN L3IP 隧道、校园卡缓存、桌面小部件、Dialog/WebView）是否有敏感信息落盘明文、日志泄漏、导出组件/Intent 重定向、WebView JS 桥暴露等。
-  - 性能：冷启动与首帧（Baseline Profile 是否仍缺失）、主 Tab 页面重组范围（Ticker 每秒重组是否外溢、`derivedStateOf` 使用）、`HorizontalPager` 录制 backdrop 的 GPU 开销/模糊层采样成本（`SwipePreviewBackdropBlur`、玻璃底栏、弹层模糊）、`LazyColumn` key 与稳定性、内存泄漏（Controller/Service/VPN 线程与 tun 释放）、`Debug` 日志环形缓冲/滚动文件、`AppLogger` 同步写入、APK 体积；问题直接修复并给出前后数据。
-
-- [ ] **校园码弹层弹出后：主页背景与弹层卡片背景都应有模糊效果**
-  - 现象（截图，04:52）：松手弹出「校园码」弹层后，背景只是半透明黑色遮罩（`Color.Black.copy(alpha = 0.45f)`）、主页内容仍清晰可见；弹窗卡片本身也是不透明 Card、没有模糊。
-  - 需求：弹层弹出后（1）背后主页内容应有模糊效果（类似右划预览时的实时背景模糊，随进度渐显），（2）弹层卡片自身背景也应是半透明模糊玻璃（`milletMiuixBlurEffect` / Miuix 玻璃材质），而不是纯色卡片。参考 `HomeSwipeQrPreview` 的 `SwipePreviewBackdropBlur` 用 `rootBackdrop` 采样实现。
-  - 现状线索：`DashboardScreen.HomeCampusCodeOverlay`（约 1144–1263 行）用的是平台 `Dialog`（`usePlatformDefaultWidth = false, decorFitsSystemWindows = false`）+ 全屏 `Box.background(Color.Black.copy(alpha = 0.45f))` + `Card`（Miuix Card，无模糊）；因为弹层在独立 `Dialog` 窗口里，采样主页的 `rootBackdrop` 可能拿不到内容，需改为页内遮罩层（放回根 Box、非 Dialog）或把 `rootBackdrop` / 录制层正确共享，实现实时背景模糊；同时卡片背景加 `milletMiuixBlurEffect`（尊重 `LocalBlurMode` 关闭模糊与减少动态效果）。
-
-- [ ] **主页右划校园码预览卡片的占位图标改为二维码图标（当前是卡包/银行卡图标）**
-  - 现象（截图，04:42）：右划拉出预览卡片显示「松手显示校园码」，中间占位图标是 `AppSymbol.CampusCard`（Miuix `Symbol.BankCard`，看起来像卡包/银行卡），用户认为应为二维码图标。
-  - 需求：把预览卡片中的占位图标换成二维码样式图标（在 `ui/icons/AppSymbol.kt` 新增 `QrCode` 符号，优先用 Miuix/内联矢量 QR 图标；替换 `DashboardScreen.HomeSwipeQrPreview` 中 `imageVector = AppSymbol.CampusCard` 的引用，约 1121 行附近的占位 Icon）；检查同一图标是否还用于其它不合适的位置（校园卡页面本身的图标保持卡类）。
-
-- [ ] **「生物识别」功能暂时隐藏（改名与修复均暂缓）**
-  - 需求（用户最终口径）：不改名、不修了，先把「生物验证/生物识别」这个功能暂时隐藏掉——设置页（`SettingsScreen.kt` 通用分组里 `stg_biometric_title` 那一条）不再显示入口，`BiometricSettingsScreen` 及 `BiometricGate` 冷启动/回前台门禁一并停用（不再弹系统验证），避免用户看到不可用的功能；代码保留不删，后续需要时可恢复显示。
-  - 现状线索：入口在 `ui/screens/SettingsScreen.kt`（约 271 行 `title = stringResource(R.string.stg_biometric_title)`，读 `campus_helper_prefs` 的 `biometric_enabled` 控制摘要）；`BiometricGate` 在 `ui/CampusHelperApp.kt` 包裹根内容；隐藏时注意已存 `biometric_enabled=true` 的旧用户也不要再触发门禁，中英文文案可保留。
-
-- [ ] **组件页新增独立分类「桌面小部件」（与校园卡/电表/用水码/VPN 分属不同分类）**
-  - 需求（用户补充口径）：在「组件」Tab 添加叫「桌面小部件」的入口，但**不与校园卡、宿舍电表、用水码、校园 VPN 放在同一分类/同一卡片列表里**——要作为单独的一个分类（独立分组卡片/分类标题）展示，与现有功能分类区分开；点进去用于管理和添加桌面小组件（如现有电费组件 `ElectricWidgetProvider` / `electric_widget_info.xml` 及后续组件），提供添加到桌面/预览/说明等能力。
-  - 现状线索：`ComponentCategoryList`（ComponentsScreen.kt）当前只有一张 `Card` 包 4 个 `ComponentEntryRow`（`onOpen(0..3)`，`selected` 索引驱动子页切换与 `composedMask` 懒组合）；需把「桌面小部件」拆成独立分类块（另起分类标题 + 独立 Card/入口，可放独立 section），新增索引/子页、图标与中英文文案（`main_component_*`，strings_theme.xml / values-en）；子页具体内容待确认（列出可用小部件卡片、点击 `requestPinAppWidget` 钉到桌面或跳转桌面添加说明）。
-
-- [ ] **每天 0:00–6:00 校园卡服务关闭：余额与登录状态都直接读缓存，不刷新不报掉登录**
-  - 需求（用户更正）：每天 0 点到 6 点校园卡服务关闭使用，此期间**校园卡余额和登录状态都直接读缓存**（即视为已登录/正常，不发起网络请求、不刷新、不判过期），只展示最近一次缓存的余额/账号/卡号/最近交易等 `CardCacheSnapshot`；不要触发刷新失败提示，也不要把「登录已过期 / 会话已过期 / 掉登录」之类文案显示出来；6 点后恢复正常自动刷新与真实状态。
-  - 补充（用户口径）：**校园码/二维码不受 0–6 点限制**——此期间二维码仍可正常刷新/生成（不要因为「服务关闭」把二维码功能一并禁用或只给缓存）；仅余额、登录状态等账户数据读缓存，二维码相关接口照常请求（如接口失败再按普通错误处理）。
-  - 现状线索：`CardController` 在 0–6 点请求失败（Easytong 关闭）会走 `friendlyError` / `expireSession` 把状态置为过期或报错，`CampusCardScreen`/`DashboardScreen` 会展示过期/重试提示；需新增「校园卡服务时段」判断（本地时间 00:00–06:00 视为休市）：期间跳过自动/手动刷新与登录续期请求，仅用 `CardStore.cachedSnapshot()` 渲染缓存（可标注「校园卡服务暂未开放，当前显示缓存数据」类中性说明），不调用 `expireSession`、不覆盖 `loggedIn`、不显示错误条；跨 6:00 后自动恢复刷新。中英文文案同步；注意时区与跨零点边界。
-
-- [ ] **统一身份认证会话隔一段时间就过期：需要像南师 App 那样持久化保持登录**
-  - 现象（截图，0.5.4-11-rc，04:26）：主页 Hero 卡显示「会话已过期 \/ 账号 808953 已过期 \/ 校园卡会话正常 · 统一身份认证已过期，点击重新登录」；校园卡 Easytong 会话仍正常，但统一身份认证（CAS）会话隔一段时间就掉，需要频繁重新登录。
-  - 现状线索：`UnifiedAuth.AuthSessionStore` 只保存 `scheduleCookies`、`casUser`、`casTicket`、`casAttributes`（`unified_auth_prefs`，Keystore 加密）；统一认证密码不保存。`ScheduleApi` 有 CAS SSO 静默换票续期逻辑（会话失效时走 WebView 由 CAS SSO 自动跳转回跳），`ScheduleController` 在明确 `AUTH_EXPIRED` 时置 `sessionExpired=true`，Dashboard 依据 `scheduleState.sessionExpired` 显示「会话已过期」。CAS 侧 SSO Cookie（CASTGC 等）存活时间有限，或 `casTicket` 已失效而静默续期失败，导致过一段时间就判过期。
-  - 需求：研究南师 App（官方「南师」App）保持登录的机制，争取让 Nh 的统一身份认证会话也长期持久化——例如：持久化 CAS SSO 登录态/长期凭证（Keystore 加密保存，不落明文）、在会话临期前或打开应用时自动静默续期（CAS SSO 换票回写 Cookie \/ ticket）、避免把网络抖动误判为过期（只有明确 AUTH_EXPIRED 才清）、失效时自动尝试一次静默续期再提示重新登录；同时注意安全口径（不保存明文密码，凭据加密存储）。需真机验证长时间（跨天）不掉登录，校园卡/课表/用水码各功能在续期后仍正常。
+- [x] **全面检查页面动画衔接并改进**
+  - `DashboardScreen`：统一预览与弹层的卡片几何（同一内边距、`cardWidth=min(300.dp,maxWidth)`、同位移/缩放/透明度公式、模糊按 `maxPx` 归一化），修复松手交接跳变；弹层入退场改用 `motion.contentSpring`/`motion.hideSpring` 并尊重 `reduceMotion`。
+  - `ComponentsScreen` / `MainPage` / `CampusCardScreen` / `ScheduleScreen` / `OobeScreen` / `CampusHelperApp`：检查并对齐入退场时长与曲线、scroll 复位时机；修复 Schedule 周切换程序化动画被打断后 `programmaticTarget` 残留；OOBE 步骤切换加 350ms 防连点并提前 `snapTo(0)`。
+- [x] **全面检查页面跳转逻辑并改进**
+  - `MainPage`：`componentSelection` 越界恢复（`not in -1..4` 回到列表页），`componentSelection` 判定全部扩到 `0..4`；`ComponentsScreen` 新索引 4 同步 `composedMask`/`lastSubPage`/标题/滚动行为/`hideBottomBar`。
+  - `DashboardScreen`：弹层 `onLogin`/`onOpenApi` 判空、`closing` 防重复关闭；返回改页内统一 `PredictiveBackHandler`。
+  - 其余页面检查未发现明显导航缺陷（返回来源、重复点击均已处理）。
+- [x] **检查动画曲线是否符合 Miuix 规范并统一**
+  - `MotionTokens.kt` 新增 `tweenMs`、`MIUIX_FADE_MS`、`miuixFadeTween`、`pageShowSpec`（folmeSpring 1/0.35）、`hideSpec`（1/0.15）、`pressSpec`（0.8/0.25）；保留 `LocalReduceMotion` 降级。
+  - 清理 `MainPage`/`DashboardScreen`/`ScheduleScreen`/`OobeScreen`/`AboutScreen`/`CampusHelperApp`/`CampusCardScreen` 的自定义 spring/tween/CubicBezier 曲线。
+- [x] **全面检查安全问题与性能问题并改进**
+  - 安全：`VpnPrefs.account` 改 Keystore 加密（兼容旧明文）；`VpnCertPinning` 在 `CampusVpnService.onCreate` 与 `VpnLoginClient.init` 幂等绑定持久化 TOFU 指纹；`L3ipTlsClient` 握手调试 `println` 加 `BuildConfig.DEBUG` 条件；`LogRedactor` 补充 `twfid/epid/ecagent/eagent/agenttoken/svpn_*/randcode/csrf/sessid/phpsessid` 等敏感键；`WebSessionCleaner` 清会话时调用 `SecureStrings.clearCache()`；复核备份规则、FileProvider、明文白名单、proguard、剪贴板标记等。
+  - 性能：`DirectNetwork.awaitDirectNetwork` 修复 `selectDirectNetwork()!!` 竞态 NPE 与 `sawAnyNonVpn` 数据竞争（AtomicBoolean）；`AppLogger.writeShareFile` 只保留最近 2 份日志副本。
+  - 待办建议（未改）：`ScheduleApi` 后台 WebView 安全设置收紧（mixed content / file access / safeBrowsing / host 限制）；`AuthWebViewDialog` 日志改走 `AppLogger`；补 Baseline Profile。
+- [x] **校园码弹层弹出后：主页背景与弹层卡片背景都应有模糊效果**
+  - `HomeCampusCodeOverlay` 由平台 `Dialog` 改为页内根 Box 图层（可采样 `rootBackdrop`）：背景随 `progress` 渐显实时模糊（`blurRadius=30*p`、`blendAlpha=0.32*p`），`LocalBlurMode` 关闭/不支持时降级为轻量 surface 遮罩；卡片改为半透明模糊玻璃（`milletMiuixBlurEffect` `blendAlpha=0.82`，无 backdrop 回退不透明）；遮罩点击、`PredictiveBackHandler` 返回、`SecureScreen`、60s 刷新与加载态保留。
+- [x] **主页右划校园码预览卡片的占位图标改为二维码图标**
+  - `AppSymbol.QrCode` 新增内联矢量 QR 图标（Miuix 无 QR symbol）；`HomeSwipeQrPreview` 占位图标由 `AppSymbol.CampusCard` 改为 `AppSymbol.QrCode`。
+- [x] **「生物识别」功能暂时隐藏**
+  - `SettingsScreen`：新增 `SHOW_BIOMETRIC_SETTINGS = false`，生物验证入口不再显示（数据与隐私卡片仍有隐私与清缓存两项）；`CampusHelperApp`：`ENABLE_BIOMETRIC_GATE = false`，不再包裹 `BiometricGate`，旧用户 `biometric_enabled=true` 也不触发验证；代码与路由保留。
+- [x] **组件页新增独立分类「桌面小部件」**
+  - `ComponentsScreen` 分类列表拆为「功能组件」与「桌面扩展」两个独立分类卡片，新增索引 4 子页 `WidgetsScreen`：展示电费小组件预览与「添加到桌面」（`AppWidgetManager.requestPinAppWidget`，不支持/失败回退手动添加说明）；`MainPage` 传递 `widgetScrollBehavior` 并支持索引 4；中英文文案补齐。
+- [x] **每天 0:00–6:00 校园卡服务关闭：余额与登录状态都直接读缓存，不刷新不报掉登录**
+  - `CardController` 新增 `isServiceClosed()`（本地 `LocalTime` 0–6 点）与 `CardUiState.serviceClosed`；休市时 `ensureFresh`/`refresh`/`start` 只读 `CardStore.cachedSnapshot()`（含新增缓存 `deals`），视为已登录、不报错、不置过期、不调用 `expireSession`；`refreshQr` 及二维码轮询不受限；跨 6:00 恢复刷新；`CampusCardScreen` 显示中性提示「校园卡服务暂未开放（每日 0:00–6:00），当前显示缓存数据」并每 30 秒检测恢复。
+- [x] **统一身份认证会话隔一段时间就过期：需要像南师 App 那样持久化保持登录**
+  - `UnifiedAuth` 新增 `cas_sso_cookies`（SecurePrefs 加密）保存 CAS 域 SSO Cookie（如 CASTGC），并提供回灌/抓取与合并 header；`AuthWebViewDialog` 登录/合并登录前后回灌与抓取；`ScheduleApi` 静默续期前回灌 CAS SSO Cookie，仅明确停在认证页才判 `AUTH_EXPIRED`，WebView 不可用/超时按临时失败；`ScheduleController` 过期后前台每 5 分钟自动尝试静默续期，成功自动清 `sessionExpired`；新增中英文提示文案。官方「南师」App 本机未安装、联网检索受限，未能确认其实现机制。
 
 ## 已完成（2026-12-30 第五轮修复，待用户验证）
 

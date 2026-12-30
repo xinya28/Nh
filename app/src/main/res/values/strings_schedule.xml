@@ -9,6 +9,8 @@
     <string name="sched_detail_logged_out">登录后即可在此展示课程；本应用只保存登录会话，不保存账号密码。</string>
     <string name="sched_detail_empty">当前学期暂无课程数据，可点击右上角刷新重试。</string>
     <string name="sched_msg_session_expired">登录会话已过期，请重新登录统一身份认证</string>
+    <string name="sched_msg_session_renewing">登录会话已过期，正在尝试自动续期…</string>
+    <string name="sched_msg_session_renewed">登录会话已自动续期</string>
     <string name="sched_msg_confirm_login">统一身份认证会话已保存</string>
 
     <!-- 调课 / 停课 / 补课说明文案 -->

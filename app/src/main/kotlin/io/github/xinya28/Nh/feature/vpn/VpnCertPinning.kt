@@ -19,7 +19,13 @@ object VpnCertPinning {
     private var prefs: SharedPreferences? = null
 
     fun bind(context: Context) {
-        prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        if (prefs != null) return
+        synchronized(this) {
+            if (prefs == null) {
+                prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            }
+        }
     }
 
     fun fingerprint(cert: X509Certificate): String =

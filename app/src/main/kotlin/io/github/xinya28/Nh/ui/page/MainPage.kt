@@ -2,10 +2,8 @@ package io.github.xinya28.Nh.ui.page
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -95,8 +93,10 @@ import io.github.xinya28.Nh.ui.screens.ScheduleScreen
 import io.github.xinya28.Nh.ui.screens.SettingsScreen
 import io.github.xinya28.Nh.ui.theme.BlurMode
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
+import io.github.xinya28.Nh.ui.theme.LocalMotion
 import io.github.xinya28.Nh.ui.theme.LocalPopupMaterial
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import io.github.xinya28.Nh.ui.theme.tweenMs
 import io.github.xinya28.Nh.ui.theme.PopupMaterial
 import io.github.xinya28.Nh.ui.theme.UiThemeState
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
@@ -121,7 +121,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationRailDefaults
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
@@ -237,11 +236,18 @@ fun MainPage(
         tabRequest = 0
         onReplayOnboarding()
     }
-    // 组件 Tab 选中项：-1 = 组件分类列表页（默认），0/1/2/3 = 校园卡 / 宿舍电表 / 用水码 / 校园 VPN 子页。
+    // 组件 Tab 选中项：-1 = 组件分类列表页（默认），0/1/2/3/4 = 校园卡 / 宿舍电表 / 用水码 / 校园 VPN / 桌面小部件子页。
     // 旧版本保存的 0/1/2 仍表示对应组件子页，语义兼容。
     var componentSelection by rememberSaveable { mutableIntStateOf(-1) }
     // 来源入口随 componentSelection 一起保存，进程重建/配置变化后仍能按来源返回。
     var componentSource by rememberSaveable { mutableIntStateOf(COMPONENT_SOURCE_LIST) }
+    // 恢复的选中项越界（旧版本 / 异常状态）时清回列表页，避免隐藏底栏却无对应子页。
+    LaunchedEffect(componentSelection) {
+        if (componentSelection !in -1..4) {
+            componentSelection = -1
+            componentSource = COMPONENT_SOURCE_LIST
+        }
+    }
     // 从其它页面（课表 / 校园卡 / 用水码）的「前往登录」进入账号信息时为 true：
     // 登录流程结束（完成或关闭）后自动返回来源页面，从哪里跳转就回到哪里。
     var loginFlowActive by remember { mutableStateOf(false) }
@@ -492,12 +498,13 @@ private fun HomeShell(
                 mainState.selectedPage != 0 &&
                 !(componentsPageIndex >= 0 &&
                     mainState.selectedPage == componentsPageIndex &&
-                    componentSelection >= 0)
+                    componentSelection in 0..4)
         }
     }
     val mainBackState = rememberPredictiveBackState()
     val mainBackPreview = remember { Animatable(0f, visibilityThreshold = 0.001f) }
     val reduceMotion = LocalReduceMotion.current
+    val motion = LocalMotion.current
     // 预测性返回跟手预览：当前 Tab 页随手势轻微缩小 / 淡化 / 右移，松手后弹性回弹或随切页收回。
     val mainBackProgress: () -> Float = {
         val live = mainBackState.liveProgressOrNull
@@ -516,7 +523,10 @@ private fun HomeShell(
                     mainState.animateToPage(0)
                     mainBackPreview.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                        animationSpec = tween(
+                            durationMillis = tweenMs(motion.fastMs, reduceMotion),
+                            easing = motion.exitEasing,
+                        ),
                     )
                 }
             }
@@ -528,10 +538,7 @@ private fun HomeShell(
                     mainBackPreview.snapTo(gesture)
                     mainBackPreview.animateTo(
                         targetValue = 0f,
-                        animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
+                        animationSpec = motion.pageSpring,
                     )
                 }
             }
@@ -544,6 +551,7 @@ private fun HomeShell(
     val electricScrollBehavior = MiuixScrollBehavior()
     val waterScrollBehavior = MiuixScrollBehavior()
     val vpnScrollBehavior = MiuixScrollBehavior()
+    val widgetScrollBehavior = MiuixScrollBehavior()
 
     val enableBlur = LocalEnableBlur.current
     val shaderSupported = isRuntimeShaderSupported()
@@ -640,7 +648,7 @@ private fun HomeShell(
             Triple(pagerState.settledPage, pagerState.isScrollInProgress, mainState.isNavigating)
         }.collect { (settled, scrolling, navigating) ->
             if (!scrolling && !navigating && componentsPageIndex >= 0) {
-                if (settled != componentsPageIndex && latestComponentSelection >= 0) {
+                if (settled != componentsPageIndex && latestComponentSelection in 0..4) {
                     latestOnComponentSelectionChanged(-1)
                     latestOnComponentSourceChanged(COMPONENT_SOURCE_LIST)
                 }
@@ -682,7 +690,7 @@ private fun HomeShell(
         val basicRailProgress = if (showRail) {
             animateFloatAsState(
                 targetValue = if (basicRailState?.isExpanded == true) 1f else 0f,
-                animationSpec = folmeSpring(damping = 1f, response = 0.35f, visibilityThreshold = 0.001f),
+                animationSpec = if (reduceMotion) snap() else motion.contentSpring,
                 label = "basicRailProgress",
             )
         } else null
@@ -722,7 +730,7 @@ private fun HomeShell(
         val navInnerPadding = if (showRail) 0.dp else bottomNavPadding
         val componentSubPageActive by remember(pagerState, componentSelection, componentsPageIndex) {
             derivedStateOf {
-                componentSelection >= 0 &&
+                componentSelection in 0..4 &&
                     componentsPageIndex >= 0 &&
                     pagerState.currentPage == componentsPageIndex
             }
@@ -876,6 +884,7 @@ private fun HomeShell(
                                         electricScrollBehavior = electricScrollBehavior,
                                         waterScrollBehavior = waterScrollBehavior,
                                         vpnScrollBehavior = vpnScrollBehavior,
+                                        widgetScrollBehavior = widgetScrollBehavior,
                                         bottomContentPadding = componentsBottomPadding,
                                         pickerOpen = electricPickerOpen,
                                         onPickerVisibilityChanged = onPickerVisibilityChanged,
@@ -958,8 +967,24 @@ private fun HomeShell(
                 AnimatedVisibility(
                     visible = !hideBottomBar && !showRail,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    enter = slideInVertically { it } + fadeIn(),
-                    exit = slideOutVertically { it } + fadeOut(),
+                    enter = if (reduceMotion) {
+                        slideInVertically(animationSpec = snap()) { it } + fadeIn(snap())
+                    } else {
+                        slideInVertically(
+                            animationSpec = tween(tweenMs(motion.fastMs, reduceMotion), easing = motion.enterEasing),
+                        ) { it } + fadeIn(
+                            tween(tweenMs(motion.fastMs, reduceMotion), easing = motion.enterEasing),
+                        )
+                    },
+                    exit = if (reduceMotion) {
+                        slideOutVertically(animationSpec = snap()) { it } + fadeOut(snap())
+                    } else {
+                        slideOutVertically(
+                            animationSpec = tween(tweenMs(motion.fastMs, reduceMotion), easing = motion.exitEasing),
+                        ) { it } + fadeOut(
+                            tween(tweenMs(motion.fastMs, reduceMotion), easing = motion.exitEasing),
+                        )
+                    },
                 ) {
                     val bottomBarBackdrop = bottomBarBackdropState.value
                     BottomBarMiuix(

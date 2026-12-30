@@ -15,6 +15,7 @@ import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.debug.AppLogger
 import io.github.xinya28.Nh.feature.auth.AuthConfig
 import io.github.xinya28.Nh.feature.auth.AuthSessionStore
+import io.github.xinya28.Nh.feature.auth.CasSsoCookies
 import io.github.xinya28.Nh.feature.auth.UnifiedAuth
 import io.github.xinya28.Nh.feature.config.ScheduleEndpoint
 import io.github.xinya28.Nh.net.DirectHttpClient
@@ -209,11 +210,12 @@ class ScheduleApi(context: Context) {
             AppLogger.w("Schedule", "webview api=$file failed")
         }
 
-        // 只有明确确认认证页/认证过期才标记过期；WebView 超时或网络失败（authPage=false）
-        // 以及普通 API_ERROR 都按普通失败处理，避免把登录态误判为已过期。
-        val expired = directKind == ScheduleResponseKind.AUTH_EXPIRED ||
-            webKind == ScheduleResponseKind.AUTH_EXPIRED ||
-            web?.authPage == true
+        // 只有 WebView 明确确认停在认证页（静默续期尝试也失败）才标记过期；
+        // WebView 超时/网络失败（web == null）按普通失败处理，避免把网络抖动误判为已过期。
+        val expired = web != null && (web.authPage || webKind == ScheduleResponseKind.AUTH_EXPIRED)
+        if (directKind == ScheduleResponseKind.AUTH_EXPIRED && web == null) {
+            AppLogger.w("Schedule", "api=$file direct AUTH_EXPIRED but webview renewal unavailable, treat as transient")
+        }
         if (expired) throw ScheduleFetchException(true, ScheduleSource.MSG_SESSION_EXPIRED)
         val apiCode = directApiCode ?: webApiCode
         if (apiCode != null) {
@@ -290,6 +292,7 @@ object ScheduleWebViewFetcher {
         val result = CompletableDeferred<ScheduleWebFetchResult>()
         val main = Handler(Looper.getMainLooper())
         val webView = WebView(appCtx)
+        val sessionStore = AuthSessionStore(appCtx)
         val baseHost = AuthConfig.hostOf(ep.baseUrl).lowercase().removePrefix("www.")
         val serviceHost = AuthConfig.hostOf(ep.serviceUrl).lowercase().removePrefix("www.")
         val defaultStartUrl = ep.serviceUrl.trim().ifBlank {
@@ -384,7 +387,7 @@ object ScheduleWebViewFetcher {
         //   旧 Cookie 若带错误 Path 以根路径再种一份，会导致 ehallapp 往返重定向环(-9)。
         // - 非 viaCas 兜底只补缺失 Cookie 名，不覆盖 CookieManager 已有同名 Cookie（尊重其 path/新值）。
         // 不打印 Cookie 名称/值，只记录数量。
-        val savedCookie = AuthSessionStore(appCtx).scheduleCookies().trim()
+        val savedCookie = sessionStore.scheduleCookies().trim()
         var injectedCount = 0
         var skippedCount = 0
         var clearedCount = 0
@@ -640,12 +643,14 @@ object ScheduleWebViewFetcher {
                 val h = hostOf(cur)
                 if (h.isNotBlank()) finalHost = h
                 if (isAuthUrl(cur)) {
-                    // 认证页不注入 fetch，等待 CAS 自动 SSO 跳回课表域
+                    // 认证页不注入 fetch，等待 CAS 自动 SSO 跳回课表域；
+                    // 顺便保存 CAS 域 SSO Cookie（如 CASTGC），供后续静默续期回灌。
+                    val casSaved = runCatching { CasSsoCookies.capture(appCtx, sessionStore) }.getOrDefault(0)
                     sawAuthPage = true
                     lastPageIsAuth = true
                     fetchInFlight = false
                     fetchGeneration++
-                    AppLogger.i(TAG, "auth page host=$h waiting sso")
+                    AppLogger.i(TAG, "auth page host=$h waiting sso casCaptured=$casSaved")
                     return
                 }
                 val isServiceHost = h.isNotBlank() && (h == baseHost || h == serviceHost)
@@ -657,6 +662,11 @@ object ScheduleWebViewFetcher {
             }
         }
 
+        if (viaCas) {
+            // 先把加密保存的 CAS SSO Cookie 回灌到 CookieManager，再走 CAS 登录入口静默换票。
+            val restored = runCatching { CasSsoCookies.restore(appCtx, sessionStore) }.getOrDefault(0)
+            AppLogger.i(TAG, "cas sso restore count=$restored")
+        }
         AppLogger.i(
             TAG,
             "start viaCas=$viaCas host=$startHost apiFile=${url.substringBefore('?').substringAfterLast('/').ifBlank { "api" }}",
@@ -671,9 +681,12 @@ object ScheduleWebViewFetcher {
         // 不能写回覆盖本地已保存的有效课表 Cookie；仅在取数成功或非认证失败时写回。
         if (capturedCookies.isNotBlank() && !(viaCas && finalResult.authPage)) {
             val merged = withContext(Dispatchers.IO) {
-                runCatching { AuthSessionStore(appCtx).mergeCookieHeader(capturedCookies) }.getOrDefault(0)
+                runCatching { sessionStore.mergeCookieHeader(capturedCookies) }.getOrDefault(0)
             }
             AppLogger.i(TAG, "cookie writeback merged=$merged")
+        }
+        if (!finalResult.authPage) {
+            runCatching { CasSsoCookies.capture(appCtx, sessionStore) }
         }
         finalResult
     }

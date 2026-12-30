@@ -70,4 +70,5 @@
     <string name="card_session_expired_http401">登录已过期（HTTP 401）</string>
     <string name="card_response_parse_failed">响应解析失败</string>
     <string name="card_qr_login_required">请先完成统一身份认证登录后再查看校园码</string>
+    <string name="card_service_closed_notice">校园卡服务暂未开放（每日 0:00–6:00），当前显示缓存数据</string>
 </resources>

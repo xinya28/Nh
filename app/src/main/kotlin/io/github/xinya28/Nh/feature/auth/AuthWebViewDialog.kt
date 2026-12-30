@@ -292,6 +292,7 @@ private fun UnifiedAuthWebViewDialogImpl(
     val endpoints = remember { AuthConfig.resolve(context) }
     val configured = endpoints.authLoginUrl.isNotBlank()
     val scope = rememberCoroutineScope()
+    val authSessionStore = remember { AuthSessionStore(context.applicationContext) }
 
     var status by remember {
         mutableStateOf(
@@ -487,6 +488,8 @@ private fun UnifiedAuthWebViewDialogImpl(
         val host = hostOf(href).lowercase().removePrefix("www.")
         if (scheduleHost.isBlank() || host != scheduleHost) return
         if (host.contains("authserver") || href.contains("authserver")) return
+        // 课表域已通过 CAS SSO 换票成功：先持久化 CAS 域 SSO Cookie（如 CASTGC），供后续静默续期。
+        runCatching { CasSsoCookies.capture(context.applicationContext, authSessionStore) }
         val cm = CookieManager.getInstance()
         val serviceUrl = endpoints.scheduleServiceUrl.trim().ifBlank { scheduleCookieUrl }
         val merged = LinkedHashMap<String, String>()
@@ -543,6 +546,8 @@ private fun UnifiedAuthWebViewDialogImpl(
                         combinedStage = 1
                         combinedScheduleStartedAt = System.currentTimeMillis()
                         status = AppStrings.get(R.string.auth_status_loading)
+                        runCatching { CasSsoCookies.capture(context.applicationContext, authSessionStore) }
+                        runCatching { CasSsoCookies.restore(context.applicationContext, authSessionStore) }
                         webView?.loadUrl(scheduleLoginUrl)
                     } else {
                         completeCombined(result, "")
@@ -765,6 +770,11 @@ private fun UnifiedAuthWebViewDialogImpl(
                                             progress = 100
                                             Log.i(TAG, "onPageFinished ${sanitizeUrl(url)}")
                                             applyLayoutFix(v)
+                                            if (CasSsoCookies.isAuthUrl(appCtx, url.orEmpty())) {
+                                                // 统一认证 CAS 域页面加载完成后，及时持久化新种下的 SSO Cookie（如 CASTGC）。
+                                                val saved = runCatching { CasSsoCookies.capture(appCtx, authSessionStore) }.getOrDefault(0)
+                                                Log.i(TAG, "cas sso cookies captured count=$saved")
+                                            }
                                             for (delayMs in longArrayOf(300L, 1000L, 2500L)) {
                                                 v.postDelayed({ applyLayoutFix(v) }, delayMs)
                                             }
@@ -862,6 +872,9 @@ private fun UnifiedAuthWebViewDialogImpl(
                                         }
                                     }
 
+                                    // 先把加密保存的 CAS SSO Cookie 回灌到 CookieManager，进程重启 / 会话 Cookie 丢失后仍可免登。
+                                    val restoredCas = runCatching { CasSsoCookies.restore(appCtx, authSessionStore) }.getOrDefault(0)
+                                    Log.i(TAG, "cas sso cookies restored count=$restoredCas")
                                     loadUrl(initialUrl)
                                     webView = this
                                 }

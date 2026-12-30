@@ -1,6 +1,7 @@
 package io.github.xinya28.Nh.feature.vpn
 
 import android.net.http.X509TrustManagerExtensions
+import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AppStrings
 import java.io.ByteArrayInputStream
@@ -127,7 +128,7 @@ class L3ipTlsClient(
         val chBody = bytes(0x03, 0x02) + clientRandom + bytes(sessionId.size) + sessionId +
             u16(ciphers) + bytes(0x01, 0x00) + u16(extensions)
         val clientHello = bytes(0x01) + u24(chBody)
-        if (System.getProperty("l3ip.debug") != null) {
+        if (BuildConfig.DEBUG && System.getProperty("l3ip.debug") != null) {
             println("CH=" + clientHello.joinToString("") { "%02x".format(it) })
         }
         sendPlainRecord(0x16, bytes(0x03, 0x01), clientHello)
@@ -144,7 +145,7 @@ class L3ipTlsClient(
         val hsBuffer = java.io.ByteArrayOutputStream()
         while (!handshakeDone) {
             val rec = readPlainRecord()
-            if (System.getProperty("l3ip.debug") != null) {
+            if (BuildConfig.DEBUG && System.getProperty("l3ip.debug") != null) {
                 println("rec type=${rec.type} len=${rec.data.size} head=" +
                     rec.data.copyOfRange(0, minOf(8, rec.data.size)).joinToString("") { "%02x".format(it) })
             }
@@ -293,7 +294,7 @@ class L3ipTlsClient(
         val chBody = bytes(0x03, 0x03) + clientRandom + bytes(sessionId.size) + sessionId +
             u16(ciphers) + bytes(0x01, 0x00) + u16(extensions)
         val clientHello = bytes(0x01) + u24(chBody)
-        if (System.getProperty("l3ip.debug") != null) {
+        if (BuildConfig.DEBUG && System.getProperty("l3ip.debug") != null) {
             println("CH=" + clientHello.joinToString("") { "%02x".format(it) })
         }
         sendPlainRecord(0x16, bytes(0x03, 0x01), clientHello)
@@ -314,7 +315,7 @@ class L3ipTlsClient(
         val hsBuffer = java.io.ByteArrayOutputStream()
         while (!handshakeDone) {
             val rec = readPlainRecord()
-            if (System.getProperty("l3ip.debug") != null) {
+            if (BuildConfig.DEBUG && System.getProperty("l3ip.debug") != null) {
                 println("rec type=${rec.type} len=${rec.data.size} head=" +
                     rec.data.copyOfRange(0, minOf(8, rec.data.size)).joinToString("") { "%02x".format(it) })
             }

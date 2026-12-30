@@ -12,5 +12,6 @@ object WebSessionCleaner {
             cm.flush()
         }
         runCatching { WebStorage.getInstance().deleteAllData() }
+        runCatching { SecureStrings.clearCache() }
     }
 }

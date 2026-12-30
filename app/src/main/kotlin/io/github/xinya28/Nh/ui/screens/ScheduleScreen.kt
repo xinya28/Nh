@@ -1,13 +1,7 @@
 package io.github.xinya28.Nh.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -74,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.config.ApiConfigStore
 import io.github.xinya28.Nh.feature.config.ApiFeature
@@ -88,9 +83,13 @@ import io.github.xinya28.Nh.ui.component.WarningLevel
 import io.github.xinya28.Nh.ui.util.AnimatedExpand
 import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.PredictiveBackDialogOverlay
+import io.github.xinya28.Nh.ui.util.RotatingRefreshIcon
 import io.github.xinya28.Nh.ui.util.rememberTickerMillis
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import io.github.xinya28.Nh.ui.theme.hideSpec
+import io.github.xinya28.Nh.ui.theme.miuixFadeTween
+import io.github.xinya28.Nh.ui.theme.pageShowSpec
 import io.github.xinya28.Nh.ui.theme.isInDarkTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -302,12 +301,17 @@ fun ScheduleScreen(
                     val target = (state.week - 1).coerceIn(0, (maxWeek - 1).coerceAtLeast(0))
                     if (pagerState.currentPage != target) {
                         programmaticTarget = target
-                        if (abs(target - pagerState.currentPage) > 2) {
-                            pagerState.scrollToPage(target)
-                        } else {
-                            pagerState.animateScrollToPage(target)
+                        // 动画期间若再次点上一周/下一周导致本 effect 被取消，也要复位标记，
+                        // 否则后续 settledPage 回调会永久跳过 setWeek。
+                        try {
+                            if (abs(target - pagerState.currentPage) > 2) {
+                                pagerState.scrollToPage(target)
+                            } else {
+                                pagerState.animateScrollToPage(target)
+                            }
+                        } finally {
+                            programmaticTarget = null
                         }
-                        programmaticTarget = null
                     }
                 }
                 LaunchedEffect(pagerState, maxWeek) {
@@ -556,7 +560,6 @@ private fun ScheduleTopBar(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MiuixTheme.colorScheme
-    val reduceMotion = LocalReduceMotion.current
     Box(modifier = modifier) {
         // 居中：第 N 周 + 上下箭头
         Row(
@@ -615,27 +618,12 @@ private fun ScheduleTopBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (loggedIn) {
-                // 仅在刷新中运行动画，且旋转用 graphicsLayer 延迟读取，避免每帧重组顶栏
-                val refreshAngle = if (refreshing && !reduceMotion) {
-                    val infinite = rememberInfiniteTransition(label = "refresh")
-                    infinite.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 900, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart,
-                        ),
-                        label = "refreshAngle",
-                    )
-                } else null
+                // 统一使用 Miuix 规范刷新旋转（1000ms 线性、遵守减弱动效），不再自定 900ms
                 RoundIconButton(onClick = onRefresh) {
-                    Icon(
-                        imageVector = AppSymbol.Refresh,
-                        contentDescription = stringResource(R.string.sched_action_refresh),
+                    RotatingRefreshIcon(
+                        refreshing = refreshing,
                         tint = colorScheme.onSurface,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .graphicsLayer { rotationZ = refreshAngle?.value ?: 0f },
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -1051,8 +1039,8 @@ private fun CourseDetailSheetHost(
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = show,
-            enter = fadeIn(tween(if (reduceMotion) 0 else 180)),
-            exit = fadeOut(tween(if (reduceMotion) 0 else 160)),
+            enter = fadeIn(miuixFadeTween<Float>(reduceMotion)),
+            exit = fadeOut(miuixFadeTween<Float>(reduceMotion)),
         ) {
             Box(
                 modifier = Modifier
@@ -1068,16 +1056,16 @@ private fun CourseDetailSheetHost(
             visible = show,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = if (reduceMotion) {
-                fadeIn(tween(0))
+                fadeIn(snap())
             } else {
-                slideInVertically(
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
-                ) { it } + fadeIn(tween(200))
+                slideInVertically(animationSpec = pageShowSpec<IntOffset>()) { it } +
+                    fadeIn(miuixFadeTween<Float>(reduceMotion = false))
             },
             exit = if (reduceMotion) {
-                fadeOut(tween(0))
+                fadeOut(snap())
             } else {
-                slideOutVertically(animationSpec = tween(220)) { it } + fadeOut(tween(160))
+                slideOutVertically(animationSpec = hideSpec<IntOffset>()) { it } +
+                    fadeOut(miuixFadeTween<Float>(reduceMotion = false))
             },
         ) {
             Card(

@@ -1,11 +1,16 @@
 package io.github.xinya28.Nh.ui.screens
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -31,6 +36,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -54,9 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.icons.AppSymbol
+import io.github.xinya28.Nh.widget.ElectricWidgetProvider
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalMotion
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import io.github.xinya28.Nh.ui.util.AnimatedNotice
 import io.github.xinya28.Nh.ui.util.BarIconButton
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
@@ -67,16 +78,21 @@ import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.MilletTopAppBar
 import io.github.xinya28.Nh.ui.util.PredictiveBackHandler
 import io.github.xinya28.Nh.ui.util.PredictiveBackState
+import io.github.xinya28.Nh.ui.util.ResetScrollOnInactive
 import io.github.xinya28.Nh.ui.util.rememberPredictiveBackState
 import io.github.xinya28.Nh.ui.util.SecureScreenWhenSettled
 import io.github.xinya28.Nh.ui.util.overScrollTopAppBar
 import io.github.xinya28.Nh.ui.util.rememberBlurBackdrop
+import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Widget
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.pressable
@@ -98,9 +114,9 @@ import kotlinx.coroutines.launch
 /**
  * 组件 Tab：小米 HyperOS 设置风格「分类入口页 → 子页面」。
  *
- * - [selected] = -1：组件分类列表页（大标题「组件」+ 单张圆角卡片三行入口）。
- * - [selected] = 0/1/2：对应组件子页（校园卡 / 宿舍电表 / 用水码），顶栏为二级页样式
- *   （返回按钮回到分类列表页），系统返回键同样先回到分类列表。
+ * - [selected] = -1：组件分类列表页（大标题「组件」+ 功能组件 / 桌面扩展两个独立分类）。
+ * - [selected] = 0/1/2/3/4：对应组件子页（校园卡 / 宿舍电表 / 用水码 / 校园 VPN / 桌面小部件），
+ *   顶栏为二级页样式（返回按钮回到分类列表页），系统返回键同样先回到分类列表。
  * - 顶栏由本页统一提供；[pickerOpen] 为 true 时隐藏，让电费页的选宿舍
  *   PickerScreen（自带 Scaffold 顶栏）铺满整屏。
  * - 防截屏由本页按外层 Pager 是否停稳统一控制，嵌入的子页不再各自切换 FLAG_SECURE。
@@ -116,6 +132,7 @@ fun ComponentsScreen(
     electricScrollBehavior: ScrollBehavior,
     waterScrollBehavior: ScrollBehavior,
     vpnScrollBehavior: ScrollBehavior,
+    widgetScrollBehavior: ScrollBehavior,
     bottomContentPadding: Dp,
     pickerOpen: Boolean,
     onPickerVisibilityChanged: (Boolean) -> Unit,
@@ -133,10 +150,10 @@ fun ComponentsScreen(
     val recordBackdrop = rootBackdrop ?: localBackdrop
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     val title = stringResource(R.string.main_components_title)
-    val subPage = selected in 0..3
+    val subPage = selected in 0..4
 
     // 分类列表页 ↔ 二级页转场进度：0 = 分类列表，1 = 当前二级页。
-    // 只在列表层级切换时驱动，二级页之间切换（0/1/2/3）保持 1，不会重复播放转场。
+    // 只在列表层级切换时驱动，二级页之间切换（0..4）保持 1，不会重复播放转场。
     val motion = LocalMotion.current
     val reduceMotion = LocalReduceMotion.current
     val reveal = remember { Animatable(if (subPage) 1f else 0f) }
@@ -147,19 +164,19 @@ fun ComponentsScreen(
         )
     }
     // 二级页退场期间 selected 已变回 -1，仍需记住最后显示的二级页完成反向动画。
-    var lastSubPage by remember { mutableIntStateOf(if (selected in 0..3) selected else -1) }
+    var lastSubPage by remember { mutableIntStateOf(if (selected in 0..4) selected else -1) }
     // 已访问过的子页位掩码：按需懒组合，访问后常驻以保留切换与退场动画。
     var visitedMask by rememberSaveable {
-        mutableIntStateOf(if (selected in 0..3) 1 shl selected else 0)
+        mutableIntStateOf(if (selected in 0..4) 1 shl selected else 0)
     }
     LaunchedEffect(selected) {
-        if (selected in 0..3) {
+        if (selected in 0..4) {
             lastSubPage = selected
             visitedMask = visitedMask or (1 shl selected)
         }
     }
     // 同帧包含当前 selected，首次点开子页立即进入组合，不等 LaunchedEffect。
-    val composedMask = visitedMask or (if (selected in 0..3) 1 shl selected else 0)
+    val composedMask = visitedMask or (if (selected in 0..4) 1 shl selected else 0)
     val shownSubPage = if (subPage) selected else lastSubPage
     val backState = rememberPredictiveBackState()
     val backScope = rememberCoroutineScope()
@@ -178,13 +195,16 @@ fun ComponentsScreen(
         1 -> electricScrollBehavior
         2 -> waterScrollBehavior
         3 -> vpnScrollBehavior
+        4 -> widgetScrollBehavior
         else -> listScrollBehavior
     }
     val componentTitle = when (selected) {
         0 -> stringResource(R.string.main_component_card)
         1 -> stringResource(R.string.main_component_electricity)
         2 -> stringResource(R.string.main_component_water)
-        else -> stringResource(R.string.main_component_vpn)
+        3 -> stringResource(R.string.main_component_vpn)
+        4 -> stringResource(R.string.main_component_widgets)
+        else -> ""
     }
 
     // 子页按返回键先回到分类列表页（不能影响其它 Tab 与选宿舍 Picker 的返回）。
@@ -334,6 +354,21 @@ fun ComponentsScreen(
                     )
                 }
             }
+            if (composedMask and (1 shl 4) != 0) {
+                val widgetActive = remember(hostActiveState, selected) { derivedStateOf { hostActiveState.value && selected == 4 } }
+                SegmentHost(
+                    activeState = widgetActive,
+                    visible = shownSubPage == 4,
+                    front = selected == 4,
+                    reveal = revealProgress,
+                ) {
+                    WidgetsScreen(
+                        scrollBehavior = widgetScrollBehavior,
+                        topContentPadding = contentTopPadding,
+                        bottomContentPadding = bottomContentPadding,
+                    )
+                }
+            }
             // 分类列表页常驻组合以便播放入场/退场动画；打开二级页后清空语义并吞掉指针，
             // 由当前二级页承接交互。返回列表时二级页同样立即失活。
             ComponentCategoryList(
@@ -350,7 +385,7 @@ fun ComponentsScreen(
     }
 }
 
-/** 组件分类列表页：小米 HyperOS 3 设置风格分类卡片 + 三行入口。 */
+/** 组件分类列表页：小米 HyperOS 3 设置风格分类卡片 + 独立分类分组。 */
 @Composable
 private fun ComponentCategoryList(
     topPadding: Dp,
@@ -394,11 +429,15 @@ private fun ComponentCategoryList(
             .verticalScroll(scrollState, overscrollEffect = null)
             .padding(top = topPadding),
     ) {
+        ComponentSectionTitle(
+            text = stringResource(R.string.main_component_section_features),
+            topPadding = 6.dp,
+        )
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
-                .padding(top = 6.dp, bottom = 6.dp),
+                .padding(bottom = 6.dp),
             cornerRadius = 20.dp,
         ) {
             ComponentEntryRow(
@@ -422,8 +461,45 @@ private fun ComponentCategoryList(
                 onClick = { onOpen(3) },
             )
         }
+        // 桌面小部件独立分组：与校园卡 / 电表 / 用水码 / VPN 不在同一分类卡片内。
+        ComponentSectionTitle(
+            text = stringResource(R.string.main_component_section_desktop),
+            topPadding = 14.dp,
+        )
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 6.dp),
+            cornerRadius = 20.dp,
+        ) {
+            ComponentEntryRow(
+                title = stringResource(R.string.main_component_widgets),
+                icon = WidgetCategoryIcon,
+                iconTint = MiuixTheme.colorScheme.primary,
+                onClick = { onOpen(4) },
+            )
+        }
         Spacer(Modifier.height(tailPadding))
     }
+}
+
+private val WidgetCategoryIcon: ImageVector by lazy {
+    MiuixIcons.Symbol.Widget.toImageVector()
+}
+
+@Composable
+private fun ComponentSectionTitle(
+    text: String,
+    topPadding: Dp,
+) {
+    Text(
+        text = text,
+        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = 28.dp, end = 16.dp, top = topPadding, bottom = 8.dp),
+    )
 }
 
 private val EntrySinkFeedback = SinkFeedback()
@@ -432,6 +508,7 @@ private val EntrySinkFeedback = SinkFeedback()
 private fun ComponentEntryRow(
     title: String,
     icon: ImageVector,
+    iconTint: Color = Color.Unspecified,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -460,7 +537,7 @@ private fun ComponentEntryRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.Unspecified,
+                tint = iconTint,
                 modifier = Modifier.size(28.dp),
             )
         }
@@ -481,6 +558,147 @@ private fun ComponentEntryRow(
             tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.3f),
             modifier = Modifier.size(width = 10.dp, height = 16.dp),
         )
+    }
+}
+
+/**
+ * 桌面小部件子页：列出可添加到桌面的小组件，提供「添加到桌面」与手动添加说明。
+ * 目前内置电费小组件（[ElectricWidgetProvider]），后续新增小部件可在此扩展列表。
+ */
+@Composable
+private fun WidgetsScreen(
+    scrollBehavior: ScrollBehavior,
+    topContentPadding: Dp,
+    bottomContentPadding: Dp,
+) {
+    val context = LocalContext.current
+    val activeState = LocalScreenActive.current
+    val scrollState = rememberScrollState()
+    ResetScrollOnInactive(
+        activeState = activeState,
+        scrollBehavior = scrollBehavior,
+        scrollState = scrollState,
+    )
+    val tailPadding = if (bottomContentPadding > 0.dp) {
+        bottomContentPadding + 24.dp
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+            WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() +
+            24.dp
+    }
+    var hint by remember { mutableStateOf<String?>(null) }
+    // 小组件名称读取 Manifest 中 provider 的 android:label，读取失败时回退到内置文案。
+    val electricLabel = remember(context) {
+        runCatching {
+            val pm = context.packageManager
+            pm.getReceiverInfo(ComponentName(context, ElectricWidgetProvider::class.java), 0)
+                .loadLabel(pm)
+                .toString()
+        }.getOrNull().orEmpty().ifEmpty { context.getString(R.string.widget_electric_name) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .scrollEndHaptic()
+            .overScrollTopAppBar(scrollBehavior)
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .verticalScroll(scrollState, overscrollEffect = null)
+            .padding(top = topContentPadding),
+    ) {
+        Text(
+            text = stringResource(R.string.main_component_widgets_desc),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 12.dp),
+        )
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 6.dp),
+            cornerRadius = 20.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.widget_preview),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(72.dp),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = electricLabel,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.main_component_widget_electric_desc),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+                Button(
+                    onClick = { hint = requestPinWidget(context) },
+                ) {
+                    Text(text = stringResource(R.string.main_component_widget_add))
+                }
+                AnimatedNotice(visible = hint != null) {
+                    Text(
+                        text = hint.orEmpty(),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        }
+        ComponentSectionTitle(
+            text = stringResource(R.string.main_component_widget_guide_title),
+            topPadding = 14.dp,
+        )
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 6.dp),
+            cornerRadius = 20.dp,
+        ) {
+            Text(
+                text = stringResource(R.string.main_component_widget_guide),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        Spacer(Modifier.height(tailPadding))
+    }
+}
+
+/** 调起桌面钉小组件；失败 / 不支持时提示手动添加。 */
+private fun requestPinWidget(context: Context): String {
+    return try {
+        val mgr = AppWidgetManager.getInstance(context)
+        if (!mgr.isRequestPinAppWidgetSupported) {
+            return context.getString(R.string.main_component_widget_unsupported)
+        }
+        val provider = ComponentName(context, ElectricWidgetProvider::class.java)
+        val ok = mgr.requestPinAppWidget(provider, null, null)
+        if (ok) context.getString(R.string.main_component_widget_requested)
+        else context.getString(R.string.main_component_widget_manual)
+    } catch (_: Exception) {
+        context.getString(R.string.main_component_widget_manual)
     }
 }
 

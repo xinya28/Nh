@@ -63,6 +63,17 @@
     <string name="main_component_electricity">宿舍电表</string>
     <string name="main_component_water">用水码</string>
     <string name="main_component_vpn">校园 VPN</string>
+    <string name="main_component_section_features">功能组件</string>
+    <string name="main_component_section_desktop">桌面扩展</string>
+    <string name="main_component_widgets">桌面小部件</string>
+    <string name="main_component_widgets_desc">将小组件添加到手机桌面，随时查看信息。</string>
+    <string name="main_component_widget_electric_desc">显示当前宿舍剩余电量与更新时间，支持多尺寸缩放，点击可打开电费页。</string>
+    <string name="main_component_widget_add">添加到桌面</string>
+    <string name="main_component_widget_requested">已请求添加到桌面；如未弹出确认，请长按桌面空白处 → 添加小部件 → 选择「电费」</string>
+    <string name="main_component_widget_unsupported">当前桌面不支持直接添加，请长按桌面空白处 → 添加小部件 → 搜索「电费」</string>
+    <string name="main_component_widget_manual">请在桌面长按空白处 → 添加小部件 → 找到「电费」</string>
+    <string name="main_component_widget_guide_title">手动添加</string>
+    <string name="main_component_widget_guide">长按桌面空白处 → 添加小部件 → 找到「电费」。</string>
 
     <!-- 预设颜色名 -->
     <string name="color_red">红 (Red)</string>

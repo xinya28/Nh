@@ -189,7 +189,14 @@ class ScheduleController(context: Context) {
             return
         }
         // 数据缓存未过期：利用轻量 GET 触发 ehallapp 会话续期（或暴露真正过期），不改缓存/不显示刷新动画。
-        if (state.sessionExpired) return
+        if (state.sessionExpired) {
+            // 之前判定过期（如进程重启 / 网络超时 / CAS SSO 临时失败）：前台重新进入时尝试静默续期，
+            // 仍然成功则自动恢复登录态；仅在明确认证页失败后才保持过期提示。
+            if (now - lastSessionProbeAt > SESSION_RENEW_RETRY_INTERVAL_MS && !keepAliveInFlight) {
+                launchSessionKeepAlive()
+            }
+            return
+        }
         val lastActivity = maxOf(lastSessionProbeAt, fetchedAt, state.fetchedAt)
         if (now - lastActivity > SESSION_KEEPALIVE_INTERVAL_MS && !keepAliveInFlight) {
             launchSessionKeepAlive()
@@ -242,11 +249,13 @@ class ScheduleController(context: Context) {
             // 只做本地初始化，不因保活触发完整刷新（刷新仍由原有入口触发）。
             loadState(autoRefresh = false)
         }
-        if (!state.sourceAvailable || !state.loggedIn || state.sessionExpired) return
+        if (!state.sourceAvailable || !state.loggedIn) return
         if (state.refreshing || keepAliveInFlight) return
         val now = System.currentTimeMillis()
         val lastActivity = maxOf(lastSessionProbeAt, state.fetchedAt)
-        if (now - lastActivity > SESSION_KEEPALIVE_INTERVAL_MS) {
+        // 已过期时也按较短间隔重试静默续期（CAS SSO Cookie 已加密持久化），恢复成功后自动清过期提示。
+        val interval = if (state.sessionExpired) SESSION_RENEW_RETRY_INTERVAL_MS else SESSION_KEEPALIVE_INTERVAL_MS
+        if (now - lastActivity > interval) {
             launchSessionKeepAlive()
         }
     }
@@ -261,7 +270,11 @@ class ScheduleController(context: Context) {
         if (keepAliveInFlight || state.refreshing) return
         keepAliveInFlight = true
         lastSessionProbeAt = System.currentTimeMillis()
+        val wasExpired = state.sessionExpired
         scope.launch {
+            if (wasExpired) {
+                state = state.copy(notice = AppStrings.get(R.string.sched_msg_session_renewing))
+            }
             try {
                 val ep = ApiConfigStore.resolve(appContext, ApiFeature.SCHEDULE).schedule
                 val path: String
@@ -289,7 +302,11 @@ class ScheduleController(context: Context) {
                 lastSessionProbeAt = System.currentTimeMillis()
                 AppLogger.i("Schedule", "会话保活成功 len=${text.length}")
                 if (state.sessionExpired) {
-                    state = state.copy(sessionExpired = false, error = null)
+                    state = state.copy(
+                        sessionExpired = false,
+                        error = null,
+                        notice = AppStrings.get(R.string.sched_msg_session_renewed),
+                    )
                     // 等探测收尾（释放 keepAliveInFlight）后再触发刷新，避免并发重入。
                     pendingRefresh = true
                 }
@@ -619,6 +636,9 @@ class ScheduleController(context: Context) {
 
         /** 课表会话保活探测间隔：低于 ehallapp 约 20–30 分钟的空闲超时。 */
         const val SESSION_KEEPALIVE_INTERVAL_MS = 10 * 60_000L
+
+        /** 已判定过期后静默续期重试间隔（前台 / 回到页面时）。 */
+        const val SESSION_RENEW_RETRY_INTERVAL_MS = 5 * 60_000L
 
         /** 前台保活检查周期（秒级检查，是否真正探测由间隔决定）。 */
         private const val FOREGROUND_KEEPALIVE_TICK_MS = 60_000L

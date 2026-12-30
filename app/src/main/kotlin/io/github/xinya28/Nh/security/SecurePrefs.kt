@@ -63,6 +63,11 @@ object SecureStrings {
         return PREFIX + Base64.encodeToString(iv + ct, Base64.NO_WRAP)
     }
 
+    /** 清空进程内明文解密缓存（退出登录 / 清空会话时调用，避免明文凭据常驻内存）。 */
+    fun clearCache() {
+        synchronized(plainCache) { plainCache.clear() }
+    }
+
     /** 解密失败（例如密钥被清除）时返回 null，而不是抛异常导致启动崩溃。 */
     fun decrypt(value: String?): String? {
         if (value == null) return null

@@ -1,9 +1,7 @@
 package io.github.xinya28.Nh.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -19,7 +17,17 @@ import io.github.xinya28.Nh.ui.page.MainPage
 import io.github.xinya28.Nh.ui.theme.CampusHelperTheme
 import io.github.xinya28.Nh.security.BiometricGate
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
-import top.yukonga.miuix.kmp.anim.folmeSpring
+import io.github.xinya28.Nh.ui.theme.hideSpec
+import io.github.xinya28.Nh.ui.theme.miuixFadeTween
+import io.github.xinya28.Nh.ui.theme.pageShowSpec
+import androidx.compose.ui.unit.IntOffset
+
+/**
+ * 生物验证门禁总开关：「生物识别」功能暂时隐藏（todo 第 7 项）。
+ * 置回 true 即恢复冷启动/回前台门禁，同时需恢复设置页 SHOW_BIOMETRIC_SETTINGS 入口。
+ * 即使旧用户已存 biometric_enabled=true，false 时也不会触发系统验证。
+ */
+private const val ENABLE_BIOMETRIC_GATE = false
 
 /**
  * 应用入口：未完成引导走 OOBE，否则直接进入首页外壳。
@@ -31,48 +39,54 @@ import top.yukonga.miuix.kmp.anim.folmeSpring
 fun CampusHelperApp(state: AppState) {
     CampusHelperTheme(themeState = state.themeState) {
         // 生物验证门禁放在主题内部：共享 navigationevent 分发器，锁定时可用预测性返回处理器吞掉返回。
-        BiometricGate {
-        val reduce = LocalReduceMotion.current
-        Box(Modifier.fillMaxSize()) {
-            AnimatedContent(
-                targetState = state.onboarded,
-                transitionSpec = {
-                    if (reduce) {
-                        fadeIn(snap()) togetherWith fadeOut(snap())
-                    } else if (targetState) {
-                        // OOBE → 主页：OOBE 向左滑出，主页淡入
-                        fadeIn(folmeSpring(damping = 1f, response = 0.35f)) togetherWith
-                            (slideOutHorizontally(
-                                animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
-                            ) { fullWidth -> -fullWidth } + fadeOut(tween(durationMillis = 260)))
-                    } else {
-                        // 主页 → OOBE（重播引导）：反向滑入，保持与退出方向对称
-                        (slideInHorizontally(
-                            animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
-                        ) { fullWidth -> -fullWidth } + fadeIn(tween(durationMillis = 260))) togetherWith
-                            fadeOut(folmeSpring(damping = 1f, response = 0.25f))
-                    }
-                },
-                label = "rootRoute",
-            ) { onboarded ->
-                if (!onboarded) {
-                    OobeScreen(
-                        state = state,
-                        onFinish = { state.finishOobe() },
-                        onCancel = if (state.oobeEscapable) {
-                            { state.cancelOobe() }
-                        } else {
-                            null
-                        },
-                    )
-                } else {
-                    MainPage(
-                        state = state,
-                        onReplayOnboarding = { state.replayOnboarding() },
-                    )
-                }
-            }
+        // 入口暂时隐藏：开关关闭时不再包裹 BiometricGate，旧用户 biometric_enabled=true 也不会弹系统验证。
+        if (ENABLE_BIOMETRIC_GATE) {
+            BiometricGate { AppRootContent(state) }
+        } else {
+            AppRootContent(state)
         }
+    }
+}
+
+@Composable
+private fun AppRootContent(state: AppState) {
+    val reduce = LocalReduceMotion.current
+    Box(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = state.onboarded,
+            transitionSpec = {
+                if (reduce) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else if (targetState) {
+                    // OOBE → 主页：OOBE 向左收起，主页按 Miuix 页面显示规范淡入
+                    fadeIn(pageShowSpec<Float>()) togetherWith
+                        (slideOutHorizontally(animationSpec = hideSpec<IntOffset>()) { fullWidth -> -fullWidth } +
+                            fadeOut(miuixFadeTween<Float>()))
+                } else {
+                    // 主页 → OOBE（重播引导）：反向滑入，与退出方向对称、进出用同一套淡入淡出
+                    (slideInHorizontally(animationSpec = pageShowSpec<IntOffset>()) { fullWidth -> -fullWidth } +
+                        fadeIn(miuixFadeTween<Float>())) togetherWith
+                        fadeOut(hideSpec<Float>())
+                }
+            },
+            label = "rootRoute",
+        ) { onboarded ->
+            if (!onboarded) {
+                OobeScreen(
+                    state = state,
+                    onFinish = { state.finishOobe() },
+                    onCancel = if (state.oobeEscapable) {
+                        { state.cancelOobe() }
+                    } else {
+                        null
+                    },
+                )
+            } else {
+                MainPage(
+                    state = state,
+                    onReplayOnboarding = { state.replayOnboarding() },
+                )
+            }
         }
     }
 }

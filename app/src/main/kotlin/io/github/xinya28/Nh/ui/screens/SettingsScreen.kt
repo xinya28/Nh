@@ -65,6 +65,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 
+/**
+ * 「生物识别」设置入口总开关：该功能暂时隐藏（todo 第 7 项）。
+ * 置回 true 即恢复通用分组里的生物验证入口（路由 HomeRoute.Biometric 与控制代码均保留）。
+ */
+private const val SHOW_BIOMETRIC_SETTINGS = false
+
 private fun formatBytesLocal(bytes: Long): String = when {
     bytes >= 1024 * 1024 -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
     bytes >= 1024 -> "%.1f KB".format(bytes / 1024.0)
@@ -140,8 +146,9 @@ fun SettingsScreen(
     val pendingPermissions = remember { settingsPendingPermissionCount(context) }
     val biometricEnabled by remember {
         mutableStateOf(
-            context.getSharedPreferences("campus_helper_prefs", Context.MODE_PRIVATE)
-                .getBoolean("biometric_enabled", false),
+            SHOW_BIOMETRIC_SETTINGS &&
+                context.getSharedPreferences("campus_helper_prefs", Context.MODE_PRIVATE)
+                    .getBoolean("biometric_enabled", false),
         )
     }
 
@@ -267,13 +274,16 @@ fun SettingsScreen(
                             .padding(horizontal = 12.dp)
                             .padding(bottom = 12.dp),
                     ) {
-                        ArrowPreference(
-                            title = stringResource(R.string.stg_biometric_title),
-                            startAction = { SettingsEntryIcon(AppSymbol.Biometric) },
-                            summary = if (biometricEnabled) stringResource(R.string.stg_biometric_summary_on)
-                            else stringResource(R.string.stg_biometric_summary_off),
-                            onClick = onOpenBiometric,
-                        )
+                        // 「生物识别」入口暂时隐藏，不组合该条 Preference（不显示入口与摘要）；恢复时置回 SHOW_BIOMETRIC_SETTINGS = true。
+                        if (SHOW_BIOMETRIC_SETTINGS) {
+                            ArrowPreference(
+                                title = stringResource(R.string.stg_biometric_title),
+                                startAction = { SettingsEntryIcon(AppSymbol.Biometric) },
+                                summary = if (biometricEnabled) stringResource(R.string.stg_biometric_summary_on)
+                                else stringResource(R.string.stg_biometric_summary_off),
+                                onClick = onOpenBiometric,
+                            )
+                        }
                         ArrowPreference(
                             title = stringResource(R.string.stg_privacy_permissions),
                             startAction = { SettingsEntryIcon(AppSymbol.Privacy) },

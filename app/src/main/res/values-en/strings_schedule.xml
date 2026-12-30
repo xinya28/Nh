@@ -9,6 +9,8 @@
     <string name="sched_detail_logged_out">Sign in to see your courses here. This app only stores your login session, not your account or password.</string>
     <string name="sched_detail_empty">No courses this semester. Tap refresh in the top-right corner to try again.</string>
     <string name="sched_msg_session_expired">Your login session has expired. Please sign in with Unified Authentication again.</string>
+    <string name="sched_msg_session_renewing">Your session expired. Trying to renew it automatically…</string>
+    <string name="sched_msg_session_renewed">Login session renewed automatically</string>
     <string name="sched_msg_confirm_login">Unified Authentication session saved</string>
 
     <!-- Class swap / cancellation / make-up notices -->

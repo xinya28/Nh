@@ -320,6 +320,14 @@ object AppLogger {
     fun writeShareFile(context: Context): File {
         val app = context.applicationContext
         val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+        // 清理历史分享导出文件，仅保留最近 2 份，避免日志副本在缓存长期堆积。
+        runCatching {
+            dir.listFiles()
+                ?.filter { it.isFile && it.name.startsWith("nnuhelper-log-") }
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(2)
+                ?.forEach { it.delete() }
+        }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.getDefault()).format(Date())
         val out = File(dir, "nnuhelper-log-$stamp.txt")
         out.writeText(buildExportText(app))

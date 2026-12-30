@@ -56,6 +56,11 @@ class VpnLoginClient(
         private set
     @Volatile var config: PswConfig? = null
         private set
+
+    init {
+        // 确保门户登录路径也加载持久化证书指纹（不经 MainActivity 创建时同样生效）。
+        VpnCertPinning.bind(context)
+    }
     /** 最近一次从 Set-Cookie 解析到的 TWFID 长度（用于诊断 XML TwfID 异常覆盖）。 */
     private var headerTwfidLength: Int = 0
 

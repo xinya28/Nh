@@ -58,9 +58,9 @@ debug 包使用仓库根目录入库的固定 `debug.keystore` 签名（`signing
 
 ## 发布规范
 
-- 分支流程：所有改动先在 `dev` 分支开发、验证并提交推送（`git push origin dev`）；在 `dev` 触发 `Build Release APK` 工作流（`workflow_dispatch`，tag 用当前版本号）自动发布 prerelease（如 `v0.5.4-pre-dev`），稳定后再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发，也不要手工创建正式 Release。
-- 触发 pre 构建：Actions → `Build Release APK` → Run workflow（分支选 `dev`，tag 填当前版本号），或 `gh workflow run release.yml --ref dev -f tag=v0.5.4`；非 `main` 分支自动生成 prerelease（tag 追加 `-pre-<分支名>`）；同一 tag 已有 prerelease 会先删除旧 release 与 tag，只保留本次构建的 release+debug 两个 APK。
-- 标题：`版本号-versionCode`（如 `0.5.4-11`），pre 与正式一致。
+- 分支流程：所有改动先在 `dev` 分支开发、验证并提交推送（`git push origin dev`）；在 `dev` 触发 `Build Release APK` 工作流（`workflow_dispatch`，tag 用当前版本号）自动发布 prerelease（如 `v0.6.0-pre-dev`），稳定后再合并/快进到 `main`（正式分支）；不要直接在 `main` 开发，也不要手工创建正式 Release。
+- 触发 pre 构建：Actions → `Build Release APK` → Run workflow（分支选 `dev`，tag 填当前版本号），或 `gh workflow run release.yml --ref dev -f tag=v0.6.0`；非 `main` 分支自动生成 prerelease（tag 追加 `-pre-<分支名>`）；同一 tag 已有 prerelease 会先删除旧 release 与 tag，只保留本次构建的 release+debug 两个 APK。
+- 标题：`版本号-versionCode`（如 `0.6.0-12`），pre 与正式一致。
 - 资产命名：预发布 `Nh_android_arm64_<versionCode>_release.apk` / `Nh_android_arm64_<versionCode>_debug.apk`；正式 Release 仅 `Nh_android_arm64_<versionCode>.apk`，**不放 debug 包**。
 - 预发布同一 tag 构建会先删除旧 prerelease 与旧 tag，只保留本次的两个 APK。
 - Release 正文格式参照 ClassIsland releases：预发布顶部 `> [!caution]` 警告块；更新内容使用 `## 🚀 新增功能与优化` / `## 🐛 Bug 修复` 等 Emoji 子标题，条目以 `- 【模块】...` 开头；文末自动生成 `## 校验和与下载链接`（文件名 + SHA-256 表格）与 `## 已通过测试平台`（自动取自 README「测试环境」）。

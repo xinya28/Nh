@@ -6,8 +6,12 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -106,3 +110,25 @@ fun rememberReduceMotion(): Boolean {
 
 /** 减弱动效时把时长压到 0。 */
 fun tweenMs(ms: Int, reduceMotion: Boolean): Int = if (reduceMotion) 0 else ms
+
+/** Miuix 标准淡入淡出时长：tween(200, FastOutSlowInEasing)。 */
+const val MIUIX_FADE_MS: Int = 200
+
+/** Miuix 标准淡入淡出曲线。 */
+val MiuixFadeEasing: Easing = FastOutSlowInEasing
+
+/** 标准淡入淡出：tween(200, FastOutSlowInEasing)；减弱动效时 0ms 即时完成。 */
+fun <T> miuixFadeTween(reduceMotion: Boolean = false): TweenSpec<T> =
+    tween(durationMillis = if (reduceMotion) 0 else MIUIX_FADE_MS, easing = FastOutSlowInEasing)
+
+/** 页面/列表显示：folmeSpring(1f, 0.35f)；减弱动效时 snap。 */
+fun <T> pageShowSpec(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+    if (reduceMotion) snap<T>() else folmeSpring<T>(damping = 1f, response = 0.35f)
+
+/** 页面/弹层收起：folmeSpring(1f, 0.15f)；减弱动效时 snap。 */
+fun <T> hideSpec(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+    if (reduceMotion) snap<T>() else folmeSpring<T>(damping = 1f, response = 0.15f)
+
+/** 按压缩放：folmeSpring(0.8f, 0.25f)；减弱动效时 snap。 */
+fun <T> pressSpec(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+    if (reduceMotion) snap<T>() else folmeSpring<T>(damping = 0.8f, response = 0.25f)

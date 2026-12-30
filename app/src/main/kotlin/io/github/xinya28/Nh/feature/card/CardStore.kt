@@ -7,6 +7,8 @@ import android.util.Base64
 import io.github.xinya28.Nh.security.getSecretString
 import io.github.xinya28.Nh.security.migrateSecrets
 import io.github.xinya28.Nh.security.putSecretString
+import org.json.JSONArray
+import org.json.JSONObject
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -22,6 +24,7 @@ data class CardCacheSnapshot(
     val balanceRaw: String? = null,
     val hasWallet: Boolean = false,
     val lastUpdatedMs: Long? = null,
+    val deals: List<DealRecord> = emptyList(),
 )
 
 /**
@@ -89,7 +92,52 @@ class CardStore(context: Context) {
             balanceRaw = cachePrefs.getString(KEY_CACHE_BALANCE_RAW, null),
             hasWallet = cachePrefs.getBoolean(KEY_CACHE_HAS_WALLET, false),
             lastUpdatedMs = cachePrefs.getLong(KEY_CACHE_UPDATED_MS, 0L).takeIf { it > 0L },
+            deals = decodeDeals(cachePrefs.getString(KEY_CACHE_DEALS, null)),
         )
+    }
+
+    /** 最近交易缓存：用于休市时段（0:00–6:00）直接展示上次成功刷新的流水。 */
+    private fun encodeDeals(deals: List<DealRecord>): String {
+        val arr = JSONArray()
+        deals.forEach { d ->
+            val total: Any = d.totalMoney ?: JSONObject.NULL
+            arr.put(
+                JSONObject()
+                    .put("money", d.money)
+                    .put("moneyText", d.moneyText)
+                    .put("dealDate", d.dealDate)
+                    .put("dealTime", d.dealTime)
+                    .put("category", d.category)
+                    .put("feeNumStr", d.feeNumStr)
+                    .put("locationNumStr", d.locationNumStr)
+                    .put("totalMoney", total)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeDeals(raw: String?): List<DealRecord> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    add(
+                        DealRecord(
+                            money = o.optDouble("money", 0.0),
+                            moneyText = o.optString("moneyText", ""),
+                            dealDate = o.optString("dealDate", ""),
+                            dealTime = o.optString("dealTime", ""),
+                            category = o.optString("category", ""),
+                            feeNumStr = o.optString("feeNumStr", ""),
+                            locationNumStr = o.optString("locationNumStr", ""),
+                            totalMoney = if (o.isNull("totalMoney")) null else o.optDouble("totalMoney"),
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     /** 明文缓存中的账号（无缓存时为空），避免启动路径解密 Keystore。 */
@@ -107,6 +155,7 @@ class CardStore(context: Context) {
             )
             .putString(KEY_CACHE_BALANCE_RAW, snapshot.balanceRaw)
             .putBoolean(KEY_CACHE_HAS_WALLET, snapshot.hasWallet)
+            .putString(KEY_CACHE_DEALS, encodeDeals(snapshot.deals))
             .putLong(KEY_CACHE_UPDATED_MS, snapshot.lastUpdatedMs ?: System.currentTimeMillis())
             // 刷新成功说明当前 token 仍然有效：同步明文会话标记，下次冷启动首帧即可直接展示该缓存余额。
             .putBoolean(KEY_HAS_SESSION, true)
@@ -122,6 +171,7 @@ class CardStore(context: Context) {
             .remove(KEY_CACHE_BALANCE_BITS)
             .remove(KEY_CACHE_BALANCE_RAW)
             .remove(KEY_CACHE_HAS_WALLET)
+            .remove(KEY_CACHE_DEALS)
             .remove(KEY_CACHE_UPDATED_MS)
             .apply()
     }
@@ -198,6 +248,7 @@ class CardStore(context: Context) {
         private const val KEY_CACHE_BALANCE_BITS = "cache_balance_bits"
         private const val KEY_CACHE_BALANCE_RAW = "cache_balance_raw"
         private const val KEY_CACHE_HAS_WALLET = "cache_has_wallet"
+        private const val KEY_CACHE_DEALS = "cache_deals"
         private const val KEY_CACHE_UPDATED_MS = "cache_updated_ms"
         private const val APP_KEY_STUDENT_ID = "student_id"
         private const val KEY_STUDENT_ID = "student_id"

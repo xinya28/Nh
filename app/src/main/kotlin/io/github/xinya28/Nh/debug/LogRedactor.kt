@@ -21,6 +21,8 @@ object LogRedactor {
         "authorization", "password", "passwd", "pwd", "pass", "secret",
         "accnum", "account", "studentid", "student_id", "cardnum", "card_no",
         "code", "key", "sign", "signature",
+        "twfid", "epid", "svpn_password", "svpn_name", "svpn_inputradius", "randcode", "csrf",
+        "ecagent", "eagent", "agenttoken", "castgc", "sessid", "phpsessid",
     ).map { it.lowercase() }.toSet()
 
     private val URL_RE = Regex("""https?://[^\s"'<>]+""")
@@ -36,11 +38,14 @@ object LogRedactor {
         "token", "etToken", "et_token", "access_token", "refresh_token", "id_token",
         "jsessionid", "sessionid", "session_id", "tgc", "castgc", "ticket",
         "authorization", "cookie", "set-cookie", "secret", "appkey", "app_key", "st",
+        "twfid", "epid", "svpn_password", "svpn_name", "svpn_inputradius", "randcode", "csrf",
+        "ecagent", "eagent", "agenttoken", "sessid", "phpsessid",
     )
 
     /** 密码/口令类键值。 */
     private val SECRET_KEY_RE = keyValueRegex(
         "password", "passwd", "pwd", "pass", "passcode", "pin", "secret",
+        "svpn_password", "randcode", "csrf",
     )
 
     /** 学号/账号/卡号类键值。 */

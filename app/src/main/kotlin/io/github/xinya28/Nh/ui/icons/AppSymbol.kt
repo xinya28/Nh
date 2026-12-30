@@ -1,6 +1,11 @@
 package io.github.xinya28.Nh.ui.icons
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AuthenticityCheck
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
@@ -29,6 +34,59 @@ import io.github.xinya28.Nh.ui.component.XMilletIcons
 object AppSymbol {
     val Schedule: ImageVector by lazy { MiuixIcons.Symbol.BookCourseSchedule.toImageVector() }
     val CampusCard: ImageVector by lazy { MiuixIcons.Symbol.BankCard.toImageVector() }
+    /** 二维码图标：Miuix Symbol 暂无 QR 符号，按 24dp 视口内联矢量（三定位点 + 数据点阵）。 */
+    val QrCode: ImageVector by lazy {
+        fun rect(b: ImageVector.Builder, x: Float, y: Float, w: Float, h: Float) {
+            b.path(fill = SolidColor(Color.Black), pathFillType = PathFillType.NonZero) {
+                moveTo(x, y)
+                lineTo(x + w, y)
+                lineTo(x + w, y + h)
+                lineTo(x, y + h)
+                close()
+            }
+        }
+        fun finder(b: ImageVector.Builder, ox: Float, oy: Float) {
+            b.path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+                moveTo(ox, oy)
+                lineTo(ox + 7f, oy)
+                lineTo(ox + 7f, oy + 7f)
+                lineTo(ox, oy + 7f)
+                close()
+                moveTo(ox + 1.6f, oy + 1.6f)
+                lineTo(ox + 5.4f, oy + 1.6f)
+                lineTo(ox + 5.4f, oy + 5.4f)
+                lineTo(ox + 1.6f, oy + 5.4f)
+                close()
+            }
+            rect(b, ox + 2.6f, oy + 2.6f, 1.8f, 1.8f)
+        }
+        val b = ImageVector.Builder(
+            name = "QrCode",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        )
+        finder(b, 2.5f, 2.5f)
+        finder(b, 14.5f, 2.5f)
+        finder(b, 2.5f, 14.5f)
+        rect(b, 11.4f, 2.6f, 1.9f, 1.9f)
+        rect(b, 11.4f, 5.4f, 1.9f, 2.0f)
+        rect(b, 11.4f, 8.4f, 1.9f, 1.9f)
+        rect(b, 2.6f, 11.4f, 1.9f, 1.9f)
+        rect(b, 5.4f, 11.4f, 2.0f, 1.9f)
+        rect(b, 8.4f, 11.4f, 1.9f, 1.9f)
+        rect(b, 11.4f, 11.4f, 2.0f, 2.0f)
+        rect(b, 14.6f, 11.4f, 1.9f, 1.9f)
+        rect(b, 17.3f, 11.4f, 2.1f, 1.9f)
+        rect(b, 11.4f, 14.5f, 1.9f, 1.9f)
+        rect(b, 14.5f, 14.4f, 1.9f, 1.9f)
+        rect(b, 17.3f, 14.5f, 2.1f, 1.9f)
+        rect(b, 11.4f, 17.4f, 1.9f, 2.1f)
+        rect(b, 14.5f, 17.4f, 1.9f, 2.1f)
+        rect(b, 17.3f, 17.4f, 2.1f, 2.1f)
+        b.build()
+    }
     val Electricity: ImageVector by lazy { XMilletIcons.ProcessBolt }
     val Water: ImageVector by lazy { XMilletIcons.WaterDrop }
     /** 组件分类入口页专用：HyperOS 3 设置 28dp 自包含彩色分类图标（不改动其它页面的 BankCard / Power 语义）。 */

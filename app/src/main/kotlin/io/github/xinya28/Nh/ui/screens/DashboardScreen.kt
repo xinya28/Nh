@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -48,7 +47,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -63,8 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
@@ -85,11 +81,12 @@ import io.github.xinya28.Nh.feature.schedule.ScheduleUiState
 import io.github.xinya28.Nh.feature.water.WaterCodeController
 import io.github.xinya28.Nh.feature.water.WaterCodeState
 import io.github.xinya28.Nh.ui.component.DataSummaryCard
-import io.github.xinya28.Nh.ui.component.DialogBackHandler
 import io.github.xinya28.Nh.ui.component.HeroStatus
 import io.github.xinya28.Nh.ui.component.StatusHeroCard
 import io.github.xinya28.Nh.ui.component.WarningCard
 import io.github.xinya28.Nh.ui.component.WarningLevel
+import io.github.xinya28.Nh.ui.theme.LocalBlurMode
+import io.github.xinya28.Nh.ui.theme.LocalMotion
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 import io.github.xinya28.Nh.ui.util.AboutPhoneUtils
 import io.github.xinya28.Nh.ui.util.AppStrings
@@ -126,7 +123,10 @@ import io.github.xinya28.Nh.ui.util.ActiveBackdropHost
 import io.github.xinya28.Nh.ui.util.LocalBackdropActive
 import io.github.xinya28.Nh.ui.util.LocalRootBackdrop
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
+import io.github.xinya28.Nh.ui.util.PredictiveBackHandler
 import io.github.xinya28.Nh.ui.util.milletMiuixBlurEffect
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.material.isRenderEffectSupported
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 
 /** 首页自动刷新：定时检查各数据源是否过期（校园卡 10 分钟内不重复请求；电费 6 小时；课表 12 小时）。 */
@@ -146,9 +146,6 @@ private val HOME_SWIPE_QR_MAX = 96.dp
 /** 右滑阻尼系数：越大越沉。折算公式初始斜率为 1 / (1 + DAMPING)。 */
 private const val HOME_SWIPE_QR_DAMPING = 0.45f
 
-/** 预览卡片与弹层卡片共用的左侧滑入行程，保证松手时两者位置连续衔接。 */
-private val HOME_SWIPE_PREVIEW_SLIDE_DISTANCE = 332.dp
-
 /**
  * 橡皮筋阻尼：起步接近跟手（初始斜率约 0.69），越往后阻力越大并渐近 [max]，
  * 保留回弹与阻尼手感，同时不至于需要拖动过长距离才能达到触发阈值。
@@ -158,12 +155,6 @@ private fun rubberBandSwipe(distance: Float, max: Float): Float {
     val d = distance.coerceAtMost(max * 8f)
     return max * d / (max + HOME_SWIPE_QR_DAMPING * d)
 }
-
-/** 右滑预览/弹层共用：统一的跟手回弹曲线（略沉、无回弹过冲）。 */
-private fun swipeResumeSpring() = spring<Float>(
-    dampingRatio = 0.86f,
-    stiffness = 600f,
-)
 
 /** 手动下拉刷新最短反馈时长，避免请求瞬间完成时刷新指示器一闪而过。 */
 private const val MANUAL_REFRESH_MIN_FEEDBACK_MS = 500L
@@ -580,7 +571,6 @@ fun DashboardScreen(
     // 松手时预览卡片的进度（0..1），传给弹层作为从左侧滑入的起始位置，保证衔接连续。
     val overlayStartProgressState = remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
-    val swipeThresholdPx = remember(density) { with(density) { HOME_SWIPE_QR_THRESHOLD.toPx() } }
     val swipeMaxPx = remember(density) { with(density) { HOME_SWIPE_QR_MAX.toPx() } }
     val overlayVisibleState = rememberUpdatedState(showQrOverlay)
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -629,6 +619,8 @@ fun DashboardScreen(
     }
 
     val scheme = MiuixTheme.colorScheme
+    val motion = LocalMotion.current
+    val reduceMotion = LocalReduceMotion.current
     val contentPadding = PaddingValues(top = topContentPadding, bottom = bottomContentPadding)
 
     val hero = when {
@@ -737,7 +729,7 @@ fun DashboardScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                .pointerInput(motion, reduceMotion) {
                     val touchSlop = viewConfiguration.touchSlop
                     val threshold = HOME_SWIPE_QR_THRESHOLD.toPx()
                     val maxSwipe = HOME_SWIPE_QR_MAX.toPx()
@@ -796,11 +788,13 @@ fun DashboardScreen(
                             } else {
                                 // 未达阈值：在独立协程里按统一回弹曲线复位（不阻塞手势循环）
                                 swipeResetJobState.value = scope.launch {
-                                    animate(
-                                        initialValue = swipePxState.floatValue,
-                                        targetValue = 0f,
-                                        animationSpec = swipeResumeSpring(),
-                                    ) { value, _ -> swipePxState.floatValue = value }
+                                    if (!reduceMotion) {
+                                        animate(
+                                            initialValue = swipePxState.floatValue,
+                                            targetValue = 0f,
+                                            animationSpec = motion.contentSpring,
+                                        ) { value, _ -> swipePxState.floatValue = value }
+                                    }
                                     swipePxState.floatValue = 0f
                                     swipeArmedState.value = false
                                     swipePreviewVisibleState.value = false
@@ -971,25 +965,30 @@ fun DashboardScreen(
             swipePxState = swipePxState,
             cardConfigured = cardConfigured,
             cardLoggedIn = cardConfigured && cardState.loggedIn,
-            thresholdPx = swipeThresholdPx,
             maxPx = swipeMaxPx,
             backdrop = rootBackdrop,
         )
 
-        // 弹层：覆盖主页的校园码展示（点遮罩 / 关闭按钮 / 返回键关闭）
+        // 弹层：页内图层覆盖主页的校园码展示（点遮罩 / 关闭按钮 / 返回键关闭），
+        // 与预览层同处根 backdrop 录制范围之外，可实时采样主页内容做背景模糊。
         if (showQrOverlay) {
             HomeCampusCodeOverlay(
                 controller = cardController,
                 cardConfigured = cardConfigured,
                 startProgress = overlayStartProgressState.floatValue,
+                backdrop = rootBackdrop,
                 onDismiss = { showQrOverlayState.value = false },
                 onLogin = {
-                    showQrOverlayState.value = false
-                    openAccount()
+                    if (showQrOverlayState.value) {
+                        showQrOverlayState.value = false
+                        openAccount()
+                    }
                 },
                 onOpenApi = {
-                    showQrOverlayState.value = false
-                    openApi()
+                    if (showQrOverlayState.value) {
+                        showQrOverlayState.value = false
+                        openApi()
+                    }
                 },
             )
         }
@@ -997,17 +996,17 @@ fun DashboardScreen(
     }
 
 /**
- * 右滑预览的背景毛玻璃层：读取拖动进度并把根 backdrop 的当前主页内容按进度从「不模糊、无着色」
- * 连续渐变到「30 模糊半径 + 轻微 surface 着色」，实现随拖动渐显的实时背景模糊。
- * 这里读取 [swipePxState]，仅在拖动期间重组这一小块模糊层，不带动整页重组。
+ * 右滑预览的背景毛玻璃层：读取拖动进度（按最大拉出距离归一化）并把根 backdrop 的当前主页内容
+ * 从「不模糊、无着色」连续渐变到「30 模糊半径 + surface 着色」，实现随拖动渐显的实时背景模糊。
+ * 与弹层使用同一归一化进度，保证松手交接时模糊强度连续无跳变。
  */
 @Composable
 private fun SwipePreviewBackdropBlur(
     swipePxState: State<Float>,
-    thresholdPx: Float,
+    maxPx: Float,
     backdrop: LayerBackdrop,
 ) {
-    val p = (swipePxState.value / thresholdPx).coerceIn(0f, 1f)
+    val p = (swipePxState.value / maxPx).coerceIn(0f, 1f)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1024,7 +1023,7 @@ private fun SwipePreviewBackdropBlur(
  * 首页右滑过程中的校园码预览层：
  * - 仅在 [visibleState] 为 true 时组合，避免常驻开销；
  * - 卡片从左侧随拖动进度滑入，位移 / 透明度 / 缩放只在 graphicsLayer 绘制层读取 [swipePxState]；
- * - 预览阶段不渲染实时二维码，仅显示占位图标与提示文案，真实校园码只在松手打开弹层后展示；
+ * - 预览阶段不渲染实时二维码，仅显示二维码图标占位与提示文案，真实校园码只在松手打开弹层后展示；
  * - 提示文案依据 [armedState]（是否达到阈值）只在跨阈值时重组；
  * - 本层不挂载 pointerInput，不会拦截 / 抢占当前拖动事件。
  */
@@ -1035,12 +1034,13 @@ private fun HomeSwipeQrPreview(
     swipePxState: State<Float>,
     cardConfigured: Boolean,
     cardLoggedIn: Boolean,
-    thresholdPx: Float,
     maxPx: Float,
     backdrop: LayerBackdrop?,
 ) {
     if (!visibleState.value) return
     val scheme = MiuixTheme.colorScheme
+    val blurMode = LocalBlurMode.current
+    val blurActive = backdrop != null && blurMode.enabled && isRenderEffectSupported()
     val hint = when {
         !cardConfigured -> stringResource(R.string.home_qr_pull_not_configured)
         !cardLoggedIn -> stringResource(R.string.home_qr_pull_need_login)
@@ -1049,21 +1049,21 @@ private fun HomeSwipeQrPreview(
     }
     Box(modifier = Modifier.fillMaxSize()) {
         // 背景模糊层：直接采样根 backdrop 的当前主页内容，随拖动进度从 0 渐增至 30 模糊半径并
-        // 叠加轻微 surface 着色。始终以完整 alpha 绘制（不包在会从 alpha=0 渐变的 graphicsLayer 内，
+        // 叠加 surface 着色。始终以完整 alpha 绘制（不包在会从 alpha=0 渐变的 graphicsLayer 内，
         // 避免模糊节点在 progress=0 时被跳过或无法采样到已录制的根 backdrop）。
-        if (backdrop != null) {
+        if (blurActive) {
             SwipePreviewBackdropBlur(
                 swipePxState = swipePxState,
-                thresholdPx = thresholdPx,
-                backdrop = backdrop,
+                maxPx = maxPx,
+                backdrop = backdrop!!,
             )
         } else {
-            // 模糊关闭/设备不支持时的降级路径：只叠一层随进度渐显的轻量暗化，不遮住主页内容。
+            // 模糊关闭 / 设备不支持时的降级路径：只叠一层随进度渐显的轻量表面遮罩，不遮住主页内容。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val p = (swipePxState.value / thresholdPx).coerceIn(0f, 1f)
+                        val p = (swipePxState.value / maxPx).coerceIn(0f, 1f)
                         alpha = 0.35f * p
                     }
                     .background(scheme.surface),
@@ -1071,9 +1071,11 @@ private fun HomeSwipeQrPreview(
         }
         // 预览卡片：进度按最大拉出距离归一化；起始位置贴住屏幕左缘（完整在屏内），
         // 随进度滑到居中含内边距的位置，全程不发生左侧裁切。
+        // 几何计算与 HomeCampusCodeOverlay 完全一致，保证松手交接时位置 / 尺寸 / 透明度连续。
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 16.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1118,7 +1120,7 @@ private fun HomeSwipeQrPreview(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = AppSymbol.CampusCard,
+                                imageVector = AppSymbol.QrCode,
                                 contentDescription = stringResource(R.string.card_campus_code),
                                 tint = scheme.onSurfaceVariantSummary.copy(alpha = 0.6f),
                                 modifier = Modifier.size(72.dp),
@@ -1132,42 +1134,51 @@ private fun HomeSwipeQrPreview(
 }
 
 /**
- * 校园码弹层：页内遮罩 + 居中 Miuix Card（Miuix OverlayDialog 真机不显示，沿用项目内页内遮罩做法）。
- * - 从 [startProgress]（预览卡片松手时的进度）开始从左侧滑入到居中，关闭时平滑退回；
+ * 校园码弹层：页内根 Box 图层（不再使用平台 Dialog，便于与预览层同层并采样主页 rootBackdrop）。
+ * - 背景：随进度实时模糊当前主页内容（与预览层同一归一化进度），模糊关闭 / 无采样源时降级为表面遮罩；
+ * - 卡片：半透明模糊玻璃（milletMiuixBlurEffect，尊重 LocalBlurMode；不可用时回退不透明卡片）；
+ * - 几何与 [HomeSwipeQrPreview] 完全一致，从 [startProgress] 连续滑入居中，关闭平滑退回；
  * - 尊重减少动态效果：降级为无位移动画 / 直接显示与关闭；
  * - 已配置且已登录：展示 [CampusQrCard]（每分钟轮询由 DashboardScreen 的副作用驱动）；
  * - 未登录：提示「登录后显示校园码」+「前往登录」；
  * - 未配置：提示先完成接口配置 +「前往设置」；
- * - 点击遮罩 / 关闭按钮 / 返回键关闭。
+ * - 点击遮罩 / 关闭按钮 / 返回键关闭（返回键走统一 PredictiveBackHandler）。
  */
 @Composable
 private fun HomeCampusCodeOverlay(
     controller: CardController,
     cardConfigured: Boolean,
     startProgress: Float,
+    backdrop: LayerBackdrop?,
     onDismiss: () -> Unit,
     onLogin: () -> Unit,
     onOpenApi: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
     val reduceMotion = LocalReduceMotion.current
-    val slideDistancePx = with(LocalDensity.current) { HOME_SWIPE_PREVIEW_SLIDE_DISTANCE.toPx() }
+    val motion = LocalMotion.current
+    val blurMode = LocalBlurMode.current
+    val blurActive = backdrop != null && blurMode.enabled && isRenderEffectSupported()
     val scope = rememberCoroutineScope()
     val progress = remember {
         Animatable(
-            if (reduceMotion) 1f else startProgress.coerceIn(0f, 1f),
+            initialValue = if (reduceMotion) 1f else startProgress.coerceIn(0f, 1f),
+            visibilityThreshold = 0.001f,
         )
     }
     var closing by remember { mutableStateOf(false) }
     val requestDismiss: () -> Unit = {
         if (reduceMotion) {
-            onDismiss()
+            if (!closing) {
+                closing = true
+                onDismiss()
+            }
         } else if (!closing) {
             closing = true
             scope.launch {
                 progress.animateTo(
                     targetValue = 0f,
-                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 650f),
+                    animationSpec = motion.hideSpring,
                 )
                 onDismiss()
             }
@@ -1177,85 +1188,116 @@ private fun HomeCampusCodeOverlay(
         if (!reduceMotion) {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 550f),
+                animationSpec = motion.contentSpring,
             )
         }
     }
+    // 页内层直接挂统一返回处理（legacy 返回与预测性返回都接入收口动画）。
+    PredictiveBackHandler(enabled = !closing, onBack = { requestDismiss() })
     val maskInteraction = remember { MutableInteractionSource() }
     val cardInteraction = remember { MutableInteractionSource() }
-    Dialog(
-        onDismissRequest = requestDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        // 平台 Dialog 独立窗口的返回由 Dialog 自己的 dispatcher 消费，这里兜底并把返回接入
-        // 关闭动画（进度由弹层自身的 Animatable 驱动；Dialog 窗口不支持 navigationevent 跟手进度）。
-        DialogBackHandler { requestDismiss() }
+    val cardShape = RoundedCornerShape(CardDefaults.CornerRadius)
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 背景模糊层：与预览层同一公式（30 模糊半径 / 0.32 surface 着色 × 归一化进度），
+        // 随弹层进度从当前值连续渐显到满强度、退场时平滑淡出。
+        if (blurActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .milletMiuixBlurEffect(
+                        backdrop = backdrop,
+                        enabled = progress.value > 0.001f,
+                        blurRadius = 30f * progress.value.coerceIn(0f, 1f),
+                        blendAlpha = 0.32f * progress.value.coerceIn(0f, 1f),
+                    ),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = 0.35f * progress.value.coerceIn(0f, 1f)
+                    }
+                    .background(scheme.surface),
+            )
+        }
+        // 遮罩点击层（置于模糊层之上、卡片之下）
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = progress.value }
-                .background(Color.Black.copy(alpha = 0.45f))
                 .clickable(
                     interactionSource = maskInteraction,
                     indication = null,
                     onClick = requestDismiss,
                 ),
+        )
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 16.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
+            val cardWidth = minOf(300.dp, maxWidth)
+            val slideDistancePx = with(LocalDensity.current) {
+                (16.dp + ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp)).toPx()
+            }
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Card(
-                    modifier = Modifier
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            val p = progress.value
-                            translationX = -(1f - p) * slideDistancePx
-                            alpha = p
-                            val scale = 0.88f + 0.12f * p
-                            scaleX = scale
-                            scaleY = scale
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                        }
-                        .clickable(
-                            interactionSource = cardInteraction,
-                            indication = null,
-                            onClick = {},
-                        ),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.card_campus_code),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = scheme.onSurface,
-                        )
-                        HomeCampusCodeOverlayBody(
-                            controller = controller,
-                            cardConfigured = cardConfigured,
-                            onLogin = onLogin,
-                            onOpenApi = onOpenApi,
-                        )
-                        TextButton(
-                            text = stringResource(R.string.home_qr_close),
-                            onClick = requestDismiss,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    .width(cardWidth)
+                    .graphicsLayer {
+                        val p = progress.value
+                        translationX = -(1f - p) * slideDistancePx
+                        val scale = 0.88f + 0.12f * p
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
                     }
+                    .graphicsLayer {
+                        alpha = (progress.value * 2f).coerceIn(0f, 1f)
+                    }
+                    .then(
+                        if (blurActive) {
+                            Modifier.milletMiuixBlurEffect(
+                                backdrop = backdrop,
+                                shape = cardShape,
+                                blurRadius = 25f,
+                                blendAlpha = 0.82f,
+                            )
+                        } else {
+                            Modifier.background(scheme.surface, cardShape)
+                        },
+                    )
+                    .clickable(
+                        interactionSource = cardInteraction,
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.card_campus_code),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                    )
+                    HomeCampusCodeOverlayBody(
+                        controller = controller,
+                        cardConfigured = cardConfigured,
+                        onLogin = onLogin,
+                        onOpenApi = onOpenApi,
+                    )
+                    TextButton(
+                        text = stringResource(R.string.home_qr_close),
+                        onClick = requestDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

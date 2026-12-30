@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.LocalTime
 
 data class CardUiState(
     val studentId: String = "",
@@ -34,6 +35,8 @@ data class CardUiState(
     val lastUpdatedMs: Long? = null,
     val notice: String? = null,
     val configured: Boolean = true,
+    /** 校园卡服务休市时段（本地时间 00:00–06:00）：仅展示缓存快照，不发起账户刷新。 */
+    val serviceClosed: Boolean = false,
 )
 
 /** 校园码独立状态：与余额等校园卡信息分离，刷新二维码只触发二维码卡片重组。 */
@@ -55,11 +58,13 @@ class CardController(private val context: Context) {
 
     private val cachedSnapshot = runCatching { store.cachedSnapshot() }.getOrNull()
     private val hasPlainSession = runCatching { store.hasSessionPlain() }.getOrDefault(false)
+    private val serviceClosedAtInit = isServiceClosed()
 
     var state by mutableStateOf(
         CardUiState(
             studentId = store.studentId(),
-            loggedIn = hasPlainSession,
+            // 休市时段有缓存快照即视为已登录正常（不因服务关闭掉登录）。
+            loggedIn = hasPlainSession || (serviceClosedAtInit && cachedSnapshot != null),
             configured = ApiConfigStore.isFeatureConfigured(context, ApiFeature.CARD),
             accName = cachedSnapshot?.accName.orEmpty(),
             accNum = cachedSnapshot?.accNum.orEmpty(),
@@ -67,7 +72,9 @@ class CardController(private val context: Context) {
             balance = cachedSnapshot?.balance ?: 0.0,
             balanceRaw = cachedSnapshot?.balanceRaw,
             hasWallet = cachedSnapshot?.hasWallet ?: false,
+            deals = cachedSnapshot?.deals.orEmpty(),
             lastUpdatedMs = cachedSnapshot?.lastUpdatedMs,
+            serviceClosed = serviceClosedAtInit,
         )
     )
         private set
@@ -111,7 +118,13 @@ class CardController(private val context: Context) {
      */
     suspend fun ensureFresh(maxAgeMs: Long = CARD_AUTO_REFRESH_MAX_AGE_MS) {
         refreshConfig()
+        syncServiceClosed()
         if (!state.configured) return
+        if (state.serviceClosed) {
+            // 休市时段：不发起余额/交易刷新；未 start 时先恢复会话与缓存快照（不联网）。
+            if (!started) start() else applyClosedCachedState()
+            return
+        }
         if (!started) {
             start()
             return
@@ -131,6 +144,7 @@ class CardController(private val context: Context) {
         if (!state.configured) return
         if (started) return
         started = true
+        syncServiceClosed()
         if (state.studentId.isBlank()) {
             state = state.copy(studentId = store.studentId())
         }
@@ -151,12 +165,28 @@ class CardController(private val context: Context) {
                 accNum = accNum,
                 studentId = savedStudent.ifBlank { state.studentId },
             )
+            if (state.serviceClosed) {
+                // 休市时段：只恢复会话（供校园码使用）与缓存快照，不刷新余额。
+                applyClosedCachedState()
+                return
+            }
             // 会话过期时 refresh 内部会用已保存密码静默重登一次并重试。
             refresh(silent = savedPwd == null)
             return
         }
         if (savedPwd != null && savedStudent.isNotBlank()) {
+            if (state.serviceClosed) {
+                // 休市时段：不自动登录（服务关闭），仅展示缓存并视为已登录正常。
+                state = state.copy(studentId = savedStudent)
+                applyClosedCachedState()
+                return
+            }
             loginInternal(savedStudent, savedPwd, force = true)
+            return
+        }
+        if (state.serviceClosed) {
+            // 休市时段不清理缓存会话标记，仅读取缓存快照。
+            applyClosedCachedState()
             return
         }
         // 本机既无 token 也无保存密码：清掉可能残留的明文会话标记与缓存快照，避免误显示已登录。
@@ -173,6 +203,46 @@ class CardController(private val context: Context) {
             hasWallet = false,
             lastUpdatedMs = null,
             deals = emptyList(),
+        )
+    }
+
+    /**
+     * 同步校园卡服务休市状态（本地时间 00:00–06:00）。
+     * 跨入休市时立即切换到缓存快照并清掉过期类错误；跨过 06:00 时重置刷新节流，交由后续刷新恢复。
+     */
+    private fun syncServiceClosed() {
+        val closed = isServiceClosed()
+        if (state.serviceClosed == closed) return
+        state = state.copy(serviceClosed = closed)
+        if (closed) {
+            applyClosedCachedState()
+        } else {
+            lastRefreshAttemptAt = 0L
+        }
+    }
+
+    /**
+     * 休市时段专用：直接读取 [CardStore.cachedSnapshot] 渲染余额/账户/最近交易，
+     * 视为已登录正常（不置 loggedIn=false、不报错误、不显示会话过期文案）。
+     */
+    private fun applyClosedCachedState() {
+        val snap = runCatching { store.cachedSnapshot() }.getOrNull()
+        val hasSession = runCatching { store.hasSessionPlain() }.getOrDefault(false)
+        val treatLoggedIn = state.loggedIn || hasSession || snap != null
+        state = state.copy(
+            loggedIn = treatLoggedIn,
+            loading = false,
+            refreshing = false,
+            error = null,
+            serviceClosed = true,
+            accName = snap?.accName ?: state.accName,
+            accNum = snap?.accNum?.takeIf { it.isNotBlank() } ?: state.accNum,
+            cardNum = snap?.cardNum ?: state.cardNum,
+            balance = snap?.balance ?: state.balance,
+            balanceRaw = snap?.balanceRaw ?: state.balanceRaw,
+            hasWallet = snap?.hasWallet ?: state.hasWallet,
+            lastUpdatedMs = snap?.lastUpdatedMs ?: state.lastUpdatedMs,
+            deals = snap?.deals ?: state.deals,
         )
     }
 
@@ -342,6 +412,12 @@ class CardController(private val context: Context) {
     }
 
     suspend fun refresh(silent: Boolean = false, force: Boolean = false) {
+        syncServiceClosed()
+        if (state.serviceClosed) {
+            // 休市时段：手动/自动刷新都只读缓存，不发起网络请求、不报错。
+            applyClosedCachedState()
+            return
+        }
         if (!force && (state.refreshing || state.loading)) return
         if (!force && !state.loggedIn && token.isBlank()) return
         lastRefreshAttemptAt = System.currentTimeMillis()
@@ -375,6 +451,7 @@ class CardController(private val context: Context) {
                         balanceRaw = snap.balanceRaw,
                         hasWallet = snap.hasWallet,
                         lastUpdatedMs = updatedAt,
+                        deals = snap.deals,
                     )
                 )
             }
@@ -508,7 +585,16 @@ class CardController(private val context: Context) {
             throw e
         } catch (e: EasytongException.SessionExpired) {
             if (qrState.loading) qrState = qrState.copy(loading = false)
-            expireSession(AppStrings.get(R.string.card_session_expired_relogin))
+            if (isServiceClosed()) {
+                // 休市期间不判定登录过期：二维码按普通请求失败处理，登录状态与缓存保持不变。
+                val message = AppStrings.get(R.string.card_request_failed)
+                if (qrState.error != message || qrState.loading) {
+                    qrState = qrState.copy(loading = false, error = message)
+                }
+                applyClosedCachedState()
+            } else {
+                expireSession(AppStrings.get(R.string.card_session_expired_relogin))
+            }
         } catch (e: Exception) {
             val message = friendlyError(e)
             if (qrState.error != message || qrState.loading) {
@@ -535,6 +621,8 @@ class CardController(private val context: Context) {
      * 并发场景下，等待锁期间若其他协程已更新 token 则直接复用，避免重复登录。
      */
     private suspend fun reloginWithSavedPassword(failedToken: String): Boolean = reloginMutex.withLock {
+        // 休市时段跳过登录续期请求（仅二维码仍可尝试；续期失败按普通错误处理）。
+        if (isServiceClosed()) return@withLock false
         if (token.isNotBlank() && token != failedToken && accNum.isNotBlank()) {
             return@withLock true
         }
@@ -558,6 +646,11 @@ class CardController(private val context: Context) {
     }
 
     private fun expireSession(message: String) {
+        // 休市时段不把登录状态置为过期：仅回落到缓存快照。
+        if (isServiceClosed()) {
+            applyClosedCachedState()
+            return
+        }
         clearSessionOnly()
         sessionGeneration++
         qrState = CardQrState()
@@ -585,7 +678,11 @@ class CardController(private val context: Context) {
         accNum = ""
         qrState = CardQrState()
         CardQrBitmapCache.clear()
-        state = CardUiState(studentId = state.studentId, configured = state.configured)
+        state = CardUiState(
+            studentId = state.studentId,
+            configured = state.configured,
+            serviceClosed = isServiceClosed(),
+        )
     }
 
     private fun clearSessionOnly() {
@@ -621,6 +718,16 @@ class CardController(private val context: Context) {
         private const val MIN_REFRESH_GAP_MS = 15_000L
         /** 二维码刷新节流窗口：10 秒内有效二维码不重复请求。 */
         private const val QR_REFRESH_THROTTLE_MS = 10_000L
+        /** 校园卡服务休市开始小时（本地时间 00:00，含）。 */
+        private const val SERVICE_CLOSED_START_HOUR = 0
+        /** 校园卡服务休市结束小时（本地时间 06:00，不含；6:00 起恢复）。 */
+        private const val SERVICE_CLOSED_END_HOUR = 6
+
+        /** 是否处于校园卡服务休市时段：本地时间 00:00:00 ≤ time < 06:00:00。 */
+        fun isServiceClosed(now: LocalTime = LocalTime.now()): Boolean {
+            val hour = now.hour
+            return hour >= SERVICE_CLOSED_START_HOUR && hour < SERVICE_CLOSED_END_HOUR
+        }
 
         @Volatile
         private var instance: CardController? = null

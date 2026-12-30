@@ -9,10 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -98,6 +95,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AppStrings
@@ -114,6 +112,10 @@ import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalEnableProgressiveBlur
 import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
+import io.github.xinya28.Nh.ui.theme.MIUIX_FADE_MS
+import io.github.xinya28.Nh.ui.theme.hideSpec
+import io.github.xinya28.Nh.ui.theme.miuixFadeTween
+import io.github.xinya28.Nh.ui.theme.pageShowSpec
 import io.github.xinya28.Nh.ui.util.rememberPredictiveDismissState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -171,6 +173,9 @@ private val guideSteps = listOf(
 )
 
 /** 步骤顺序索引：用于判断转场方向（前进 / 后退）。 */
+/** 引导步骤切换防连点：对齐 folmeSpring(1f, 0.35f) 的 response。 */
+private const val OOBE_STEP_NAV_GUARD_MS = 350L
+
 private fun stepIndex(step: OobeStep): Int = when (step) {
     OobeStep.Startup -> 0
     OobeStep.Disclaimer -> 1
@@ -204,7 +209,15 @@ fun OobeScreen(
     }
     var isTransitioning by remember { mutableStateOf(false) }
     val transitionProgress = remember { Animatable(0f) }
-    val os3CubicEase = remember { CubicBezierEasing(0.42f, 0.0f, 0.58f, 1.0f) }
+    // 引导步骤切换防连点锁：时长对齐 Miuix 页面显示 folmeSpring(1f, 0.35f) 的 response。
+    var stepLocked by remember { mutableStateOf(false) }
+    LaunchedEffect(currentStep) {
+        if (currentStep != OobeStep.Startup) {
+            stepLocked = true
+            delay(OOBE_STEP_NAV_GUARD_MS)
+            stepLocked = false
+        }
+    }
 
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -217,8 +230,13 @@ fun OobeScreen(
     val horizontalSafeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    fun goToStep(target: OobeStep) {
+        if (isTransitioning || stepLocked || target == currentStep) return
+        currentStep = target
+    }
+
     fun handleBackToStartup() {
-        if (isTransitioning || currentStep != guideSteps.first()) return
+        if (isTransitioning || stepLocked || currentStep != guideSteps.first()) return
         if (reduceMotion) {
             currentStep = OobeStep.Startup
             return
@@ -226,13 +244,14 @@ fun OobeScreen(
         coroutineScope.launch {
             isTransitioning = true
             transitionProgress.snapTo(1f)
+            // 收起按 Miuix 规范 folmeSpring(1f, 0.15f)，与前进展开曲线成对
             transitionProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 600, easing = os3CubicEase),
+                animationSpec = hideSpec<Float>(reduceMotion = false),
             )
             currentStep = OobeStep.Startup
-            isTransitioning = false
             transitionProgress.snapTo(0f)
+            isTransitioning = false
         }
     }
 
@@ -245,13 +264,14 @@ fun OobeScreen(
         }
         coroutineScope.launch {
             isTransitioning = true
+            // 展开按 Miuix 规范 folmeSpring(1f, 0.35f)
             transitionProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 600, easing = os3CubicEase),
+                animationSpec = pageShowSpec<Float>(reduceMotion = false),
             )
             currentStep = target
-            isTransitioning = false
             transitionProgress.snapTo(0f)
+            isTransitioning = false
         }
     }
 
@@ -261,13 +281,13 @@ fun OobeScreen(
             OobeStep.Disclaimer -> handleBackToStartup()
             else -> {
                 val idx = guideSteps.indexOf(currentStep)
-                if (idx > 0) currentStep = guideSteps[idx - 1]
+                if (idx > 0) goToStep(guideSteps[idx - 1])
             }
         }
     }
 
     // 预测性返回：手势中整页跟手淡出/右移，取消弹性回弹，提交后回上一步或退出 Startup。
-    val canBack = !isTransitioning && (currentStep != OobeStep.Startup || onCancel != null)
+    val canBack = !isTransitioning && !stepLocked && (currentStep != OobeStep.Startup || onCancel != null)
     val backDismiss = rememberPredictiveDismissState(
         enabled = canBack,
         resnapAfterDismiss = true,
@@ -333,10 +353,11 @@ fun OobeScreen(
                             } else {
                                 // 方向感知：前进新页从右侧轻滑入、旧页向左淡出；后退相反
                                 val dir = if (stepIndex(targetState) >= stepIndex(initialState)) 1 else -1
-                                val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(280, easing = FastOutSlowInEasing)
-                                val fadeSpec = tween<Float>(240, easing = FastOutSlowInEasing)
-                                (slideInHorizontally(slideSpec) { fullWidth -> fullWidth / 8 * dir } + fadeIn(fadeSpec)) togetherWith
-                                    (slideOutHorizontally(slideSpec) { fullWidth -> -fullWidth / 8 * dir } + fadeOut(fadeSpec))
+                                // 进退场统一 Miuix 规范：进入 folmeSpring(1f, 0.35f)、退场 folmeSpring(1f, 0.15f)、淡入淡出 200ms
+                                (slideInHorizontally(pageShowSpec<IntOffset>()) { fullWidth -> fullWidth / 8 * dir } +
+                                    fadeIn(miuixFadeTween<Float>())) togetherWith
+                                    (slideOutHorizontally(hideSpec<IntOffset>()) { fullWidth -> -fullWidth / 8 * dir } +
+                                        fadeOut(miuixFadeTween<Float>()))
                             }
                         },
                         label = "oobeStep",
@@ -353,8 +374,8 @@ fun OobeScreen(
                                 displayCutoutRight = displayCutoutInsets.calculateRightPadding(layoutDirection),
                                 navBarPadding = navBarPadding,
                                 onBack = { goBack() },
-                                onNext = { to -> currentStep = to },
-                                onFinish = onFinish,
+                                onNext = { to -> goToStep(to) },
+                                onFinish = { if (!isTransitioning && !stepLocked) onFinish() },
                                 onCancel = onCancel,
                                 agreed = agreedSteps[step] == true,
                                 reachedBottom = reachedBottomSteps[step] == true,
@@ -399,23 +420,21 @@ private fun OobeStartupContent(
 
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) return@LaunchedEffect
-        // 1. Logo 与标题入场：scale 0.5 -> 0.95 (440ms) -> 1.0 (700ms)，alpha 延时 60ms
+        // 1. Logo 与标题入场：缩放用 Miuix 页面显示 folmeSpring(1f, 0.35f)，淡入 200ms
         launch {
-            contentScale.animateTo(0.95f, tween(440, easing = CubicBezierEasing(0.39f, 0.575f, 0.565f, 1f)))
-            contentScale.animateTo(1.0f, tween(700, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+            contentScale.animateTo(1.0f, pageShowSpec<Float>(reduceMotion = false))
         }
         launch {
-            delay(60)
-            contentAlpha.animateTo(1.0f, tween(400, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+            contentAlpha.animateTo(1.0f, miuixFadeTween<Float>(reduceMotion = false))
         }
-        // 2. 底部下一步按钮延时 1340ms 入场
+        // 2. 底部下一步按钮错峰两拍后入场，同样使用 Miuix 规范曲线
         launch {
-            delay(1340)
+            delay(MIUIX_FADE_MS.toLong() * 2)
             launch {
-                btnScale.animateTo(1.0f, tween(450, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+                btnScale.animateTo(1.0f, pageShowSpec<Float>(reduceMotion = false))
             }
             launch {
-                btnAlpha.animateTo(1.0f, tween(450, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)))
+                btnAlpha.animateTo(1.0f, miuixFadeTween<Float>(reduceMotion = false))
                 isBtnClickable = true
             }
         }

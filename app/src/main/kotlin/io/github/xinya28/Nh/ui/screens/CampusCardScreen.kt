@@ -2,9 +2,11 @@ package io.github.xinya28.Nh.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -88,6 +90,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.xinya28.Nh.ui.util.LocalScreenActive
 import io.github.xinya28.Nh.ui.util.ResetScrollOnInactive
+import io.github.xinya28.Nh.ui.theme.LocalMotion
+import io.github.xinya28.Nh.ui.theme.LocalReduceMotion
 
 /**
  * 校园卡页：
@@ -141,6 +145,7 @@ fun CampusCardScreen(
         controller = controller,
         configured = configured,
         loggedIn = state.loggedIn,
+        serviceClosed = state.serviceClosed,
         pagerState = pagerState,
         pagerPage = pagerPage,
         qrExpanded = qrExpanded,
@@ -193,6 +198,17 @@ fun CampusCardScreen(
         overscrollEffect = null,
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
+        if (state.serviceClosed) {
+            item(key = "service_closed") {
+                WarningCard(
+                    message = stringResource(R.string.card_service_closed_notice),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    level = WarningLevel.Notice,
+                )
+            }
+        }
         if (state.loggedIn) {
             item(key = "qr") {
                 Card(
@@ -358,6 +374,7 @@ private fun CampusSettledEffects(
     controller: CardController,
     configured: Boolean,
     loggedIn: Boolean,
+    serviceClosed: Boolean,
     pagerState: PagerState?,
     pagerPage: Int,
     qrExpanded: Boolean,
@@ -371,6 +388,15 @@ private fun CampusSettledEffects(
         if (!active) return@LaunchedEffect
         controller.refreshConfig()
         if (configured) controller.start()
+    }
+    // 休市时段（00:00–06:00）每 30 秒检测一次时间边界：期间 ensureFresh 只读缓存，
+    // 跨过 06:00 后自动恢复真实刷新（无需用户操作或重进页面）。
+    LaunchedEffect(configured, active, serviceClosed) {
+        if (!configured || !active || !serviceClosed) return@LaunchedEffect
+        while (true) {
+            delay(30_000L)
+            controller.ensureFresh(maxAgeMs = 0L)
+        }
     }
     LaunchedEffect(configured, loggedIn, active, qrExpanded, lifecycleOwner) {
         if (!configured || !loggedIn || !active || !qrExpanded) return@LaunchedEffect
@@ -403,9 +429,11 @@ private fun CampusQrFoldSection(
     onExpandedChange: (Boolean) -> Unit,
 ) {
     val clickLock = LocalCardClickLock.current
+    val motion = LocalMotion.current
+    val reduceMotion = LocalReduceMotion.current
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reduceMotion) snap() else motion.contentSpring,
         label = "campusQrFoldArrow",
     )
     BasicComponent(
@@ -433,13 +461,25 @@ private fun CampusQrFoldSection(
     AnimatedVisibility(
         visible = expanded,
         enter = expandVertically(
-            animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold),
+            animationSpec = if (reduceMotion) snap() else spring(
+                motion.contentSpring.dampingRatio,
+                motion.contentSpring.stiffness,
+                IntSize.VisibilityThreshold,
+            ),
             expandFrom = Alignment.Top,
-        ) + fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
+        ) + fadeIn(
+            if (reduceMotion) snap() else tween(motion.fastMs, easing = motion.enterEasing)
+        ),
         exit = shrinkVertically(
-            animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium, IntSize.VisibilityThreshold),
+            animationSpec = if (reduceMotion) snap() else spring(
+                motion.hideSpring.dampingRatio,
+                motion.hideSpring.stiffness,
+                IntSize.VisibilityThreshold,
+            ),
             shrinkTowards = Alignment.Top,
-        ) + fadeOut(spring(stiffness = Spring.StiffnessMedium)),
+        ) + fadeOut(
+            if (reduceMotion) snap() else tween(motion.fastMs, easing = motion.exitEasing)
+        ),
     ) {
         Column {
             CampusQrSection(controller = controller)
@@ -552,6 +592,12 @@ private fun BalanceCard(
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
     val state = controller.state
+    val motion = LocalMotion.current
+    val reduceMotion = LocalReduceMotion.current
+    val fadeInSpec: FiniteAnimationSpec<Float> =
+        if (reduceMotion) snap() else tween(motion.fastMs, easing = motion.enterEasing)
+    val fadeOutSpec: FiniteAnimationSpec<Float> =
+        if (reduceMotion) snap() else tween(motion.fastMs, easing = motion.exitEasing)
     val animatedBalance = rememberAnimatedFloat(if (state.hasWallet) state.balance.toFloat() else 0f)
     Column(
         modifier = Modifier
@@ -590,7 +636,7 @@ private fun BalanceCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 AnimatedContent(
                     targetState = state.refreshing,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = { fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec) },
                     label = "refreshLabel",
                 ) { refreshing ->
                     Text(
@@ -661,9 +707,15 @@ private fun DealsCard(deals: List<DealRecord>, refreshing: Boolean) {
             if (refreshing) {
                 ListLoadingIndicator(label = stringResource(R.string.card_loading_deals))
             } else {
+                val motion = LocalMotion.current
+                val reduceMotion = LocalReduceMotion.current
+                val fadeInSpec: FiniteAnimationSpec<Float> =
+                    if (reduceMotion) snap() else tween(motion.fastMs, easing = motion.enterEasing)
+                val fadeOutSpec: FiniteAnimationSpec<Float> =
+                    if (reduceMotion) snap() else tween(motion.fastMs, easing = motion.exitEasing)
                 AnimatedContent(
                     targetState = refreshing,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = { fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec) },
                     label = "dealEmpty",
                 ) { loading ->
                     Text(

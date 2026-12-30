@@ -70,7 +70,7 @@ class DirectNetwork(private val context: Context) {
      */
     suspend fun awaitDirectNetwork(timeoutMs: Long = 5000): Network {
         selectDirectNetwork()?.let { return it }
-        var sawAnyNonVpn = false
+        val sawAnyNonVpn = java.util.concurrent.atomic.AtomicBoolean(false)
         val deferred = CompletableDeferred<Network>()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
@@ -81,7 +81,7 @@ class DirectNetwork(private val context: Context) {
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 if (isEligible(caps)) {
-                    sawAnyNonVpn = true
+                    sawAnyNonVpn.set(true)
                     if (!deferred.isCompleted) deferred.complete(network)
                 }
             }
@@ -97,11 +97,10 @@ class DirectNetwork(private val context: Context) {
         } finally {
             runCatching { cm.unregisterNetworkCallback(callback) }
         }
-        val anyEligibleNow = selectDirectNetwork() != null
-        if (anyEligibleNow) return selectDirectNetwork()!!
+        selectDirectNetwork()?.let { return it }
         throw DirectNetworkException(
-            if (sawAnyNonVpn) DirectNetworkError.TIMEOUT else DirectNetworkError.NO_DIRECT_NETWORK,
-            if (sawAnyNonVpn) AppStrings.get(R.string.elec_direct_wait_timeout, timeoutMs)
+            if (sawAnyNonVpn.get()) DirectNetworkError.TIMEOUT else DirectNetworkError.NO_DIRECT_NETWORK,
+            if (sawAnyNonVpn.get()) AppStrings.get(R.string.elec_direct_wait_timeout, timeoutMs)
             else AppStrings.get(R.string.elec_direct_no_network),
         )
     }
