@@ -96,16 +96,19 @@
 
 ## 进行中
 
-（暂无）
+- [ ] **32 位（armeabi-v7a）版本无法正常运行：检查并适配**
+  - 现象：用户反馈 32 位版本运行异常，需要排查并做好适配（具体表现待用户补充；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
+  - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
+  - 需求：32 位版本能正常安装、启动并完整使用各功能；中英文/资源/图标正确。
 
 ## 已完成（2026-12-31 第十二轮：桌面图标改用 OOBE Logo 与版本标记，待用户验证）
 
 - [x] **桌面应用图标改用 OOBE Logo 换色铺满，并按版本加标记（只改 launcher 图标，不动 OOBE/关于页 Logo）**
-  - 图标主体直接用 OOBE 的 `ic_oobe_logo.xml`（113/Nh/Nihonium/286 镂空圆角方块路径），按 108 视口原尺寸铺满自适应图标（不再 0.62 缩放留边，避免桌面图标出现外圈边框）；前景浅紫 `#FFB78CE5`、背景深紫 `#FF3B2254`（按用户给的浅紫 Logo + 深紫字体效果图换色，字体与版本标记为镂空显示深紫底色）；原混合色方案 `#FF8799E9`（`#69B2EC`/`#B38CE3`/`#7B8DEE` 混色）已按用户要求替换；
-  - debug 变体图标右上角加小扳手（Material build 扳手路径，镂空显示字体色，14×14）；32 位 armeabi-v7a 变体图标右下角加 45° 右斜线（与字体同色 = 镂空显示深紫底，长 20、宽 3）；标记位置略向内收（扳手 -2.5,+1.5、斜线 -2.5,-2.5），避免全尺寸铺满后被启动器圆角蒙版裁切；
+  - 图标主体直接用 OOBE 的 `ic_oobe_logo.xml`（113/Nh/Nihonium/286 镂空圆角方块路径），按 108 视口原尺寸铺满自适应图标（不再 0.62 缩放留边，避免桌面图标出现外圈边框）；圆角方块前景为蓝色 `#FF0078D7`（用户指定 rgb 0,120,215），镂空字体与版本标记透出白色背景层 `#FFFFFFFF`（用户指定字体用白色）；曾经用过的混合色 `#FF8799E9`、浅紫 `#FFB78CE5`/深紫 `#FF3B2254` 已按用户要求替换；字形（113/Nh/Nihonium/286）整体缩小到 0.85 倍并居中到 (54,54)（原包围盒中心 51.88,54.39），版本标记位置不变；
+  - debug 变体图标右上角加小扳手（Material build 扳手路径，镂空显示白色字体色，14×14）；32 位 armeabi-v7a 变体图标右下角加 45° 右斜线（与字体同色 = 白色，长 20、宽 3）；标记位置略向内收（扳手 -2.5,+1.5、斜线 -2.5,-2.5），避免全尺寸铺满后被启动器圆角蒙版裁切；
   - 打包方式从 `splits.abi` 改为 productFlavor（`flavorDimensions += "abi"`：`arm64` / `arm32`，各自 `ndk.abiFilters`），通过 `androidComponents.onVariants` 为每个变体挂载 `src/icon/<variant>/res` 的 `ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml`；4 个变体：`arm64Release`（基础）、`arm64Debug`（+扳手）、`arm32Release`（+斜线）、`arm32Debug`（+扳手+斜线）；`main/res` 移除 foreground/monochrome（由变体提供），`ic_oobe_logo.xml` 未改；
   - 产物路径随 flavor 变为 `app/build/outputs/apk/{arm64,arm32}/{debug,release}/app-{arm64,arm32}-{debug,release}.apk`，workflow 收集路径同步；版本 0.6.5 → 0.6.6（versionCode 17 → 18）；
-  - 验证：本地 `:app:assembleArm64Release`、`:app:assembleArm32Release`、`:app:assembleDebug` 均通过（arm64Debug 含 `lib/arm64-v8a`、arm32Debug 含 `lib/armeabi-v7a`，versionCode 18 / 0.6.6）；release 包 arm64/arm32 均用正式发布证书签名（`72fdd5f2…`），aapt2 解包确认 foreground `#ffb78ce5` 且无 scale group（按 108 视口原尺寸），`ic_launcher_background=#ff3b2254`、monochrome 为白色；arm64Release 仅基础样式、arm64Debug 含右上角扳手、arm32Release 含右下角 45° 斜线、arm32Debug 两者都有（标记位置已内收避免蒙版裁切）；本地预览 `/data/local/tmp/preview_new2.png` 确认桌面圆角蒙版下图标满铺无外圈边框；已安装 arm64-v8a release 到设备（0.6.6 / 18）；待用户确认桌面图标。`
+  - 验证：{待构建}
 
 ## 已完成（2026-12-30 第十一轮：修复掉登录与 CAS SSO 续期，待用户验证）
 
