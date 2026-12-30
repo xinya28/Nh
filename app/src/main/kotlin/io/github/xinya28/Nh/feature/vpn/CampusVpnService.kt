@@ -115,6 +115,10 @@ class CampusVpnService : VpnService() {
                 val twfid = intent.getStringExtra(EXTRA_TWFID).orEmpty()
                 val token = intent.getByteArrayExtra(EXTRA_TOKEN)
                 val mtu = intent.getIntExtra(EXTRA_MTU, 1400)
+                val routes = intent.getStringArrayListExtra(EXTRA_ROUTES)
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    .orEmpty()
                 val dnsServers = run {
                     val list = intent.getStringArrayListExtra(EXTRA_DNS_SERVERS)
                         ?.map { it.trim() }
@@ -129,8 +133,22 @@ class CampusVpnService : VpnService() {
                             ?.takeIf { it.isNotEmpty() }
                             ?: DEFAULT_DNS_SERVERS
                     }
+                }.filter { isValidIpv4(it) }.distinct()
+                val dnsFilter = intent.getStringArrayListExtra(EXTRA_DNS_FILTER)
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: listOf("*")
+                val dnsHosts = buildMap {
+                    intent.getStringArrayListExtra(EXTRA_DNS_HOSTS).orEmpty().forEach { entry ->
+                        val idx = entry.indexOf('=')
+                        if (idx > 0) {
+                            val domain = entry.substring(0, idx).trim().trimEnd('.').lowercase()
+                            val ip = entry.substring(idx + 1).trim()
+                            if (domain.isNotEmpty() && isValidIpv4(ip)) put(domain, ip)
+                        }
+                    }
                 }
-                val routeAll = intent.getBooleanExtra(EXTRA_ROUTE_ALL, false)
                 if (token == null || token.size != 48 || twfid.isEmpty()) {
                     fail(getString(R.string.vpn_missing_params))
                     return START_NOT_STICKY
@@ -141,7 +159,10 @@ class CampusVpnService : VpnService() {
                 }
                 running = true
                 VpnRuntime.reset()
-                tunnelThread = Thread({ startTunnel(host, port, token, mtu, dnsServers, routeAll) }, "campus-vpn-start").apply { start() }
+                tunnelThread = Thread(
+                    { startTunnel(host, port, token, mtu, routes, dnsServers, dnsFilter, dnsHosts) },
+                    "campus-vpn-start",
+                ).apply { start() }
                 return START_STICKY
             }
             else -> {
@@ -217,7 +238,16 @@ class CampusVpnService : VpnService() {
         }
     }
 
-    private fun startTunnel(host: String, port: Int, token: ByteArray, mtu: Int, dnsServers: List<String>, routeAll: Boolean) {
+    private fun startTunnel(
+        host: String,
+        port: Int,
+        token: ByteArray,
+        mtu: Int,
+        routes: List<String>,
+        dnsServers: List<String>,
+        dnsFilter: List<String>,
+        dnsHosts: Map<String, String>,
+    ) {
         try {
             val serverAddr = resolveServerAddress(host)
             VpnRuntime.log(getString(R.string.vpn_log_resolved, host, serverAddr.hostAddress ?: "?"))
@@ -250,23 +280,37 @@ class CampusVpnService : VpnService() {
                 .setMtu(mtu)
                 .addAddress(ipStr, 32)
                 dnsServers.forEach { server -> builder.addDnsServer(server) }
-            if (routeAll) {
+            // 路由完全来自服务端下发（EasyConnect 的 /por/rclist.csp），不再本地硬编码校内网段。
+            val validRoutes = routes.mapNotNull { Ipv4Cidr.normalizeCidr(it) }
+                .filter { !Ipv4Cidr.isLoopbackCidr(it) }
+                .distinct()
+            val routeLabel: String
+            if (validRoutes.isEmpty()) {
+                // 配置缺失/解析失败时与服务端默认一致，回退全量隧道由网关转发。
                 builder.addRoute("0.0.0.0", 0)
+                routeLabel = getString(R.string.vpn_log_route_all)
+                VpnRuntime.log(getString(R.string.vpn_log_route_fallback))
             } else {
-                // 默认分流（split tunnel）：只有校内网段走隧道，其余流量走物理网络默认路由。
-                // 202.119.0.0/16 覆盖 vpn.nnu.edu.cn（202.119.106.164）、校内 DNS（202.119.104.10/12）
-                // 与 ehall/apppay（202.119.107.40/126）；210.29.0.0/16 覆盖 210.29.128.2 等校内段。
-                // 不加 202.112.0.0/13（避免把其他高校的 CERNET 段一并拉进隧道）。
-                builder.addRoute("10.0.0.0", 8)
-                builder.addRoute("172.16.0.0", 12)
-                builder.addRoute("192.168.0.0", 16)
-                builder.addRoute("202.119.0.0", 16)
-                builder.addRoute("210.29.0.0", 16)
-                // 校内 DNS 服务器逐个 /32 走隧道，确保 DNS 包不会落到物理网卡
-                dnsServers.filter { isValidIpv4(it) }.forEach { server ->
-                    builder.addRoute(server, 32)
+                for (cidr in validRoutes) {
+                    val addr = cidr.substringBefore('/')
+                    val prefix = cidr.substringAfter('/').toIntOrNull() ?: continue
+                    builder.addRoute(addr, prefix)
                 }
+                // 服务端 DNS 服务器逐个 /32 走隧道，确保 DNS 包不会落到物理网卡
+                val addedDnsRoutes = HashSet<String>()
+                dnsServers.filter { isValidIpv4(it) }.forEach { server ->
+                    if (addedDnsRoutes.add(server)) builder.addRoute(server, 32)
+                }
+                routeLabel = getString(R.string.vpn_log_route_server, validRoutes.size)
             }
+            VpnRuntime.log(
+                getString(
+                    R.string.vpn_log_server_config,
+                    validRoutes.size,
+                    dnsServers.joinToString(", "),
+                    dnsFilter.joinToString(", "),
+                ),
+            )
             builder.setBlocking(true)
             val pfd = builder.establish() ?: throw IOException(getString(R.string.vpn_establish_null))
             tun = pfd
@@ -277,14 +321,18 @@ class CampusVpnService : VpnService() {
                     R.string.vpn_log_tun_up,
                     mtu,
                     dnsServers.joinToString(", "),
-                    getString(if (routeAll) R.string.vpn_log_route_all else R.string.vpn_log_route_campus),
+                    routeLabel,
                 ),
             )
             updateNotification(getString(R.string.vpn_connected_ip, ipStr))
 
             val tunIn = FileInputStream(pfd.fileDescriptor)
             val tunOut = FileOutputStream(pfd.fileDescriptor)
-            val dnsForwarder = DnsForwarder(buildCampusDns(dnsServers))
+            val dnsForwarder = DnsForwarder(
+                campusServers = buildCampusDns(dnsServers),
+                filterRules = dnsFilter,
+                hostMap = dnsHosts,
+            )
             this@CampusVpnService.dnsForwarder = dnsForwarder
 
             Thread(
@@ -394,7 +442,7 @@ class CampusVpnService : VpnService() {
                     if (version != 4 || !srcMatches) continue
                     // UDP/53 DNS 查询：L3IP 网关转发 UDP DNS 一直无回包，因此不写入隧道、
                     // 不等待隧道回包，直接派发到 DNS 线程池经非 VPN 直连网络走 TCP DNS
-                    // （校内域名只查校内 DNS，校外域名只查公网 DNS），响应写回 tun。
+                    // （服务端下发的域名规则/hosts 决定走服务端 DNS 还是公网 DNS），响应写回 tun。
                     val dnsQuery = DnsPacket.parseQuery(buf, n)
                     if (dnsQuery != null) {
                         val directNet = runCatching {
@@ -417,7 +465,7 @@ class CampusVpnService : VpnService() {
         }
     }
 
-    /** 校内 DNS 列表：tun 配置的 DNS（去重保序）；公网 DNS 仅用于非校内域名的直连回退。 */
+    /** 服务端 DNS 列表：tun 配置的 DNS（去重保序）；公网 DNS 仅用于未匹配服务端域名规则的直连回退。 */
     private fun buildCampusDns(dnsServers: List<String>): List<String> {
         val ordered = LinkedHashSet<String>()
         dnsServers.map { it.trim() }.filter { it.isNotEmpty() }.forEach { ordered.add(it) }
@@ -438,8 +486,8 @@ class CampusVpnService : VpnService() {
     }
 
     /**
-     * 直连 DNS 转发：通过非 VPN 直连网络走 TCP DNS 解析（校内域名只查校内 DNS，
-     * 校外域名只查公网 DNS），构造 UDP 响应写回 tun。
+     * 直连 DNS 转发：通过非 VPN 直连网络走 TCP DNS 解析（服务端 filter 命中的域名查
+     * 服务端 DNS，其余查公网 DNS；静态 hosts 本地应答），构造 UDP 响应写回 tun。
      */
     private fun dispatchDnsQuery(
         network: android.net.Network?,
@@ -544,8 +592,11 @@ class CampusVpnService : VpnService() {
         const val EXTRA_MTU = "mtu"
         const val EXTRA_DNS = "dns"
         const val EXTRA_DNS_SERVERS = "dns_servers"
+        const val EXTRA_ROUTES = "routes"
+        const val EXTRA_DNS_FILTER = "dns_filter"
+        const val EXTRA_DNS_HOSTS = "dns_hosts"
+        /** 服务端配置缺失时的 DNS 兜底列表（正常路径使用 rclist/conf 下发的 DNS）。 */
         val DEFAULT_DNS_SERVERS = listOf("202.119.104.10", "202.119.104.12", "210.29.128.2")
-        const val EXTRA_ROUTE_ALL = "route_all"
         private const val NOTIF_CHANNEL = "campus_vpn"
         private const val NOTIF_ID = 0x5650
         private const val HANDSHAKE_TIMEOUT_MS = 12000
@@ -557,8 +608,7 @@ class CampusVpnService : VpnService() {
             host: String = "vpn.nnu.edu.cn",
             port: Int = 443,
             mtu: Int = 1400,
-            dnsServers: List<String> = DEFAULT_DNS_SERVERS,
-            routeAll: Boolean = false,
+            config: VpnServerConfig? = null,
         ): Intent = Intent(context, CampusVpnService::class.java).apply {
             action = ACTION_START
             putExtra(EXTRA_TWFID, twfid)
@@ -566,9 +616,18 @@ class CampusVpnService : VpnService() {
             putExtra(EXTRA_HOST, host)
             putExtra(EXTRA_PORT, port)
             putExtra(EXTRA_MTU, mtu)
+            val dnsServers = config?.dnsServers?.takeIf { it.isNotEmpty() } ?: DEFAULT_DNS_SERVERS
             putStringArrayListExtra(EXTRA_DNS_SERVERS, ArrayList(dnsServers))
             putExtra(EXTRA_DNS, dnsServers.joinToString(","))
-            putExtra(EXTRA_ROUTE_ALL, routeAll)
+            putStringArrayListExtra(EXTRA_ROUTES, ArrayList(config?.routes.orEmpty()))
+            putStringArrayListExtra(
+                EXTRA_DNS_FILTER,
+                ArrayList(config?.dnsFilter?.takeIf { it.isNotEmpty() } ?: listOf("*")),
+            )
+            putStringArrayListExtra(
+                EXTRA_DNS_HOSTS,
+                ArrayList(config?.dnsHosts?.map { (domain, ip) -> "$domain=$ip" }.orEmpty()),
+            )
         }
 
         fun stopIntent(context: Context): Intent =

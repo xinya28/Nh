@@ -154,7 +154,9 @@
     <string name="vpn_log_got_internal_ip">获得 VPN 内网 IP：%1$s</string>
     <string name="vpn_log_tun_up">tun 已建立（MTU=%1$d, DNS=%2$s, 路由=%3$s）</string>
     <string name="vpn_log_route_all">0.0.0.0/0</string>
-    <string name="vpn_log_route_campus">校内网段</string>
+    <string name="vpn_log_route_server">服务端下发（%1$d 条）</string>
+    <string name="vpn_log_route_fallback">未获取到服务端路由，回退全量隧道 0.0.0.0/0</string>
+    <string name="vpn_log_server_config">服务端配置：路由 %1$d 条、DNS [%2$s]、域名规则 [%3$s]</string>
     <string name="vpn_log_rx_up">rx 流已建立</string>
     <string name="vpn_log_rx_non_ipv4">rx 收到非 IPv4 数据（%1$dB），忽略</string>
     <string name="vpn_log_rx_closed">rx 流断开（第 %1$d 次）：%2$s</string>

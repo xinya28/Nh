@@ -314,14 +314,17 @@ fun VpnScreen(
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     val agent = loginClient.fetchEagentToken()
-                    loginClient.buildL3ipToken(agent)
+                    val token = loginClient.buildL3ipToken(agent)
+                    val serverConfig = runCatching { loginClient.fetchServerConfig() }.getOrNull()
+                    Pair(token, serverConfig)
                 }
             }
-            r.onSuccess { token ->
+            r.onSuccess { (token, serverConfig) ->
                 val startIntent = CampusVpnService.startIntent(
                     context = appContext,
                     twfid = twfid,
                     token = token,
+                    config = serverConfig,
                 )
                 val prepared = VpnService.prepare(context)
                 if (prepared != null) {

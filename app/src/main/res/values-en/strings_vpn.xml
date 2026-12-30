@@ -154,7 +154,9 @@
     <string name="vpn_log_got_internal_ip">VPN internal IP: %1$s</string>
     <string name="vpn_log_tun_up">tun up (MTU=%1$d, DNS=%2$s, route=%3$s)</string>
     <string name="vpn_log_route_all">0.0.0.0/0</string>
-    <string name="vpn_log_route_campus">campus subnets</string>
+    <string name="vpn_log_route_server">server-pushed (%1$d)</string>
+    <string name="vpn_log_route_fallback">No server routes; falling back to full tunnel 0.0.0.0/0</string>
+    <string name="vpn_log_server_config">Server config: %1$d routes, DNS [%2$s], domain rules [%3$s]</string>
     <string name="vpn_log_rx_up">rx stream up</string>
     <string name="vpn_log_rx_non_ipv4">Ignoring non-IPv4 rx packet (%1$dB)</string>
     <string name="vpn_log_rx_closed">rx stream closed (attempt %1$d): %2$s</string>

@@ -96,10 +96,19 @@
 
 ## 进行中
 
-- [ ] **VPN 不应本地硬编码分流规则：参考 EasyConnect（深信服 SSL VPN）的做法重新设计路由与 DNS**
-  - 用户口径（0.6.2 之后反馈）：不认同「校内网段分流 + 硬编码路由表」的方案——学校以后新增域名/网段时本地规则要跟着更新，而且有些校内资源依赖域名或 IP，硬编码容易漏；要求参考学校原版 VPN 软件 **EasyConnect（深信服 Sangfor SSL VPN）** 的实现方式。
-  - 需要研究并复刻的 EasyConnect 做法（方向）：① 路由不是客户端本地写死，而是登录后由 VPN 网关**服务端下发**（EasyConnect 建立隧道后会从网关获取路由表/DNS 配置；对应我们的 L3IP 通道，可能藏在 rx 流握手后的控制帧里，或需额外请求）——客户端按服务端下发的路由/DNS 动态配置 tun，学校新增资源只需服务端更新；② DNS：EasyConnect 的业务域名与内网 DNS 解析由 VPN 侧统一处理（虚拟 DNS / 把 DNS 请求送网关侧校内 DNS，校内 DNS 递归解析校内外域名），不要本地按域名后缀白名单分流；③ 全量流量或服务端下发范围由网关决定：原来的全量 `0.0.0.0/0` 隧道之所以校外打不开，可能是网关需要服务端下发/协商后才能转发外网，或我们的实现缺少某个控制帧/认证步骤，需核对 EasyConnect 真实流量（抓包易 Connect / 逆向其客户端协议或官方「南京师范大学」App `com.wisedu.cpdaily.njnu`）确认。
-  - 说明：0.6.2 已把默认改为本地硬编码分流（routeAll=false + 202.119.0.0/16 等），本项要求回退/重构为服务端下发或网关侧解析的方案；研究清楚后再改，不要用本地写死规则。
+（暂无）
+
+## 已完成（2026-12-30 第九轮修复，待用户验证）
+
+> 本轮版本：`0.6.3`（versionCode 15），仅在 dev 本地提交，待用户验证。
+
+- [x] **VPN 不应本地硬编码分流规则：参考 EasyConnect（深信服 SSL VPN）的做法重新设计路由与 DNS**
+  - 背景（0.6.2 之后用户反馈）：本地硬编码「校内网段分流 + 域名后缀白名单」在新增域名/网段时容易遗漏；参考官方 EasyConnect 7.6.9.2103 Android 做法，改为登录后从服务端读取配置。
+  - 实现：新增 `feature/vpn/VpnServerConfig.kt`（`VpnServerConfig`、`Ipv4Cidr`、`VpnServerConfigParser`、`matchesDnsFilter`）。`VpnLoginClient.fetchServerConfig()` 用普通 TLS 连接（Cookie TWFID）请求 `/por/conf.csp?type=cs` 与 `/por/rclist.csp?type=cs` 并完整读取 HTTP 正文（支持 Content-Length / chunked / Connection: close，总超时约 8s，失败返回 null 不阻塞连接）；解析器兼容元素格式（`<Rc><ips><host_from>/<host_to>`、`<Dns><dnsserver>/<filter>/<data>`）与属性格式（`<Rc host="a~b;a/24;域名;URL"/>`、`<Dns dnsserver=".." data=".."/>`），IP 范围转最小 CIDR 并排除 127.0.0.0/8，`conf.csp` 的 `iptunDns`/`iptunDnsBak` 作为 DNS 兜底。
+  - `CampusVpnService` 删除 `routeAll` 分支与硬编码 `10.0.0.0/8、172.16.0.0/12、192.168.0.0/16、202.119.0.0/16、210.29.0.0/16`：改为读取 `EXTRA_ROUTES`/`EXTRA_DNS_SERVERS`/`EXTRA_DNS_FILTER`/`EXTRA_DNS_HOSTS`，按服务端 CIDR 调用 `addRoute` 并为服务端 DNS 补 `/32` 路由；未获取到服务端路由时回退全量隧道 `0.0.0.0/0` 并写日志。
+  - `DnsForwarder` 删除 `CAMPUS_SUFFIXES`/`isCampusName` 硬编码白名单：改用服务端 `<Dns><filter>` 域名通配规则（`*`/`?`，空或 `*` 匹配全部）与 `<Dns><data>` 静态 hosts（A 查询本地构造应答）；命中规则走服务端下发 DNS，其余走公网 DNS，上游全失败返回 SERVFAIL。
+  - `VpnScreen.connect()` 在取 ECAgent token 后调用 `fetchServerConfig()`（`runCatching` 不阻塞连接）并传入 `startIntent(config)`；版本 0.6.2 → 0.6.3（versionCode 14 → 15）。
+  - 验证：`:app:assembleDebug` 构建通过；range→CIDR 算法已用官方 rclist 实际范围（1.0.1.1–223.255.255.254 等）验证覆盖精确且最小、排除 127/8；代码中已无校内网段与域名后缀硬编码残留；待用户真机验证。
 
 ## 已完成（2026-12-30 第八轮修复，待用户验证）
 

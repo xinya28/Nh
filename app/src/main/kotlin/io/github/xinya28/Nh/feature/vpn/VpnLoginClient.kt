@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.net.DirectNetwork
+import io.github.xinya28.Nh.debug.AppLogger
+import java.io.IOException
 import java.math.BigInteger
 import java.net.HttpURLConnection
 import java.net.URL
@@ -357,6 +359,195 @@ class VpnLoginClient(
         ))
     }
 
+    /**
+     * 获取服务端下发的 VPN 配置（路由 CIDR、DNS 服务器、域名过滤规则与静态 hosts）。
+     * 用普通 TLS 连接（非 L3IP SessionId）携带 Cookie TWFID 请求 `/por/conf.csp?type=cs` 与
+     * `/por/rclist.csp?type=cs`，完整读取 HTTP 响应正文；总超时约 8 秒，失败返回 null 不阻塞连接。
+     * 不打印 XML 正文、token 或 Cookie，只记录条目数量。
+     */
+    fun fetchServerConfig(): VpnServerConfig? {
+        if (twfid.isEmpty()) return null
+        val deadline = System.nanoTime() + 8_000_000_000L
+        val confXml = runCatching { httpGetBody("/por/conf.csp?type=cs", deadline) }
+            .onFailure { AppLogger.i(TAG, "conf.csp fetch failed: ${it.javaClass.simpleName}") }
+            .getOrNull()
+        val rclistXml = runCatching { httpGetBody("/por/rclist.csp?type=cs", deadline) }
+            .onFailure { AppLogger.i(TAG, "rclist.csp fetch failed: ${it.javaClass.simpleName}") }
+            .getOrNull()
+        val config = if (!rclistXml.isNullOrBlank()) {
+            VpnServerConfigParser.parseRclist(rclistXml, confXml, source = "rclist.csp")
+        } else {
+            val confDns = confXml?.let { VpnServerConfigParser.parseConfDns(it) }.orEmpty()
+            if (confDns.isEmpty()) {
+                AppLogger.i(TAG, "server config unavailable")
+                return null
+            }
+            VpnServerConfig(
+                routes = emptyList(),
+                dnsServers = confDns,
+                dnsFilter = listOf("*"),
+                dnsHosts = emptyMap(),
+                source = "conf.csp",
+            )
+        }
+        AppLogger.i(
+            TAG,
+            "server config: routes=${config.routes.size} dns=${config.dnsServers.size} " +
+                "filter=${config.dnsFilter.size} hosts=${config.dnsHosts.size} source=${config.source}",
+        )
+        return config
+    }
+
+    private fun httpGetBody(pathAndQuery: String, deadlineNanos: Long): String {
+        if (System.nanoTime() > deadlineNanos) throw IOException("server config timeout")
+        var tls: L3ipTlsClient? = null
+        try {
+            val conn = L3ipTlsClient(
+                host = host,
+                port = port,
+                connectTimeoutMs = 6000,
+                readTimeoutMs = 4000,
+                useL3ipSessionId = false,
+            )
+            tls = conn
+            val req = "GET $pathAndQuery HTTP/1.1\r\nHost: $host\r\nCookie: TWFID=$twfid\r\nConnection: close\r\n\r\n"
+            conn.write(req.toByteArray(Charsets.US_ASCII))
+            val raw = readHttpAll(conn, deadlineNanos)
+            return parseHttpBody(raw)
+        } finally {
+            tls?.close()
+        }
+    }
+
+    /** 完整读取 HTTP 响应（头 + 正文），支持 Content-Length、chunked 与 Connection: close。 */
+    private fun readHttpAll(tls: L3ipTlsClient, deadlineNanos: Long): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        var bodyStart = -1
+        var contentLength = -1
+        var chunked = false
+        while (true) {
+            if (bodyStart >= 0) {
+                val total = out.size()
+                if (!chunked && contentLength >= 0 && total - bodyStart >= contentLength) break
+                if (chunked && chunkedComplete(out.toByteArray(), bodyStart)) break
+            }
+            if (System.nanoTime() > deadlineNanos) break
+            val chunk = try {
+                tls.read()
+            } catch (e: java.io.EOFException) {
+                break
+            } catch (e: java.net.SocketTimeoutException) {
+                break
+            }
+            if (chunk.isNotEmpty()) out.write(chunk)
+            if (bodyStart < 0) {
+                val bytes = out.toByteArray()
+                val headEnd = indexOfHeaderEnd(bytes)
+                if (headEnd >= 0) {
+                    bodyStart = headEnd + 4
+                    val head = String(bytes, 0, headEnd, Charsets.ISO_8859_1)
+                    val lines = head.split("\r\n")
+                    val status = lines.firstOrNull()?.split(' ')?.getOrNull(1)?.toIntOrNull()
+                    if (status == null || status !in 200..399) {
+                        throw VpnLoginException(context.getString(
+                            R.string.vpn_login_ecagent_http_failed,
+                            lines.firstOrNull()?.take(80)?.ifEmpty { "empty" } ?: "empty",
+                        ))
+                    }
+                    for (line in lines.drop(1)) {
+                        val colon = line.indexOf(':')
+                        if (colon <= 0) continue
+                        val key = line.substring(0, colon).trim().lowercase()
+                        val value = line.substring(colon + 1).trim()
+                        if (key == "content-length") contentLength = value.toIntOrNull() ?: -1
+                        if (key == "transfer-encoding" && value.contains("chunked", true)) chunked = true
+                    }
+                }
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun parseHttpBody(raw: ByteArray): String {
+        val headEnd = indexOfHeaderEnd(raw)
+        if (headEnd < 0) return String(raw, Charsets.UTF_8)
+        val lines = String(raw, 0, headEnd, Charsets.ISO_8859_1).split("\r\n")
+        val status = lines.firstOrNull()?.split(' ')?.getOrNull(1)?.toIntOrNull()
+        if (status == null || status !in 200..399) {
+            throw VpnLoginException(context.getString(
+                R.string.vpn_login_ecagent_http_failed,
+                lines.firstOrNull()?.take(80)?.ifEmpty { "empty" } ?: "empty",
+            ))
+        }
+        var chunked = false
+        var contentLength = -1
+        for (line in lines.drop(1)) {
+            val colon = line.indexOf(':')
+            if (colon <= 0) continue
+            val key = line.substring(0, colon).trim().lowercase()
+            val value = line.substring(colon + 1).trim()
+            if (key == "content-length") contentLength = value.toIntOrNull() ?: -1
+            if (key == "transfer-encoding" && value.contains("chunked", true)) chunked = true
+        }
+        var body = raw.copyOfRange(headEnd + 4, raw.size)
+        if (contentLength >= 0 && body.size > contentLength) body = body.copyOfRange(0, contentLength)
+        if (chunked) body = decodeChunked(body)
+        return String(body, Charsets.UTF_8)
+    }
+
+    private fun decodeChunked(body: ByteArray): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        var pos = 0
+        while (pos < body.size) {
+            val lineEnd = indexOfCrlf(body, pos)
+            if (lineEnd < 0) break
+            val sizeLine = String(body, pos, lineEnd - pos, Charsets.ISO_8859_1).trim().substringBefore(';')
+            val size = sizeLine.toIntOrNull(16) ?: break
+            pos = lineEnd + 2
+            if (size == 0) break
+            if (pos + size > body.size) {
+                out.write(body, pos, body.size - pos)
+                break
+            }
+            out.write(body, pos, size)
+            pos += size
+            if (pos + 2 <= body.size && body[pos] == '\r'.code.toByte() && body[pos + 1] == '\n'.code.toByte()) pos += 2
+        }
+        return out.toByteArray()
+    }
+
+    private fun chunkedComplete(bytes: ByteArray, bodyStart: Int): Boolean {
+        var pos = bodyStart
+        while (pos < bytes.size) {
+            val lineEnd = indexOfCrlf(bytes, pos)
+            if (lineEnd < 0) return false
+            val sizeLine = String(bytes, pos, lineEnd - pos, Charsets.ISO_8859_1).trim().substringBefore(';')
+            val size = sizeLine.toIntOrNull(16) ?: return false
+            pos = lineEnd + 2
+            if (size == 0) return true
+            if (pos + size + 2 > bytes.size) return false
+            pos += size + 2
+        }
+        return false
+    }
+
+    private fun indexOfHeaderEnd(bytes: ByteArray): Int {
+        for (i in 0..bytes.size - 4) {
+            if (bytes[i] == '\r'.code.toByte() && bytes[i + 1] == '\n'.code.toByte() &&
+                bytes[i + 2] == '\r'.code.toByte() && bytes[i + 3] == '\n'.code.toByte()) return i
+        }
+        return -1
+    }
+
+    private fun indexOfCrlf(bytes: ByteArray, start: Int): Int {
+        var i = start
+        while (i + 1 < bytes.size) {
+            if (bytes[i] == '\r'.code.toByte() && bytes[i + 1] == '\n'.code.toByte()) return i
+            i++
+        }
+        return -1
+    }
+
     /** 读取至少一段 HTTP 响应（读到响应头结束即返回，避免 keep-alive 等待耗时）。 */
     private fun readHttpResponse(tls: L3ipTlsClient): ByteArray {
         val out = java.io.ByteArrayOutputStream()
@@ -389,6 +580,7 @@ class VpnLoginClient(
     }
 
     companion object {
+        private const val TAG = "VpnConfig"
         const val DEFAULT_HOST = "vpn.nnu.edu.cn"
 
         fun md5Hex(text: String): String =
