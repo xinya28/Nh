@@ -96,6 +96,11 @@
 
 ## 进行中
 
+- [ ] **桌面应用图标文字整体左移一点点并修正对齐（当前重心偏右、字形不对齐）**
+  - 现象（用户反馈）：应用图标里的字形整体重心偏右，字没有对齐；要求「图标字体的几个整体左移一点点」，让视觉重心居中、字形对齐。
+  - 现状线索：桌面图标为矢量 `app/src/icon/<abi><build>/res/drawable/ic_launcher_foreground.xml`（`108x108` viewport，`#FF0078D7` 圆角蓝底 + 白色字形路径，`ic_launcher_monochrome.xml` 同步）与 `app/src/main/res/drawable/ic_launcher.xml`、`ic_oobe_logo.xml`；四个 flavor（`arm64Debug`/`arm64Release`/`arm32Debug`/`arm32Release`）各一份，需统一修改；当前字形由 pathData 绝对坐标写死（如 x≈31.9~76.1、y≈28.3~79.7），视觉偏右、各行字形左右边界/基线未对齐。
+  - 需求：把图标里的字形整体左移一点点（并校正各行字形左右边界与基线对齐，113 / Nh / NNU Helper 三行），重新生成/校正 pathData 使视觉重心居中；同步四个 flavor 的 foreground / monochrome 与 `ic_oobe_logo.xml`（如同样式）；真机桌面检查自适应图标遮罩下视觉居中。
+
 - [ ] **32 位（armeabi-v7a）版本无法正常运行：检查并适配**
   - 现象（用户补充）：32 位版本**启动后无画面、黑屏**（能装能启动但屏幕全黑，没有 UI 渲染）；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
   - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
