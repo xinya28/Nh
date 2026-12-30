@@ -100,6 +100,8 @@
 
 ## 已完成（2026-12-30 第六轮检查与修复，待用户验证）
 
+> 本轮构建：版本 `0.6.0`（versionCode 12），CI run `52645977742` 成功，已更新预发布 `v0.6.0-pre-dev`（`Nh_android_arm64_12_release.apk` / `Nh_android_arm64_12_debug.apk`）；已覆盖安装到设备（0.6.0 启动正常、无崩溃）。
+
 - [x] **全面检查页面动画衔接并改进**
   - `DashboardScreen`：统一预览与弹层的卡片几何（同一内边距、`cardWidth=min(300.dp,maxWidth)`、同位移/缩放/透明度公式、模糊按 `maxPx` 归一化），修复松手交接跳变；弹层入退场改用 `motion.contentSpring`/`motion.hideSpring` 并尊重 `reduceMotion`。
   - `ComponentsScreen` / `MainPage` / `CampusCardScreen` / `ScheduleScreen` / `OobeScreen` / `CampusHelperApp`：检查并对齐入退场时长与曲线、scroll 复位时机；修复 Schedule 周切换程序化动画被打断后 `programmaticTarget` 残留；OOBE 步骤切换加 350ms 防连点并提前 `snapTo(0)`。
