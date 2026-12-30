@@ -6,7 +6,7 @@
 
 - **NNU Helper**（仓库名 `Nh`）——南京师范大学 Android 校园助手：课表、校园卡、宿舍电费、生活用水码与校园 VPN。
 - 包名 `io.github.xinya28.Nh`；`versionName 0.6.6` / `versionCode 18`；`minSdk 26`、`targetSdk 37`、`compileSdk 37.2`；JDK 21。
-- 图标为元素周期表 113 号元素 **Nh** 方块（矢量）：OOBE/关于页用 `res/drawable/ic_oobe_logo.xml`；桌面启动图标沿用该镂空 Logo（自适应图标：前景 `#FFB78CE5` 浅紫、背景 `#FF3B2254` 深紫，按 108 视口原尺寸铺满、不缩小留边；文字与版本标记为镂空透出深紫底色），各变体前景/单色资源在 `app/src/icon/<variant>/res/drawable/ic_launcher_foreground.xml`（`arm64Release` 基础、`arm64Debug` 右上角扳手、`arm32Release` 右下角 45° 斜线、`arm32Debug` 两者都有；由 `androidComponents.onVariants` 挂载）。
+- 图标为元素周期表 113 号元素 **Nh** 方块（矢量）：OOBE/关于页用 `res/drawable/ic_oobe_logo.xml`；桌面启动图标沿用该镂空 Logo（自适应图标：前景 `#FF0078D7` 蓝色圆角方块、背景 `#FFFFFFFF` 白色（镂空字体与版本标记为白色）、字形缩小到 0.85 倍并居中至 (54,54)，按 108 视口原尺寸铺满、不缩小留边），各变体前景/单色资源在 `app/src/icon/<variant>/res/drawable/ic_launcher_foreground.xml`（`arm64Release` 基础、`arm64Debug` 右上角扳手、`arm32Release` 右下角 45° 斜线、`arm32Debug` 两者都有；由 `androidComponents.onVariants` 挂载）。
 - 单 Activity + Jetpack Compose，代码在 `app/src/main/kotlin/io/github/xinya28/Nh/`。
 - 当前状态：功能已实现、可编译安装；真机端到端验证通过（课表、校园卡、用水码、电费桌面小组件），浅色/深色复核未发现问题；校园 VPN 门户登录可用（保存密码/自动登录 + 证书指纹固定），L3IP 隧道修复为 32 字节 SessionId + TLS 1.1 RC4-SHA，并修复建 tun 后域名解析死锁与 tx 流杂包导致的断开；路由与 DNS 改由服务端下发（参考 EasyConnect，读取 `/por/rclist.csp`、`/por/conf.csp` 转最小 CIDR 与 DNS/filter/data，配置缺失时兜底全量隧道与默认 DNS，待用户真机验证）；DNS 经非 VPN 直连网络走 TCP DNS，按服务端域名规则与静态 hosts 解析；统一认证登录后校园卡会话改由应用级作用域自动建立；通知设置页的通知权限/类型与组件通知布局已实现，但课程与电费提醒目前只保存偏好、尚未实现推送；生物验证开启后通过系统生物识别/锁屏凭据门禁保护应用前台访问（冷启动与回到前台均验证，未通过时遮挡内容并防截屏）；UI/交互框架整体移植 XMillet；release 已开启 R8 与资源缩减，发布签名支持本地 `keystore.properties` / `NH_RELEASE_*` 环境变量与 CI Secrets（GitHub 仓库已配置 4 个 release 签名 Secrets，CI release 包使用正式发布密钥签名、debug 包使用仓库固定 debug.keystore 签名；本地缺失时回退 debug 签名）；无 Baseline Profile（见 TASKS）。仅适配普通手机布局，不测试平板/折叠屏/阔屏。
 
