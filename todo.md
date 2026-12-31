@@ -101,6 +101,7 @@
   - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
   - 黑屏补充排查：优先看 32 位设备 `adb logcat`（崩溃/异常栈、Surface/RenderThread 错误、Skia/GPU 兼容、`miuix-blur`/`RenderEffect`/`graphicsLayer` 的兼容性）；检查 `MainActivity` 冷启动路径（OOBE/Splash/主题初始化、`BiometricGate`/`SecureScreen`/防截屏 FLAG_SECURE 是否在 32 位/低版本上导致黑屏、`NavigationEvent`/预测性返回隐藏 API 兼容、Compose 版本在 32 位下的渲染）；对照 64 位同设备正常、32 位黑屏差异定位。
   - 需求：32 位版本能正常安装、启动并完整使用各功能；中英文/资源/图标正确。
+  - 初步排查（2027-01-01）：解包比对 arm32Release 与 arm64Release，除 `lib/armeabi-v7a|arm64-v8a/libandroidx.graphics.path.so` 与图标资源外全部一致（classes.dex、resources.arsc、AndroidManifest 均相同，功能无 ABI 分支）；当前设备 abilist 仅 arm64-v8a，`pm install` arm32 包报 `INSTALL_FAILED_NO_MATCHING_ABIS` 无法复现；Lint NewApi 检查除已按 SDK 判断的 GlowPainter/BgEffectPainter 外无未保护的 API 调用；待用户提供 32 位设备机型/Android 版本/所用 APK 与 logcat。
 
 ## 已完成（2027-01-01 第十三轮：桌面图标字形左移居中与版本标记微调，待用户验证）
 
