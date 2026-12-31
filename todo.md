@@ -96,13 +96,6 @@
 
 ## 进行中
 
-- [ ] **32 位（armeabi-v7a）版本无法正常运行：检查并适配**
-  - 现象（用户补充）：32 位版本**启动后无画面、黑屏**（能装能启动但屏幕全黑，没有 UI 渲染）；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
-  - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
-  - 黑屏补充排查：优先看 32 位设备 `adb logcat`（崩溃/异常栈、Surface/RenderThread 错误、Skia/GPU 兼容、`miuix-blur`/`RenderEffect`/`graphicsLayer` 的兼容性）；检查 `MainActivity` 冷启动路径（OOBE/Splash/主题初始化、`BiometricGate`/`SecureScreen`/防截屏 FLAG_SECURE 是否在 32 位/低版本上导致黑屏、`NavigationEvent`/预测性返回隐藏 API 兼容、Compose 版本在 32 位下的渲染）；对照 64 位同设备正常、32 位黑屏差异定位。
-  - 需求：32 位版本能正常安装、启动并完整使用各功能；中英文/资源/图标正确。
-  - 初步排查（2027-01-01）：解包比对 arm32Release 与 arm64Release，除 `lib/armeabi-v7a|arm64-v8a/libandroidx.graphics.path.so` 与图标资源外全部一致（classes.dex、resources.arsc、AndroidManifest 均相同，功能无 ABI 分支）；当前设备 abilist 仅 arm64-v8a，`pm install` arm32 包报 `INSTALL_FAILED_NO_MATCHING_ABIS` 无法复现；Lint NewApi 检查除已按 SDK 判断的 GlowPainter/BgEffectPainter 外无未保护的 API 调用；待用户提供 32 位设备机型/Android 版本/所用 APK 与 logcat。
-
 ## 已完成（2027-01-01 第十三轮：桌面图标字形左移居中与版本标记微调，待用户验证）
 
 - [x] **桌面应用图标文字整体左移并居中（修正重心偏右）**
@@ -115,6 +108,11 @@
   - 斜线：32 位变体（arm32Release / arm32Debug）改为贯穿边界的长斜线——外缘线 x+y=176.2 与右下角弧线相交于 (95.84,80.36)–(80.36,95.84)，内缘线 x+y=172 两端交于右侧边 (96,76) 与下侧边 (76,96)，两端贴边、垂直厚度 ≈3（原短线段 x+y≈150.9–155.1 已弃用）；顶点全部落在圆角方块内，不因 evenOdd 填充产生杂色。
   - 四个 flavor 与 monochrome 同步（arm64Release 无标记；arm64Debug 扳手；arm32Release 斜线；arm32Debug 两者）。
   - 验证：aapt2 dump 确认 4 个 APK 路径长度依次 arm64Release 6648 / arm32Release 6758 / arm64Debug 6973 / arm32Debug 7083（对应标记组合），arm32 含新斜线坐标 (95.84 80.36)、debug 含新扳手坐标 (81.82 27.92)；release 签名仍为正式证书 `72fdd5f2…`；arm64-v8a release 已安装到设备（0.6.6 / 18）；本地预览确认蓝底白字、字形居中、扳手靠右上角、斜线贯穿右下角；CI run `53020175373` 已成功并更新预发布 `v0.6.6-pre-dev`（`0.6.6-18`，commit `5019367`，4 个资产）；待用户真机确认桌面图标。
+
+- [x] **桌面图标修正：恢复 32 位右下角斜线（原贴角弧带被桌面遮罩裁掉）并向右下微移；debug 扳手向正下方微移**
+  - 原因（用户反馈）：上一轮把 32 位斜线改为贴角弧带（bbox 76..96、x+y≈172–176.2），超出自适应图标桌面可见区域（约 18..90 圆角蒙版）被完全裁掉；扳手移到 y 16.22 起也被顶部遮罩轻微裁切。
+  - 修改：斜线恢复为可见区域内的 45° 长斜条平行四边形（右缘 x=87.5、y=68.9/73.1，下缘 y=87.5、x=68.9/73.1，x+y≈156.4–160.6、中心 158.5），比旧可见位置（中心 153）向右下移约 2.75 且两端连到可见边界；debug 扳手整体竖直下移 +3（bbox y 16.22–30.52 → 19.22–33.52，x 不变 67.65–82.07），不再被顶部裁切、不压字形。
+  - 验证：本地预览确认圆角蒙版内斜线可见且贴右下边界、扳手下移后完整；`:app:assembleArm64Release` / `:app:assembleArm32Release` / `:app:assembleArm64Debug` / `:app:assembleArm32Debug` 全部 BUILD SUCCESSFUL；aapt2 dump 确认 4 个 APK 路径长度 6648 / 6698 / 6973 / 7023（依次 arm64Release / arm32Release / arm64Debug / arm32Debug），arm32 含新斜线 `87.5 68.9`、debug 含下移后扳手坐标；release 签名仍为正式证书；arm64-v8a release 已安装到设备（0.6.6 / 18）。
 
 ## 已完成（2026-12-31 第十二轮：桌面图标改用 OOBE Logo 与版本标记，待用户验证）
 
