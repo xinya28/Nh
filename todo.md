@@ -96,21 +96,24 @@
 
 ## 进行中
 
-- [ ] **桌面应用图标文字整体左移一点点并修正对齐（当前重心偏右、字形不对齐）**
-  - 现象（用户反馈）：应用图标里的字形整体重心偏右，字没有对齐；要求「图标字体的几个整体左移一点点」，让视觉重心居中、字形对齐。
-  - 现状线索：桌面图标为矢量 `app/src/icon/<abi><build>/res/drawable/ic_launcher_foreground.xml`（`108x108` viewport，`#FF0078D7` 圆角蓝底 + 白色字形路径，`ic_launcher_monochrome.xml` 同步）与 `app/src/main/res/drawable/ic_launcher.xml`、`ic_oobe_logo.xml`；四个 flavor（`arm64Debug`/`arm64Release`/`arm32Debug`/`arm32Release`）各一份，需统一修改；当前字形由 pathData 绝对坐标写死（如 x≈31.9~76.1、y≈28.3~79.7），视觉偏右、各行字形左右边界/基线未对齐。
-  - 需求：把图标里的字形整体左移一点点（并校正各行字形左右边界与基线对齐，113 / Nh / NNU Helper 三行），重新生成/校正 pathData 使视觉重心居中；同步四个 flavor 的 foreground / monochrome 与 `ic_oobe_logo.xml`（如同样式）；真机桌面检查自适应图标遮罩下视觉居中。
-
-- [ ] **桌面图标标记微调：debug 扳手往右上角靠；32 位右下角斜线改为贯穿边界的长线并更靠右下角**
-  - 扳手（debug 变体 `arm64Debug` \/ `arm32Debug` 的 `ic_launcher_foreground.xml` 与 `ic_launcher_monochrome.xml`，镂空子路径 `M 72.32 33.92 L 66.53 28.13 C ...`，bbox x≈58.15–72.57、y≈22.22–36.52）：整体向右上角平移（建议 Δx≈+9~10、Δy≈-6），仍保持留在蓝底圆角方块内（圆角 r=18，右上角圆心 (78,30)、边界弧 (78,12)→(96,30)），不要压到「113」等字形；四个 flavor 中带扳手的文件同步。
-  - 右下角斜线（32 位变体 `arm32Release` \/ `arm32Debug`，子路径 `M 68.56 86.56 L 82.56 72.56 L 80.44 70.44 L 66.44 84.44 Z`，45°、长≈19.8、垂直厚 3、x+y≈150.9–155.1）：改为「贯穿边界」的长斜线而不是浮在里面的短线段——沿 45° 方向延伸，两端贴到圆角方块边界（右下角圆心 (78,78)、r=18，边界弧 (96,78)→(78,96)），整体再往右下角落靠（线族 x+y 中心约 174~176，如内侧线 x+y=172 与外侧线 x+y≈176.2，两端分别在右侧边/弧线与下侧边/弧线上截断）；厚度保持 ~3，四个 flavor 对应文件与 monochrome 同步。
-  - 注意：图标是单个 `fillType=evenOdd` 的 path（蓝底 `#FF0078D7` 圆角方块 + 镂空字形/标记），任何子路径若伸出圆角方块外会因奇偶规则被填成蓝色，所以新斜线\/扳手多边形所有顶点必须留在圆角方块内部（贴边不越界），并换算成 pathData 写回 XML。
-
 - [ ] **32 位（armeabi-v7a）版本无法正常运行：检查并适配**
   - 现象（用户补充）：32 位版本**启动后无画面、黑屏**（能装能启动但屏幕全黑，没有 UI 渲染）；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
   - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
   - 黑屏补充排查：优先看 32 位设备 `adb logcat`（崩溃/异常栈、Surface/RenderThread 错误、Skia/GPU 兼容、`miuix-blur`/`RenderEffect`/`graphicsLayer` 的兼容性）；检查 `MainActivity` 冷启动路径（OOBE/Splash/主题初始化、`BiometricGate`/`SecureScreen`/防截屏 FLAG_SECURE 是否在 32 位/低版本上导致黑屏、`NavigationEvent`/预测性返回隐藏 API 兼容、Compose 版本在 32 位下的渲染）；对照 64 位同设备正常、32 位黑屏差异定位。
   - 需求：32 位版本能正常安装、启动并完整使用各功能；中英文/资源/图标正确。
+
+## 已完成（2027-01-01 第十三轮：桌面图标字形左移居中与版本标记微调，待用户验证）
+
+- [x] **桌面应用图标文字整体左移并居中（修正重心偏右）**
+  - 原因：上一轮按「全部字形（含左上角 113）包围盒中心」缩放到 (54,54)，包含 113 导致 Nh/Nihonium/286 主文字整体偏右（Nh 中心 x≈55.85，偏右 1.85）。
+  - 修改：四个 flavor 的 `ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml` 全部 21 个字形子路径统一左移 1.85（只平移字形，圆角方块与版本标记不变）；平移后 Nh / Nihonium / 286 三行包围盒中心均为 x=54.00（字形整体 y 28.30–79.70、中心 54.00），113 仍按元素周期表样式居左上；pathData 数字改为空格分隔（不影响渲染）。
+  - 验证：`assembleArm64Release` / `assembleArm32Release` / `assembleArm64Debug` / `assembleArm32Debug` 全部 BUILD SUCCESSFUL；aapt2 解包确认 4 个 APK 的 foreground `#ff0078d7`、`ic_launcher_background=#ffffffff`（白字）；本地预览确认字形居中、无偏右。
+
+- [x] **桌面图标标记微调：debug 扳手靠右上角；32 位右下角斜线改为贯穿边界的长斜线并更靠右下角**
+  - 扳手：debug 变体（arm64Debug / arm32Debug）子路径整体平移 (+9.5, -6)，bbox 由 x 58.15–72.57 / y 22.22–36.52 变为 x 67.65–82.07 / y 16.22–30.52，更靠右上角，仍完全位于圆角方块内（右上角圆心 (78,30)、r=18，逐点校验 0 越界）。
+  - 斜线：32 位变体（arm32Release / arm32Debug）改为贯穿边界的长斜线——外缘线 x+y=176.2 与右下角弧线相交于 (95.84,80.36)–(80.36,95.84)，内缘线 x+y=172 两端交于右侧边 (96,76) 与下侧边 (76,96)，两端贴边、垂直厚度 ≈3（原短线段 x+y≈150.9–155.1 已弃用）；顶点全部落在圆角方块内，不因 evenOdd 填充产生杂色。
+  - 四个 flavor 与 monochrome 同步（arm64Release 无标记；arm64Debug 扳手；arm32Release 斜线；arm32Debug 两者）。
+  - 验证：aapt2 dump 确认 4 个 APK 路径长度依次 arm64Release 6648 / arm32Release 6758 / arm64Debug 6973 / arm32Debug 7083（对应标记组合），arm32 含新斜线坐标 (95.84 80.36)、debug 含新扳手坐标 (81.82 27.92)；release 签名仍为正式证书 `72fdd5f2…`；arm64-v8a release 已安装到设备（0.6.6 / 18）；本地预览确认蓝底白字、字形居中、扳手靠右上角、斜线贯穿右下角；待用户真机确认桌面图标。
 
 ## 已完成（2026-12-31 第十二轮：桌面图标改用 OOBE Logo 与版本标记，待用户验证）
 
