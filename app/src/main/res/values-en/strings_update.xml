@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upd_title">Updates</string>
+    <string name="upd_check_update">Check for updates</string>
+    <string name="upd_check_summary">Current %1$s · %2$s</string>
+    <string name="upd_settings">Update settings</string>
+    <string name="upd_settings_summary">Channel: %1$s · Mode: %2$s</string>
+
+    <string name="upd_current_version">Current version</string>
+    <string name="upd_channel_title">Update channel</string>
+    <string name="upd_channel_summary">Current: %1$s</string>
+    <string name="upd_channel_stable">Stable</string>
+    <string name="upd_channel_beta">Pre-release</string>
+    <string name="upd_mode_title">Update mode</string>
+    <string name="upd_mode_summary">Current: %1$s</string>
+    <string name="upd_mode_auto">Auto download &amp; install</string>
+    <string name="upd_mode_prompt">Notify only</string>
+    <string name="upd_mode_off">Off</string>
+    <string name="upd_release_page">Open release page</string>
+    <string name="upd_release_page_summary">View GitHub Releases in browser</string>
+
+    <string name="upd_state_idle">Not checked yet</string>
+    <string name="upd_state_checking">Checking…</string>
+    <string name="upd_state_uptodate">Up to date</string>
+    <string name="upd_state_available">Update available: %1$s (%2$d)</string>
+    <string name="upd_state_failed">Check failed: %1$s</string>
+    <string name="upd_state_disabled">Update check disabled</string>
+    <string name="upd_state_downloading">Downloading %1$d%%</string>
+    <string name="upd_state_downloaded">Update downloaded, ready to install</string>
+
+    <string name="upd_dialog_title">Update available</string>
+    <string name="upd_dialog_version">Version %1$s (%2$d)</string>
+    <string name="upd_dialog_auto_hint">Auto download &amp; install is on</string>
+    <string name="upd_notes_title">What\'s new</string>
+    <string name="upd_notes_empty">No release notes</string>
+
+    <string name="upd_btn_later">Later</string>
+    <string name="upd_btn_skip">Skip this version</string>
+    <string name="upd_btn_download_install">Download &amp; install</string>
+    <string name="upd_btn_cancel_download">Cancel download</string>
+    <string name="upd_btn_hide">Hide</string>
+    <string name="upd_btn_install">Install</string>
+    <string name="upd_btn_grant">Grant</string>
+    <string name="upd_btn_retry">Retry</string>
+    <string name="upd_btn_close">Close</string>
+
+    <string name="upd_downloading">Downloading… %1$d%%</string>
+    <string name="upd_download_done">Downloaded, ready to install</string>
+    <string name="upd_download_failed">Download failed: %1$s</string>
+    <string name="upd_download_failed_network">Download failed, check your network and try again</string>
+    <string name="upd_verify_failed">Package verification failed: %1$s</string>
+    <string name="upd_verify_missing_file">File does not exist</string>
+    <string name="upd_verify_unparseable">Unable to parse package</string>
+    <string name="upd_verify_package_mismatch">Package name mismatch</string>
+    <string name="upd_verify_version_mismatch">Version code mismatch</string>
+    <string name="upd_verify_signature_unreadable">Unable to read signature</string>
+    <string name="upd_verify_signature_mismatch">Signature mismatch, package may be tampered</string>
+    <string name="upd_install_permission_needed">Allow \"Install unknown apps\" to continue</string>
+    <string name="upd_install_failed">Unable to launch installer: %1$s</string>
+</resources>

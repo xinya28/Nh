@@ -96,6 +96,21 @@
 
 ## 进行中
 
+- [ ] **32 位（armeabi-v7a）版本无法正常运行：检查并适配**
+  - 现象（用户补充）：32 位版本**启动后无画面、黑屏**（能装能启动但屏幕全黑，没有 UI 渲染）；目前仓库已按 ABI 拆 `productFlavor`：`arm64`（arm64-v8a）与 `arm32`（armeabi-v7a），CI 已产出 `Nh_<versionCode>_android_armeabi-v7a_{release,debug}.apk`，但实际 32 位设备/环境尚未端到端验证过）。
+  - 排查方向：① 确认 32 位设备/环境的具体表现（无法安装、启动即崩溃还是功能异常）；② 检查依赖是否带 32 位原生库（当前 `app/src/main/jniLibs` 为空、依赖里 hiddenapibypass / zxing / miuix 系列是否有只含 arm64 的 .so，可用 `unzip -l` 查 APK 里 `lib/` 目录），必要时排除或替换；③ 检查 `hiddenapibypass`、`miuix-blur`、`RenderEffect`、`navigationevent`、`BiometricPrompt` 等在 32 位 / 较低 Android 版本的兼容性；④ 检查 32 位独立图标 flavor（`src/icon/arm32*` 资源引用、Manifest 组件、`applicationIdSuffix` 是否一致）；⑤ 检查 `AboutPhoneUtils` 等对 ABI 的展示（`SUPPORTED_ABIS` 在运行设备取实际值，硬编码回退 `arm64-v8a` 可改为按 Build 判断）；⑥ 检查 32 位下内存限制（Compress/大图/列表）与 `L3IP`/加密代码是否有 `Long`/指针宽度相关问题；⑦ CI 确认 arm32 构建签名与体积正常，并做 32 位真机/模拟器验证（启动、切页、模糊、二维码、VPN 等）。
+  - 黑屏补充排查：优先看 32 位设备 `adb logcat`（崩溃/异常栈、Surface/RenderThread 错误、Skia/GPU 兼容、`miuix-blur`/`RenderEffect`/`graphicsLayer` 的兼容性）；检查 `MainActivity` 冷启动路径（OOBE/Splash/主题初始化、`BiometricGate`/`SecureScreen`/防截屏 FLAG_SECURE 是否在 32 位/低版本上导致黑屏、`NavigationEvent`/预测性返回隐藏 API 兼容、Compose 版本在 32 位下的渲染）；对照 64 位同设备正常、32 位黑屏差异定位。
+  - 需求：32 位版本能正常安装、启动并完整使用各功能；中英文/资源/图标正确。
+  - 初步排查（2027-01-01）：解包比对 arm32Release 与 arm64Release，除 `lib/armeabi-v7a|arm64-v8a/libandroidx.graphics.path.so` 与图标资源外全部一致（classes.dex、resources.arsc、AndroidManifest 均相同，功能无 ABI 分支）；当前设备 abilist 仅 arm64-v8a，`pm install` arm32 包报 `INSTALL_FAILED_NO_MATCHING_ABIS` 无法复现；Lint NewApi 检查除已按 SDK 判断的 GlowPainter/BgEffectPainter 外无未保护的 API 调用；待用户提供 32 位设备机型/Android 版本/所用 APK 与 logcat。
+
+## 已完成（2027-01-01 第十四轮：应用内更新通道，待用户验证）
+
+- [x] **应用内更新通道（稳定版 / 预发布、GitHub Releases + 多镜像、自动下载安装 / 仅提示 / 禁用）**
+  - 需求（用户确认）：更新源用 GitHub Releases 并准备多个镜像链接；通道分稳定版（仅正式 Release）与预发布（含 prerelease）；发现新版本弹窗提示，更新方式可设自动下载安装 / 仅提示 / 禁用；关于页加「检查更新」入口并同步设置页，启动静默检查；版本升 0.7.0 / versionCode 19。
+  - 实现：新增 `feature/update`（`UpdateChecker` / `UpdateController` / `UpdateInstaller` / `UpdatePrefs`）、`ui/screens/UpdateScreen.kt`、`ui/component/UpdateDialog.kt`；`AboutScreen` 加「更新」卡片（检查更新 + 更新设置入口），`SettingsScreen` 高级分组在关于前加「更新设置」入口，`MainPage` 新增 `HomeRoute.Update`，`CampusHelperApp` 启动 1.2s 后静默检查并挂载 `UpdateDialogHost()`；Manifest 加 `REQUEST_INSTALL_PACKAGES`，`file_paths.xml` 加 `updates` 缓存路径，新增中英文 `strings_update.xml`（`upd_` 前缀）。
+  - 关键设计：更新源为 GitHub Releases 公开 API，直连失败依次回退 gh-proxy.org / gh-proxy.com / ghfast.top / ghproxy.net（下载地址同样支持镜像前缀）；stable 仅收正式 Release（prerelease=false 且 tag 不含 `-`），beta 含 prerelease 取 versionCode 最高；按 `BuildConfig.FLAVOR` 选 arm64-v8a / armeabi-v7a、按 `BuildConfig.DEBUG` 选 `_debug.apk` / `_release.apk` 或正式无后缀资产；下载到 `cacheDir/updates/nh-update.apk`，完成后校验包名、versionCode、签名证书 SHA-256 与当前应用一致再调起系统安装器（未授权跳「安装未知应用」授权页）；启动静默检查 6 小时节流、禁用不查、自动检查失败静默、已跳过版本仅自动检查不再提示；偏好存 `update_prefs`（channel / mode / last_auto_check_at / ignored_version_code）。
+  - 验证：用真实 GitHub API 数据核对解析逻辑（stable 无正式 Release → 已是最新；beta 解出 v0.6.6-pre-dev 0.6.6/18，4 种 ABI×构建类型资产选择正确；更新说明清理掉 `> [!caution]` 警告块与校验和大表格）；本机实测 API 直连与 gh-proxy.org / gh-proxy.com 返回 200、资产直连与 gh-proxy.org / gh-proxy.com 返回 206；`./gradlew --no-daemon --offline :app:assembleArm64Release :app:assembleArm32Release :app:assembleArm64Debug :app:assembleArm32Debug` BUILD SUCCESSFUL；aapt2 确认 4 个 APK versionCode=19 / versionName=0.7.0、均含 `REQUEST_INSTALL_PACKAGES`、arm64 含 `lib/arm64-v8a`、arm32 含 `lib/armeabi-v7a`，`upd_*` 字符串资源已打包；主代理复核 `:app:assembleArm64Release :app:assembleArm32Release :app:assembleArm64Debug :app:assembleArm32Debug` BUILD SUCCESSFUL、四个 APK versionCode=19 / versionName=0.7.0、均含 `REQUEST_INSTALL_PACKAGES`、release 仍为正式证书签名、`upd_*` 资源 52 项；已安装 arm64-v8a release（0.7.0 / 19）到设备。当前 GitHub 最新为 0.6.6（18）< 当前 19，暂不会出现「发现新版本」弹窗，等后续版本发布后可验证提示/下载/安装；待用户真机验证关于页/设置页入口、更新设置页与请求流程。
+
 ## 已完成（2027-01-01 第十三轮：桌面图标字形左移居中与版本标记微调，待用户验证）
 
 - [x] **桌面应用图标文字整体左移并居中（修正重心偏右）**

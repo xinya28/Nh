@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import io.github.xinya28.Nh.AppState
 import io.github.xinya28.Nh.R
 import io.github.xinya28.Nh.feature.card.CardStore
+import io.github.xinya28.Nh.feature.update.UpdateController
 import io.github.xinya28.Nh.ui.component.MilletDropdownPreference
 import io.github.xinya28.Nh.ui.icons.AppSymbol
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
@@ -134,10 +135,16 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onOpenDeveloper: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenUpdate: () -> Unit = {},
     onOpenBiometric: () -> Unit = {},
     bottomContentPadding: Dp = 0.dp,
 ) {
     val context = LocalContext.current
+    remember(context) {
+        UpdateController.ensureInit(context)
+        true
+    }
+    val updateState = UpdateController.state
     val cardStore = remember { CardStore(context) }
     val displayStudentId = remember(state.studentId) {
         state.studentId.ifBlank { cardStore.studentId() }
@@ -323,6 +330,12 @@ fun SettingsScreen(
                             startAction = { SettingsEntryIcon(AppSymbol.Developer) },
                             summary = stringResource(R.string.stg_developer_options_summary),
                             onClick = onOpenDeveloper,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.upd_settings),
+                            startAction = { SettingsEntryIcon(AppSymbol.Refresh) },
+                            summary = updateSettingsSummary(updateState.channel, updateState.mode),
+                            onClick = onOpenUpdate,
                         )
                         ArrowPreference(
                             title = stringResource(R.string.stg_about),

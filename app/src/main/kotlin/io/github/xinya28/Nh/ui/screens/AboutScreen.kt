@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.xinya28.Nh.BuildConfig
 import io.github.xinya28.Nh.R
+import io.github.xinya28.Nh.feature.update.UpdateController
+import io.github.xinya28.Nh.feature.update.UpdateMode
 import io.github.xinya28.Nh.ui.util.AppStrings
 import io.github.xinya28.Nh.ui.util.BlurredBar
 import io.github.xinya28.Nh.ui.util.BarIconButton
@@ -223,12 +225,14 @@ fun AboutScreen(
     onOpenLicenses: () -> Unit,
     onOpenRepo: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenUpdate: () -> Unit,
 ) {
     AboutMainPage(
         onBack = onBack,
         onOpenLicenses = onOpenLicenses,
         onOpenRepo = onOpenRepo,
         onOpenPrivacy = onOpenPrivacy,
+        onOpenUpdate = onOpenUpdate,
     )
 }
 
@@ -245,7 +249,14 @@ private fun AboutMainPage(
     onOpenLicenses: () -> Unit,
     onOpenRepo: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenUpdate: () -> Unit,
 ) {
+    val context = LocalContext.current
+    remember(context) {
+        UpdateController.ensureInit(context)
+        true
+    }
+    val updateState = UpdateController.state
     val colorScheme = MiuixTheme.colorScheme
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -611,6 +622,60 @@ private fun AboutMainPage(
                             summary = osVersion,
                         )
                     }
+                    }
+                }
+
+                // 更新卡片：检查更新（显示当前版本与最新状态）与更新设置入口
+                item {
+                    Column(modifier = Modifier.fillMaxWidth().aboutReveal(enter, 0.25f)) {
+                        SmallTitle(text = stringResource(R.string.upd_title))
+                        GlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            ArrowPreference(
+                                startAction = {
+                                    Icon(
+                                        imageVector = AppSymbol.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .padding(end = 8.dp)
+                                            .size(24.dp),
+                                        tint = colorScheme.onSurface,
+                                    )
+                                },
+                                title = stringResource(R.string.upd_check_update),
+                                summary = updateCheckSummary(updateState),
+                                onClick = {
+                                    if (updateState.mode == UpdateMode.Off) {
+                                        Toast.makeText(
+                                            context,
+                                            R.string.upd_state_disabled,
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } else {
+                                        UpdateController.manualCheck(context)
+                                    }
+                                },
+                            )
+                            ArrowPreference(
+                                startAction = {
+                                    Icon(
+                                        imageVector = AppSymbol.Settings,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .padding(end = 8.dp)
+                                            .size(24.dp),
+                                        tint = colorScheme.onSurface,
+                                    )
+                                },
+                                title = stringResource(R.string.upd_settings),
+                                summary = updateSettingsSummary(updateState.channel, updateState.mode),
+                                onClick = onOpenUpdate,
+                            )
+                        }
                     }
                 }
 

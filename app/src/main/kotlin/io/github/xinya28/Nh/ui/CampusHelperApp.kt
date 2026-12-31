@@ -10,8 +10,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import io.github.xinya28.Nh.AppState
+import io.github.xinya28.Nh.feature.update.UpdateController
+import io.github.xinya28.Nh.ui.component.UpdateDialogHost
 import io.github.xinya28.Nh.ui.oobe.OobeScreen
 import io.github.xinya28.Nh.ui.page.MainPage
 import io.github.xinya28.Nh.ui.theme.CampusHelperTheme
@@ -21,6 +25,7 @@ import io.github.xinya28.Nh.ui.theme.hideSpec
 import io.github.xinya28.Nh.ui.theme.miuixFadeTween
 import io.github.xinya28.Nh.ui.theme.pageShowSpec
 import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.delay
 
 /**
  * 生物验证门禁总开关：「生物识别」功能暂时隐藏（todo 第 7 项）。
@@ -51,6 +56,13 @@ fun CampusHelperApp(state: AppState) {
 @Composable
 private fun AppRootContent(state: AppState) {
     val reduce = LocalReduceMotion.current
+    val context = LocalContext.current
+    // 启动后静默检查一次更新：禁用时跳过，6 小时节流，无更新/失败不打扰用户。
+    LaunchedEffect(Unit) {
+        UpdateController.ensureInit(context)
+        delay(1200)
+        UpdateController.autoCheckOnStart(context)
+    }
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = state.onboarded,
@@ -88,5 +100,7 @@ private fun AppRootContent(state: AppState) {
                 )
             }
         }
+        // 更新弹窗覆盖在 OOBE / 主页之上，由 UpdateController 状态驱动。
+        UpdateDialogHost()
     }
 }

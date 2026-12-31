@@ -91,6 +91,7 @@ import io.github.xinya28.Nh.ui.screens.NotificationSettingsScreen
 import io.github.xinya28.Nh.ui.screens.PrivacyPermissionsScreen
 import io.github.xinya28.Nh.ui.screens.ScheduleScreen
 import io.github.xinya28.Nh.ui.screens.SettingsScreen
+import io.github.xinya28.Nh.ui.screens.UpdateScreen
 import io.github.xinya28.Nh.ui.theme.BlurMode
 import io.github.xinya28.Nh.ui.theme.LocalEnableBlur
 import io.github.xinya28.Nh.ui.theme.LocalMotion
@@ -155,6 +156,7 @@ private sealed interface HomeRoute : NavKey {
     data object AboutLicenses : HomeRoute
     data object AboutRepo : HomeRoute
     data object AboutPrivacy : HomeRoute
+    data object Update : HomeRoute
     data object Debug : HomeRoute
     data object Biometric : HomeRoute
 }
@@ -171,6 +173,7 @@ private fun HomeRoute.key(): String = when (this) {
     HomeRoute.AboutLicenses -> "about_licenses"
     HomeRoute.AboutRepo -> "about_repo"
     HomeRoute.AboutPrivacy -> "about_privacy"
+    HomeRoute.Update -> "update"
     HomeRoute.Debug -> "debug"
     HomeRoute.Biometric -> "biometric"
 }
@@ -186,6 +189,7 @@ private fun homeRouteOf(key: String): HomeRoute = when (key) {
     "about_licenses" -> HomeRoute.AboutLicenses
     "about_repo" -> HomeRoute.AboutRepo
     "about_privacy" -> HomeRoute.AboutPrivacy
+    "update" -> HomeRoute.Update
     "debug" -> HomeRoute.Debug
     "biometric" -> HomeRoute.Biometric
     else -> HomeRoute.Home
@@ -329,6 +333,7 @@ fun MainPage(
                         // 不切 Tab：从主页点「关于 Nh」直接在当前页之上打开关于页，
                         // 返回时回到来源 Tab（主页仍为主页，设置仍为设置）。
                         onOpenAbout = { push(HomeRoute.About) },
+                        onOpenUpdate = { push(HomeRoute.Update) },
                         onOpenBiometric = { push(HomeRoute.Biometric) },
                         onOpenSettings = { tabRequest = 3 },
                         hasOverlayRoute = backStack.size > 1,
@@ -360,7 +365,12 @@ fun MainPage(
                         onOpenLicenses = { push(HomeRoute.AboutLicenses) },
                         onOpenRepo = { push(HomeRoute.AboutRepo) },
                         onOpenPrivacy = { push(HomeRoute.AboutPrivacy) },
+                        onOpenUpdate = { push(HomeRoute.Update) },
                     )
+                }
+
+                entry<HomeRoute.Update>(swipeDismiss = swipeDismiss) {
+                    UpdateScreen(onBack = { pop() })
                 }
 
                 entry<HomeRoute.AboutLicenses>(swipeDismiss = swipeDismiss) {
@@ -443,6 +453,7 @@ private fun HomeShell(
     onOpenDeveloper: () -> Unit,
     onOpenApi: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenUpdate: () -> Unit,
     onOpenBiometric: () -> Unit,
     onOpenSettings: () -> Unit,
     hasOverlayRoute: Boolean,
@@ -597,6 +608,7 @@ private fun HomeShell(
     val latestOnOpenDeveloper by rememberUpdatedState(onOpenDeveloper)
     val latestOnOpenApi by rememberUpdatedState(onOpenApi)
     val latestOnOpenAbout by rememberUpdatedState(onOpenAbout)
+    val latestOnOpenUpdate by rememberUpdatedState(onOpenUpdate)
     val latestOnOpenBiometric by rememberUpdatedState(onOpenBiometric)
     val latestOnComponentSelectionChanged by rememberUpdatedState(onComponentSelectionChanged)
     val latestOnComponentSourceChanged by rememberUpdatedState(onComponentSourceChanged)
@@ -610,6 +622,7 @@ private fun HomeShell(
     val stableOnOpenDeveloper: () -> Unit = remember { { latestOnOpenDeveloper() } }
     val stableOnOpenApi: () -> Unit = remember { { latestOnOpenApi() } }
     val stableOnOpenAbout: () -> Unit = remember { { latestOnOpenAbout() } }
+    val stableOnOpenUpdate: () -> Unit = remember { { latestOnOpenUpdate() } }
     val stableOnOpenBiometric: () -> Unit = remember { { latestOnOpenBiometric() } }
     // 从组件分类列表进入子页：记录来源 = 组件列表，返回时回分类列表。
     val selectComponent: (Int) -> Unit = remember {
@@ -905,6 +918,7 @@ private fun HomeShell(
                                         onOpenPrivacy = stableOnOpenPrivacy,
                                         onOpenDeveloper = stableOnOpenDeveloper,
                                         onOpenAbout = stableOnOpenAbout,
+                                        onOpenUpdate = stableOnOpenUpdate,
                                         onOpenBiometric = stableOnOpenBiometric,
                                         bottomContentPadding = navInnerPadding,
                                     )
